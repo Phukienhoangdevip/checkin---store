@@ -1025,15 +1025,18 @@
             return m || 'Lỗi không rõ';
         }
 
+        // Bản 90: bấm ra ngoài thì đóng menu ☰ / ô giải thích
+        document.addEventListener('click', e => { document.querySelectorAll('#hd-menu[open], details[open] > summary[aria-label="Giải thích"]').forEach(el => { const d = el.closest('details') || el; if (!d.contains(e.target)) d.open = false; }); });
         function syncBadgeHtml() {
             let cls, icon, txt;
             if (!isCloudConfigured()) { cls = 'bg-slate-500/15 text-slate-400 border-slate-500/30'; icon = 'fa-cloud'; txt = 'Chưa nối cloud'; }
             else if (cloudState === 'loading') { cls = 'bg-slate-500/15 text-slate-300 border-slate-500/30'; icon = 'fa-spinner fa-spin'; txt = 'Đang tải dữ liệu...'; }
-            else if (cloudState === 'offline' || navigator.onLine === false) { const n = pendingN(); cls = 'bg-amber-500/15 text-amber-500 border-amber-500/30'; icon = 'fa-plane'; txt = '🟠 Offline' + (isDirty() ? ' – còn ' + (n || 1) + ' thay đổi chưa gửi' : ''); }
+            else if (cloudState === 'offline' || navigator.onLine === false) { const n = pendingN(); cls = 'bg-amber-500/15 text-amber-500 border-amber-500/30'; icon = 'fa-plane'; txt = 'Offline' + (isDirty() ? ' – còn ' + (n || 1) + ' thay đổi chưa gửi' : ''); }
             else if (cloudState === 'error') { cls = 'bg-rose-500/15 text-rose-400 border-rose-500/30'; icon = 'fa-cloud-exclamation'; txt = 'Lỗi đồng bộ - bấm xem lý do'; }
-            else if (pushing || pushTimer || (isDirty() && cloudOk)) { cls = 'bg-sky-500/15 text-sky-400 border-sky-500/30'; icon = 'fa-rotate fa-spin'; txt = '🔵 Đang đồng bộ' + (isDirty() && pendingN() ? ' (' + pendingN() + ' thay đổi)' : '') + '...'; }
-            else { cls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'; icon = 'fa-cloud-check'; txt = '🟢 Đã đồng bộ'; }
-            return `<button id="sync-badge" onclick="syncNow()" class="px-3 py-2 rounded-xl text-xs font-semibold flex items-center transition border ${cls}"><i class="fa-solid ${icon.replace('fa-cloud-exclamation', 'fa-triangle-exclamation').replace('fa-cloud-check', 'fa-circle-check')} mr-1"></i><span>${txt}</span></button>`;
+            else if (pushing || pushTimer || (isDirty() && cloudOk)) { cls = 'bg-sky-500/15 text-sky-400 border-sky-500/30'; icon = 'fa-rotate fa-spin'; txt = 'Đang đồng bộ' + (isDirty() && pendingN() ? ' (' + pendingN() + ' thay đổi)' : '') + '...'; }
+            else { cls = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'; icon = 'fa-cloud-check'; txt = 'Đã đồng bộ'; }
+            // Bản 90: điện thoại chỉ hiện biểu tượng màu (bấm để đồng bộ / xem lý do); máy tính hiện thêm chữ
+            return `<button id="sync-badge" onclick="syncNow()" title="${escHtml(txt)}" aria-label="${escHtml(txt)}" class="h-10 min-w-[40px] px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition border ${cls}"><i class="fa-solid ${icon.replace('fa-cloud-exclamation', 'fa-triangle-exclamation').replace('fa-cloud-check', 'fa-circle-check')} text-sm"></i><span class="hidden sm:inline">${txt}</span></button>`;
         }
         function updateSyncBadge() {
             const el = document.getElementById('sync-badge'); if (el) el.outerHTML = syncBadgeHtml();
@@ -1648,21 +1651,26 @@
             const p = user.permissions || { stores: true, master: true, warehouse: true, history: true };
 
             return `
-                <header class="bg-theme-card border-b border-theme-border sticky top-0 z-30 px-4 sm:px-6 py-3.5 flex justify-between items-center shadow-lg text-theme-text">
-                    <div class="flex items-center space-x-3">
-                        <div class="w-10 h-10 bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 rounded-xl flex items-center justify-center font-black shadow-md shadow-amber-500/20 flex-shrink-0">
-                            <i class="fa-solid fa-chess-king text-base"></i>
+                <header class="bg-theme-card border-b border-theme-border sticky top-0 z-30 px-4 sm:px-6 py-2.5 flex justify-between items-center gap-3 text-theme-text">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 bg-amber-500 text-slate-950 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid fa-chess-king text-sm"></i>
                         </div>
-                        <div>
-                            <h1 class="font-black text-xs sm:text-sm uppercase tracking-wider">PHỤ KIỆN HOÀNG ĐẾ</h1>
-                            <p class="text-[11px] sm:text-xs opacity-75">Nhân sự: <span class="font-bold text-amber-500">${user.fullname}</span> (${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'} • Bản 89)</p>
+                        <div class="min-w-0">
+                            <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 90<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
-                    <div class="flex space-x-2 w-full sm:w-auto justify-end">
+                    <div class="flex items-center gap-2 flex-shrink-0">
                         ${bellBtnHtml()}
                         ${syncBadgeHtml()}
-                        <button onclick="requestUserGPS()" class="px-3 py-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-semibold flex items-center transition hover:bg-emerald-500/20"><i class="fa-solid fa-crosshairs mr-1"></i><span id="gps-btn-text">Lấy GPS</span></button>
-                        <button onclick="logout()" class="px-3 py-2 bg-theme-input hover:opacity-80 rounded-xl text-xs font-semibold flex items-center transition border border-theme-border"><i class="fa-solid fa-right-from-bracket mr-1"></i><span>Thoát</span></button>
+                        <details id="hd-menu" class="relative">
+                            <summary aria-label="Menu" class="w-10 h-10 rounded-xl bg-theme-input border border-theme-border flex items-center justify-center cursor-pointer"><i class="fa-solid fa-bars"></i></summary>
+                            <div class="absolute right-0 mt-2 w-52 bg-theme-card border border-theme-border rounded-xl shadow-2xl p-1.5 z-40 text-sm">
+                                <button onclick="this.closest('details').open=false; requestUserGPS()" class="w-full px-3 py-2.5 rounded-lg text-left flex items-center gap-2.5 hover:bg-white/5"><i class="fa-solid fa-crosshairs w-4 text-amber-500"></i><span id="gps-btn-text">Lấy GPS</span></button>
+                                <button onclick="this.closest('details').open=false; logout()" class="w-full px-3 py-2.5 rounded-lg text-left flex items-center gap-2.5 hover:bg-white/5"><i class="fa-solid fa-right-from-bracket w-4 opacity-70"></i><span>Đăng xuất</span></button>
+                            </div>
+                        </details>
                     </div>
                 </header>
                 <div class="bg-theme-card border-b border-theme-border px-4 sm:px-6 flex space-x-4 sm:space-x-6 overflow-x-auto shadow-sm hide-scrollbar text-theme-text">
@@ -1981,21 +1989,21 @@
             return `
                 <div class="space-y-4 sm:space-y-6 text-theme-text">
                     ${0 && dupG.length ? `<button type="button" onclick="openStoreDup()" class="w-full p-3 rounded-2xl bg-rose-500/15 border border-rose-500/50 text-rose-400 text-xs font-bold text-left"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Có ${dupG.length} nhóm tiệm TRÙNG TÊN (${dupG.map(g => escHtml(g[0].name)).slice(0, 3).join(', ')}${dupG.length > 3 ? '…' : ''}). ${isAdmin ? 'Bấm để đổi tên phân biệt.' : 'Báo admin đổi tên để không lẫn đơn.'}</button>` : ''}
-                    <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-2xl shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div>
-                            <h2 class="font-bold text-base sm:text-lg flex items-center space-x-2">
-                                <span>Tuyến đường thông minh & Khách hàng</span>
-                                <span class="text-[11px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold">Ưu tiên chưa ghé</span>
-                            </h2>
-                            <p class="text-xs sm:text-sm opacity-75 mt-1">Cửa hàng gần nhất chưa ghé hiển thị trên cùng. Cửa hàng đã ghé tự động trôi xuống dưới.</p>
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="w-full sm:w-auto">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="font-bold text-base sm:text-lg">Điểm bán & tuyến đường</h2>
+                                <details class="relative"><summary aria-label="Giải thích" class="w-8 h-8 rounded-full border border-theme-border flex items-center justify-center text-xs font-bold opacity-70 cursor-pointer">i</summary><div class="absolute right-0 mt-2 w-64 p-3 rounded-xl bg-theme-card border border-theme-border shadow-2xl text-xs z-20">Tiệm gần nhất chưa ghé hiện trên cùng. Tiệm đã ghé hôm nay tự xuống dưới.</div></details>
+                            </div>
+                            <span class="inline-block mt-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">Ưu tiên tiệm chưa ghé</span>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                            <button onclick="openSaleAddModal()" class="w-full sm:w-auto px-4 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                                <i class="fa-solid fa-map-pin"></i><span>+ Thêm Mới (GPS hoặc Gõ tay)</span>
+                            <button onclick="openSaleAddModal()" class="w-full sm:w-auto h-12 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-location-dot"></i><span>Thêm điểm bán</span>
                             </button>
                             ${isAdmin ? `
-                                <button onclick="openAdminAddStoreModal()" class="w-full sm:w-auto px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                                    <i class="fa-solid fa-user-plus"></i><span>+ Thêm thủ công (Admin)</span>
+                                <button onclick="openAdminAddStoreModal()" class="w-full sm:w-auto h-11 px-4 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-user-plus text-amber-500"></i><span>Thêm thủ công (Admin)</span>
                                 </button>
                             ` : ''}
                         </div>
@@ -2422,21 +2430,23 @@
             const spanDays = isFinite(firstT) ? Math.floor((new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime() - firstT) / 86400000) + 1 : 0;
             const past = [];
             for (let i = 1; i <= 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = vnDateStr(d); if (days[k]) past.push([k, days[k]]); }
-            return `<div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl shadow-sm space-y-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-sm"><i class="fa-solid fa-sack-dollar text-amber-500 mr-2"></i>Doanh thu hôm nay <span class="opacity-60 font-normal">(${today}${admin ? ' · toàn đội' : ''})</span></h3>
-                    <span class="text-[11px] opacity-60">${t.c} đơn · tự reset mỗi ngày</span>
+            // Bản 90: thẻ doanh thu kiểu bảng điều khiển – số Net to, so với hôm qua, tổng lịch sử gọn bên dưới (số liệu giữ nguyên)
+            const yk = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return vnDateStr(d); })(), y = days[yk] || { g: 0, n: 0, c: 0 };
+            const cmp = y.n > 0 ? Math.round((t.n - y.n) / y.n * 100) : null;
+            return `<div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-semibold text-sm opacity-80">Doanh thu hôm nay <span class="opacity-70 font-normal">· ${today}${admin ? ' · toàn đội' : ''}</span></h3>
+                    <span class="text-[11px] opacity-60 whitespace-nowrap">${t.c} đơn</span>
                 </div>
-                <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
-                    <div class="flex justify-between items-center gap-2"><div class="text-[11px] uppercase font-bold text-emerald-400"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Doanh thu toàn bộ lịch sử</div><div class="text-[11px] opacity-70">${allC ? 'từ ' + firstStr + ' → nay · ' + spanDays + ' ngày · ' + allC + ' đơn' : 'chưa có đơn'}</div></div>
-                    <div class="grid grid-cols-2 gap-3 mt-1.5"><div><div class="text-[10px] uppercase opacity-70">Gross</div><div class="text-base font-extrabold">${fmtVnd(allG)}</div></div><div><div class="text-[10px] uppercase text-emerald-400">Net</div><div class="text-base font-extrabold text-emerald-400">${fmtVnd(allN)}</div></div></div>
-                    ${spanDays > 1 ? '<div class="text-[10px] opacity-60 mt-1">Lịch sử đang gộp nhiều ngày (chưa xóa) – con số này là tổng cả giai đoạn, khác với doanh thu hôm nay.</div>' : ''}
+                <div>
+                    <div class="text-3xl font-extrabold tracking-tight text-amber-500">${fmtVnd(t.n)}</div>
+                    <div class="text-xs opacity-70 mt-1">Net (thực thu) · Gross ${fmtVnd(t.g)}${cmp != null ? ` · <span class="${cmp >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${cmp >= 0 ? '↑' : '↓'} ${Math.abs(cmp)}% so với hôm qua</span>` : ''}</div>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] uppercase font-bold opacity-70">Gross (trước CK)</div><div class="text-lg font-extrabold">${fmtVnd(t.g)}</div></div>
-                    <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30"><div class="text-[11px] uppercase font-bold text-amber-500">Net (thực thu)</div><div class="text-lg font-extrabold text-amber-500">${fmtVnd(t.n)}</div></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Hôm qua</div><div class="text-base font-bold">${fmtVnd(y.n)}</div><div class="text-[11px] opacity-60">${y.c} đơn</div></div>
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Toàn bộ lịch sử</div><div class="text-base font-bold">${fmtVnd(allN)}</div><div class="text-[11px] opacity-60">${allC ? allC + ' đơn · từ ' + firstStr : 'chưa có đơn'}${allG !== allN ? ' · Gross ' + fmtVnd(allG) : ''}</div></div>
                 </div>
-                ${past.length ? `<details class="text-xs"><summary class="cursor-pointer font-semibold opacity-75">Doanh thu 7 ngày gần nhất</summary>
+                ${past.length ? `<details class="text-xs"><summary class="cursor-pointer font-semibold opacity-75 flex items-center gap-1.5"><i class="fa-solid fa-chevron-down text-[10px]"></i>Doanh thu 7 ngày gần nhất</summary>
                     <div class="mt-2 space-y-1">${past.map(([k, v]) => `<div class="flex justify-between gap-2 p-2 rounded-lg bg-theme-input"><span>${k} · ${v.c} đơn</span><span>Gross ${fmtVnd(v.g)} · <b class="text-amber-500">Net ${fmtVnd(v.n)}</b></span></div>`).join('')}</div></details>` : ''}
             </div>`;
         }
@@ -4314,8 +4324,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 89;
+        const APP_VER = 90;
         const APP_NOTES = {
+            90: ['Giao diện – Đợt 2+3: thanh trên cùng gọn 1 hàng (chuông, trạng thái đồng bộ, menu ☰ có Lấy GPS / Đăng xuất); màn Điểm bán gọn hơn; thẻ Doanh thu hôm nay số to, so với hôm qua'],
             89: ['Giao diện – Đợt 1 (nền tảng chung): phông Be Vietnam Pro, màu nền và thẻ dịu hơn, nút công cụ thống nhất xám viền (vàng = nút chính, đỏ = xóa), bo góc và số liệu đều nhau. Chức năng, hóa đơn, Excel, Zalo giữ nguyên'],
             88: ['Lịch sử bán của sản phẩm (trong báo cáo khoảng ngày): nút Chọn bill – chọn tất cả / từng bill rồi Xuất JPG hoặc Gửi Zalo một lần nhiều bill'],
             87: ['Báo cáo khoảng ngày: bấm vào tên sản phẩm trong bảng Nhập–Bán–Trả–Tồn để xem đã bán cho cửa hàng nào – từng bill, địa chỉ, ngày giờ, số lượng, xem lại bill (trong kỳ hoặc toàn bộ thời gian)'],
@@ -4582,7 +4593,7 @@
             return (items || bellItems()).filter(i => i.tab === t && (i.lv === 'red' || i.lv === 'amber' || i.lv === 'new')).length + (acts || actVisible()).filter(e => bellTabOf(e) === t && e.ts > seen).length;
         }
         function bellCount() { const items = bellItems(), acts = actVisible(); return Object.keys(BELL_TABS).reduce((a, t) => a + bellTabCount(t, items, acts), 0); }
-        function bellBtnHtml() { const n = bellCount(); return `<button onclick="bellOpen()" class="relative px-3 py-2 bg-theme-input hover:opacity-80 rounded-xl text-xs border border-theme-border" title="Thông báo"><i class="fa-solid fa-bell ${n ? 'text-amber-500' : ''}"></i>${n ? `<span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">${n}</span>` : ''}</button>`; }
+        function bellBtnHtml() { const n = bellCount(); return `<button onclick="bellOpen()" aria-label="Thông báo" class="relative w-10 h-10 flex items-center justify-center bg-theme-input hover:opacity-80 rounded-xl text-sm border border-theme-border" title="Thông báo"><i class="fa-solid fa-bell ${n ? 'text-amber-500' : ''}"></i>${n ? `<span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">${n}</span>` : ''}</button>`; }
         let bellSeenBefore = 0, bellFilter = 'sale';
         function bellTab(t) { bellFilter = t; bellSeenBefore = bellSeenOf(t); bellRender(); bellMarkSeen(t); }
         function bellOpen() { bellShown = true; bellTab('sale'); }
