@@ -16,8 +16,24 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <!-- Bản 89 (Giao diện – Đợt 1): phông chữ Be Vietnam Pro; mất mạng thì tự dùng phông hệ thống -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style> 
         body { -webkit-tap-highlight-color: transparent; } 
+        /* ===== Bản 89 – Giao diện Đợt 1: nền tảng chung (chỉ kiểu dáng, không đổi chức năng) ===== */
+        :root { --hd-accent: #F59E0B; --hd-sec-bg: rgba(148,163,184,.06); --hd-sec-bd: #334155; --hd-sec-tx: #E2E8F0; }
+        body, button, input, select, textarea { font-family: 'Be Vietnam Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+        body { letter-spacing: -0.005em; }
+        td, th, .tabular-nums { font-variant-numeric: tabular-nums; }
+        ::selection { background: rgba(245,158,11,.35); }
+        :focus-visible { outline: 2px solid var(--hd-accent); outline-offset: 2px; }
+        button.rounded-lg, button.rounded-md, a.rounded-lg { border-radius: .75rem; }
+        /* Nút công cụ tô màu nhạt (xanh lá / xanh dương / tím) → nút phụ xám viền thống nhất; vàng = nút chính, đỏ = xóa/cảnh báo giữ nguyên */
+        button.bg-emerald-500\/10, button.bg-sky-500\/10, button.bg-violet-500\/10, button.bg-blue-500\/10 { background-color: var(--hd-sec-bg) !important; border-color: var(--hd-sec-bd) !important; color: var(--hd-sec-tx) !important; }
+        button.bg-emerald-500\/10 i, button.bg-sky-500\/10 i, button.bg-violet-500\/10 i, button.bg-blue-500\/10 i { color: var(--hd-accent); }
+        details > summary { list-style: none; } details > summary::-webkit-details-marker { display: none; }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         #map-box .leaflet-tile-pane .leaflet-tile-loaded { visibility: visible !important; opacity: 1 !important; }
@@ -25,7 +41,7 @@
         #map-box .leaflet-control-layers label { color: #0f172a; margin: 0; }
     </style>
 </head>
-<body id="app-body" class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
+<body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
 
     <div id="app" class="flex-1 flex flex-col"></div>
 
@@ -1454,6 +1470,7 @@
             if(currentTheme === 'light') {
                 body.className = "bg-slate-100 text-slate-900 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300";
                 styleTag.innerHTML = `
+                    :root { --hd-sec-bg: #ffffff; --hd-sec-bd: #cbd5e1; --hd-sec-tx: #1e293b; --hd-accent: #d97706; }
                     .bg-theme-card { background-color: #ffffff !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
                     .bg-theme-input { background-color: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important; }
                     .border-theme-border { border-color: #cbd5e1 !important; }
@@ -1464,6 +1481,7 @@
             } else if(currentTheme === 'sepia') {
                 body.className = "bg-[#f4ecd8] text-[#3d3220] font-sans antialiased min-h-screen flex flex-col transition-colors duration-300";
                 styleTag.innerHTML = `
+                    :root { --hd-sec-bg: #fdfaf3; --hd-sec-bd: #d8c7a1; --hd-sec-tx: #3d3220; --hd-accent: #b45309; }
                     .bg-theme-card { background-color: #faf3e0 !important; border-color: #d8c7a1 !important; color: #3d3220 !important; }
                     .bg-theme-input { background-color: #fdfaf3 !important; border-color: #d8c7a1 !important; color: #3d3220 !important; }
                     .border-theme-border { border-color: #d8c7a1 !important; }
@@ -1472,14 +1490,15 @@
                     table tr td { border-color: #e6d6b2 !important; }
                 `;
             } else {
-                body.className = "bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300";
+                body.className = "bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300";
                 styleTag.innerHTML = `
-                    .bg-theme-card { background-color: #0f172a !important; border-color: #1e293b !important; color: #f8fafc !important; }
-                    .bg-theme-input { background-color: #020617 !important; border-color: #1e293b !important; color: #f8fafc !important; }
-                    .border-theme-border { border-color: #1e293b !important; }
-                    .text-theme-text { color: #f8fafc !important; }
-                    table tr th { background-color: #020617 !important; color: #94a3b8 !important; }
-                    table tr td { border-color: #1e293b !important; }
+                    :root { --hd-sec-bg: rgba(148,163,184,.06); --hd-sec-bd: #334155; --hd-sec-tx: #E2E8F0; --hd-accent: #F59E0B; }
+                    .bg-theme-card { background-color: #111827 !important; border-color: #1F2937 !important; color: #F1F5F9 !important; }
+                    .bg-theme-input { background-color: #0B1120 !important; border-color: #1F2937 !important; color: #F1F5F9 !important; }
+                    .border-theme-border { border-color: #1F2937 !important; }
+                    .text-theme-text { color: #F1F5F9 !important; }
+                    table tr th { background-color: #0F172A !important; color: #94a3b8 !important; }
+                    table tr td { border-color: #1F2937 !important; }
                 `;
             }
         }
@@ -1636,7 +1655,7 @@
                         </div>
                         <div>
                             <h1 class="font-black text-xs sm:text-sm uppercase tracking-wider">PHỤ KIỆN HOÀNG ĐẾ</h1>
-                            <p class="text-[11px] sm:text-xs opacity-75">Nhân sự: <span class="font-bold text-amber-500">${user.fullname}</span> (${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'} • Bản 88)</p>
+                            <p class="text-[11px] sm:text-xs opacity-75">Nhân sự: <span class="font-bold text-amber-500">${user.fullname}</span> (${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'} • Bản 89)</p>
                         </div>
                     </div>
                     <div class="flex space-x-2 w-full sm:w-auto justify-end">
@@ -4295,8 +4314,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 88;
+        const APP_VER = 89;
         const APP_NOTES = {
+            89: ['Giao diện – Đợt 1 (nền tảng chung): phông Be Vietnam Pro, màu nền và thẻ dịu hơn, nút công cụ thống nhất xám viền (vàng = nút chính, đỏ = xóa), bo góc và số liệu đều nhau. Chức năng, hóa đơn, Excel, Zalo giữ nguyên'],
             88: ['Lịch sử bán của sản phẩm (trong báo cáo khoảng ngày): nút Chọn bill – chọn tất cả / từng bill rồi Xuất JPG hoặc Gửi Zalo một lần nhiều bill'],
             87: ['Báo cáo khoảng ngày: bấm vào tên sản phẩm trong bảng Nhập–Bán–Trả–Tồn để xem đã bán cho cửa hàng nào – từng bill, địa chỉ, ngày giờ, số lượng, xem lại bill (trong kỳ hoặc toàn bộ thời gian)'],
             86: ['Báo cáo khoảng ngày – bảng tồn kho: thêm cột Trả kho, thứ tự Sản phẩm | Tổng nhập | Đã bán | Trả kho | Tồn kho | Lệch (cả file Excel)'],
