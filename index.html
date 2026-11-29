@@ -49,6 +49,17 @@
             table.hd-w tbody tr[data-row] > td:nth-child(3) { grid-column: 2; grid-row: 1; }
             table.hd-w tbody tr[data-row] > td:nth-child(4) { display: none; }
             table.hd-w tbody tr[data-row] > td:nth-child(5) { grid-column: 3; grid-row: 1 / span 2; }
+            /* KPI: tên khách + doanh thu, dòng 2 đơn/tháng và Δ doanh thu, đánh giá bên phải */
+            table.hd-k tbody tr[data-row]:not(.hidden) { grid-template-columns: minmax(0,1fr) auto; }
+            table.hd-k tbody tr[data-row] > td { display: none; text-align: left !important; }
+            table.hd-k tbody tr[data-row] > td:nth-child(2) { display: block; grid-column: 1; grid-row: 1; font-size: 14px; }
+            table.hd-k tbody tr[data-row] > td:nth-child(6) { display: block; grid-column: 2; grid-row: 1; text-align: right !important; font-weight: 800; font-size: 14px; }
+            table.hd-k tbody tr[data-row] > td:nth-child(5) { display: block; grid-column: 1; grid-row: 2; opacity: .75; }
+            table.hd-k tbody tr[data-row] > td:nth-child(5)::before { content: 'Đơn/tháng: '; }
+            table.hd-k tbody tr[data-row] > td:nth-child(8) { display: block; grid-column: 1; grid-row: 3; opacity: .85; }
+            table.hd-k tbody tr[data-row] > td:nth-child(8)::before { content: 'So tháng trước: '; opacity: .8; }
+            table.hd-k tbody tr[data-row] > td:nth-child(10) { display: block; grid-column: 2; grid-row: 2 / span 2; text-align: right !important; }
+            table.hd-k tbody tr[data-row] > td:first-child { grid-row: auto; }
         }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -358,11 +369,11 @@
     <div id="report-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
         <div class="bg-theme-card border border-theme-border rounded-3xl max-w-2xl w-full p-3 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto text-theme-text">
             <div class="flex justify-between items-center border-b border-theme-border pb-3">
-                <h3 class="font-bold text-base" id="report-title"><i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>Báo Cáo Doanh Thu & Thị Trường Trong Ngày</h3>
-                <button onclick="closeReportModal()" class="text-theme-text opacity-75 hover:opacity-100 p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+                <h3 class="font-bold text-base pl-1" id="report-title"><i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>Báo Cáo Doanh Thu & Thị Trường Trong Ngày</h3>
+                <button onclick="closeReportModal()" aria-label="Đóng" class="w-10 h-10 rounded-xl bg-theme-input border border-theme-border flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-xmark"></i></button>
             </div>
             
-            <div class="flex gap-2 px-1">
+            <div class="flex gap-1 p-1 mx-1 rounded-xl bg-theme-input border border-theme-border">
                 <button id="rp-tab-day" onclick="openReportModal('day')" class="flex-1 py-2.5 rounded-xl text-xs font-bold border bg-theme-input border-theme-border">Báo cáo trong ngày</button>
                 <button id="rp-tab-all" onclick="openReportModal('span')" class="flex-1 py-2.5 rounded-xl text-xs font-bold border bg-theme-input border-theme-border">Theo khoảng ngày</button>
             </div>
@@ -372,26 +383,26 @@
                     <label>Đến ngày<input id="rp-to" type="date" onchange="rpDateChanged()" class="w-full mt-1 px-3 py-2 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm"></label>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <button onclick="rpSpanApply()" class="py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-check mr-1"></i>Xác nhận ngày & cập nhật</button>
-                    <button onclick="spanExportExcel()" class="py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Xuất Excel báo cáo</button>
+                    <button onclick="rpSpanApply()" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-check mr-1"></i>Cập nhật báo cáo</button>
+                    <button onclick="spanExportExcel()" class="h-11 rounded-xl bg-theme-input border border-theme-border text-xs font-semibold"><i class="fa-solid fa-file-excel mr-1 text-amber-500"></i>Xuất Excel</button>
+                    <button id="rp-payout-btn" onclick="openPayout()" class="h-11 rounded-xl bg-theme-input border border-theme-border text-xs font-semibold"><i class="fa-solid fa-sack-dollar mr-1 text-amber-500"></i>Chốt nộp tiền</button>
+                    <button onclick="openRecon()" class="h-11 rounded-xl bg-theme-input border border-theme-border text-xs font-semibold"><i class="fa-solid fa-scale-unbalanced mr-1 text-amber-500"></i>Đối chiếu kho</button>
                 </div>
-                <button id="rp-payout-btn" onclick="openPayout()" class="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-500 text-xs font-bold"><i class="fa-solid fa-sack-dollar mr-1"></i>Chốt nộp tiền công ty (tiền mặt + chuyển khoản)</button>
-                <button onclick="openRecon()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-bold"><i class="fa-solid fa-scale-unbalanced mr-1"></i>Đối chiếu kho: xem chi tiết dòng lệch</button>
-                <p class="text-[10px] opacity-70">Chọn ngày xong báo cáo tự cập nhật (hoặc bấm Xác nhận). Chọn 1 ngày (Từ = Đến) để xuất 1 ngày; chọn khoảng ngày để xuất toàn bộ từ ngày bắt đầu đến ngày kết thúc. Báo cáo trong ngày vẫn giữ mẫu cũ.</p>
+                <details class="text-xs rounded-xl border border-theme-border bg-theme-input/40"><summary class="cursor-pointer px-3 py-2 font-semibold opacity-80 flex items-center gap-2"><span class="w-5 h-5 rounded-full border border-theme-border flex items-center justify-center text-[10px] font-bold">i</span>Cách tính & hướng dẫn</summary><div class="px-3 pb-3 opacity-80 space-y-1.5 leading-relaxed">Chọn ngày xong báo cáo tự cập nhật (hoặc bấm Cập nhật báo cáo). Chọn 1 ngày (Từ = Đến) để xuất 1 ngày; chọn khoảng ngày để xuất toàn bộ từ ngày bắt đầu đến ngày kết thúc. <b>Chốt nộp tiền</b>: chốt tiền mặt + chuyển khoản nộp công ty. <b>Đối chiếu kho</b>: xem chi tiết dòng lệch. Báo cáo trong ngày vẫn giữ mẫu cũ.</div></details>
             </div>
             <p id="rp-progress" class="text-[11px] text-center font-semibold text-amber-500"></p>
-            <p class="text-[11px] opacity-75 text-center">Báo cáo được tự chia thành nhiều ảnh vừa màn hình điện thoại. Bấm Chia sẻ để gửi tất cả các ảnh.</p>
+            <p class="text-[11px] opacity-60 text-center">Báo cáo tự chia thành nhiều ảnh vừa màn hình điện thoại.</p>
             <div id="report-pages" class="flex flex-col items-center gap-4"></div>
 
-            <div class="flex flex-col sm:flex-row gap-2 pt-2">
-                <button onclick="downloadReportJpg()" class="flex-1 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                    <i class="fa-solid fa-download"></i><span>Tải ảnh JPG về máy</span>
+            <div class="sticky bottom-0 -mx-3 -mb-3 p-3 bg-theme-card border-t border-theme-border grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <button onclick="shareReportToZalo()" class="col-span-2 sm:col-span-1 h-12 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-nodes"></i><span>Gửi ảnh qua Zalo</span>
                 </button>
-                <button onclick="shareReportToZalo()" class="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                    <i class="fa-solid fa-share-nodes"></i><span>Chia sẻ ảnh sang Zalo</span>
+                <button onclick="downloadReportJpg()" class="h-11 bg-theme-input border border-theme-border font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download text-amber-500"></i><span>Tải ảnh JPG</span>
                 </button>
-                <button onclick="openBackupModal('report')" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                    <i class="fa-solid fa-file-excel"></i><span>Sao lưu Excel</span>
+                <button onclick="openBackupModal('report')" class="h-11 bg-theme-input border border-theme-border font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-file-excel text-amber-500"></i><span>Sao lưu Excel</span>
                 </button>
             </div>
         </div>
@@ -1674,7 +1685,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 91<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 93<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -1924,7 +1935,7 @@
                 <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><b class="text-sm"><i class="fa-solid fa-broom text-amber-500 mr-2"></i>Chuẩn hóa địa chỉ cửa hàng</b><button onclick="document.getElementById('addr-fix-modal').classList.add('hidden');render()" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>
                 <div class="p-4 overflow-y-auto space-y-3">
                     <p class="opacity-80">Chia địa chỉ thành <b>Tỉnh (mới, sau sáp nhập) → Huyện (khu vực) → Xã/Phường</b>. Tiệm thiếu huyện/xã được đoán theo các tiệm đã chấm GPS gần đó. Bỏ tích dòng nào không muốn sửa.</p>
-                    ${bk ? `<button onclick="addrFixRestore()" class="w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold"><i class="fa-solid fa-rotate-left mr-1"></i>Khôi phục địa chỉ như trước lần chuẩn hóa ${escHtml(bk.at || '')} (${(bk.rows || []).length} tiệm)</button>` : ''}
+                    ${bk ? `<button onclick="addrFixRestore()" class="w-full py-2 rounded-xl bg-theme-input border border-theme-border font-semibold"><i class="fa-solid fa-rotate-left mr-1"></i>Khôi phục địa chỉ như trước lần chuẩn hóa ${escHtml(bk.at || '')} (${(bk.rows || []).length} tiệm)</button>` : ''}
                     ${R.length ? `<button onclick="addrFixApply()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold"><i class="fa-solid fa-check mr-1"></i>Áp dụng cho ${on} tiệm</button>
                     <div class="space-y-1.5">${R.map(r => `<label class="flex gap-2 p-2 rounded-xl border ${addrFix.off.has(r.id) ? 'border-theme-border opacity-50' : 'border-emerald-500/40 bg-emerald-500/5'}"><input type="checkbox" ${addrFix.off.has(r.id) ? '' : 'checked'} onchange="addrFix.off.has('${r.id}')?addrFix.off.delete('${r.id}'):addrFix.off.add('${r.id}');addrFixDraw()" class="mt-0.5 accent-emerald-500">
                         <span class="flex-1 min-w-0 space-y-0.5"><b>${escHtml(stName(r.s))}</b> <span class="${r.guess ? 'text-amber-400' : 'opacity-60'}">(${escHtml(r.src)})</span><br>Tỉnh: ${cell(r.cur.city, r.nw.city)} • Huyện: ${cell(r.cur.district, r.nw.district)} • Xã/Phường: ${cell(r.cur.ward, r.nw.ward)}${r.nw.address !== r.cur.address ? ' • Địa chỉ: ' + cell(r.cur.address, r.nw.address) : ''}
@@ -2721,8 +2732,8 @@
             if (storageEst === null) setTimeout(refreshStorageEstimate, 100);
             return `<div class="bg-theme-card border ${st.level === 'danger' ? 'border-rose-500/60' : 'border-theme-border'} p-6 rounded-3xl shadow-xl space-y-3">
                 <div class="flex justify-between items-center border-b border-theme-border pb-3">
-                    <h3 class="font-bold text-base flex items-center space-x-2"><i class="fa-solid fa-database text-amber-500"></i><span>Dung lượng lưu trữ & cảnh báo mất dữ liệu</span></h3>
-                    <button onclick="storageEst=null;render()" class="text-xs px-3 py-1.5 bg-theme-input border border-theme-border rounded-lg font-semibold"><i class="fa-solid fa-rotate mr-1"></i>Kiểm tra lại</button>
+                    <h3 class="font-bold text-base flex items-center space-x-2"><i class="fa-solid fa-database text-amber-500"></i><span>Dung lượng & sao lưu</span></h3>
+                    <button onclick="storageEst=null;render()" aria-label="Kiểm tra lại" class="w-10 h-10 flex-shrink-0 bg-theme-input border border-theme-border rounded-xl flex items-center justify-center"><i class="fa-solid fa-rotate"></i></button>
                 </div>
                 <div class="h-3 rounded-full bg-black/30 overflow-hidden"><div class="${colors[st.level]} h-3" style="width:${Math.max(2, st.pct).toFixed(1)}%"></div></div>
                 <div class="flex justify-between text-xs font-semibold"><span>Chữ & dữ liệu: ${fmtBytes(st.used)} / ~5 MB (${st.lsPct.toFixed(1)}%) · Kho ảnh + tổng: ${storageEst && storageEst.quota ? st.estPct.toFixed(1) + '%' : 'không rõ'}</span><span class="${st.level === 'ok' ? 'text-emerald-400' : st.level === 'warn' ? 'text-amber-500' : 'text-rose-400'}">${st.level === 'ok' ? 'AN TOÀN' : st.level === 'warn' ? 'CẢNH BÁO' : 'NGUY HIỂM'}</span></div>
@@ -2733,10 +2744,11 @@
                     <div class="p-2 rounded-lg bg-theme-input">Đơn bán<br><b class="text-sm">${(db.salesHistory || []).length}</b></div>
                     <div class="p-2 rounded-lg bg-theme-input">Tổng đã dùng / hạn mức<br><b class="text-sm">${storageEst && storageEst.quota ? fmtBytes(storageEst.usage) + ' / ' + fmtBytes(storageEst.quota) : 'không rõ'}</b></div>
                 </div>
-                <p class="text-[11px] opacity-60">${lastBackupText()}. Cảnh báo tự hiện ở đầu trang khi dùng ≥70% bộ nhớ hoặc khi không lưu được. Dữ liệu đã đồng bộ lên Google Drive vẫn còn, nhưng ảnh chỉ nằm ở máy nếu chưa sao lưu Excel.</p>
-                <div class="flex flex-wrap gap-2">
-                    <button onclick="openBackupModal('manual')" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs"><i class="fa-solid fa-file-excel mr-1"></i>Sao lưu Excel ngay</button>
-                    <button onclick="manualCompress()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs"><i class="fa-solid fa-compress mr-1"></i>Nén ảnh cũ</button>
+                <p class="text-[11px] opacity-60">${lastBackupText()}.</p>
+                <details class="text-xs rounded-xl border border-theme-border bg-theme-input/40"><summary class="cursor-pointer px-3 py-2 font-semibold opacity-80 flex items-center gap-2"><span class="w-5 h-5 rounded-full border border-theme-border flex items-center justify-center text-[10px] font-bold">i</span>Khi nào cần sao lưu?</summary><div class="px-3 pb-3 opacity-80 leading-relaxed">Cảnh báo tự hiện ở đầu trang khi dùng ≥70% bộ nhớ hoặc khi không lưu được. Dữ liệu đã đồng bộ lên Google Drive vẫn còn, nhưng ảnh chỉ nằm ở máy nếu chưa sao lưu Excel.</div></details>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="openBackupModal('manual')" class="h-11 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-2"><i class="fa-solid fa-file-excel"></i>Sao lưu Excel ngay</button>
+                    <button onclick="manualCompress()" class="h-11 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2"><i class="fa-solid fa-compress text-amber-500"></i>Nén ảnh cũ</button>
                 </div>
             </div>`;
         }
@@ -4332,8 +4344,10 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 91;
+        const APP_VER = 93;
         const APP_NOTES = {
+            93: ['Giao diện – Đợt 6 (Admin & công cụ): thẻ Dung lượng & sao lưu, Báo cáo & sao lưu gọn – 1 nút chính vàng, nút phụ xám viền, nút xóa giữ màu đỏ; nút Áp dụng / Quét trong công cụ đồng bộ SKU thống nhất màu vàng; thẻ Admin bớt khoảng trống trên điện thoại'],
+            92: ['Giao diện – Đợt 5 (Báo cáo, KPI, Chăm sóc): ô chuyển tab gọn, nút chính Gửi Zalo, các nút phụ xám viền, chữ hướng dẫn gom vào mục Cách tính & hướng dẫn, bảng KPI dạng thẻ trên điện thoại. Ảnh báo cáo JPG giữ nguyên'],
             91: ['Giao diện – Đợt 4 (Kho & Sản phẩm): trên điện thoại bảng hiện dạng thẻ gọn (không phải vuốt ngang), tiêu đề ngắn, Kho có ô Tất cả / Sắp hết và 1 nút chính Nhập hàng'],
             90: ['Giao diện – Đợt 2+3: thanh trên cùng gọn 1 hàng (chuông, trạng thái đồng bộ, menu ☰ có Lấy GPS / Đăng xuất); màn Điểm bán gọn hơn; thẻ Doanh thu hôm nay số to, so với hôm qua'],
             89: ['Giao diện – Đợt 1 (nền tảng chung): phông Be Vietnam Pro, màu nền và thẻ dịu hơn, nút công cụ thống nhất xám viền (vàng = nút chính, đỏ = xóa), bo góc và số liệu đều nhau. Chức năng, hóa đơn, Excel, Zalo giữ nguyên'],
@@ -4866,7 +4880,7 @@
                     <div class="opacity-70 mt-0.5">${list.length} bill • ${nStores} cửa hàng • ${totQ} cái${totM ? ' • ' + money(totM) + ' đ' : ''}</div></div>
                     <button onclick="document.getElementById('rp-hist-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold shrink-0">Đóng</button></div>
                 <div class="px-4 pt-3 flex gap-2">${tab(false, 'Trong kỳ ' + escHtml(D.label))}${tab(true, 'Toàn bộ thời gian')}</div>
-                ${list.length ? `<div class="px-4 pt-2">${!rpHist.pick ? `<button onclick="rpHistPick(true)" class="w-full py-2 rounded-lg bg-sky-600 text-white font-bold"><i class="fa-regular fa-square-check mr-1"></i>Chọn bill để xuất JPG / gửi Zalo</button>`
+                ${list.length ? `<div class="px-4 pt-2">${!rpHist.pick ? `<button onclick="rpHistPick(true)" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-semibold"><i class="fa-regular fa-square-check mr-1 text-amber-500"></i>Chọn bill để xuất JPG / gửi Zalo</button>`
                     : `<div class="p-2 rounded-xl border border-sky-500/40 bg-sky-500/10 space-y-2"><div class="flex gap-2"><button onclick="rpHistSelAll(true)" class="flex-1 py-1.5 rounded-lg bg-theme-input border border-theme-border font-bold">Chọn tất cả (${list.length})</button><button onclick="rpHistSelAll(false)" class="flex-1 py-1.5 rounded-lg bg-theme-input border border-theme-border font-bold">Bỏ chọn</button><button onclick="rpHistPick(false)" class="px-3 py-1.5 rounded-lg bg-theme-input border border-theme-border font-bold">Xong</button></div>
                         <div class="flex gap-2"><button onclick="rpHistExport(false)" class="flex-1 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-download mr-1"></i>Xuất JPG (${rpHist.sel.size})</button><button onclick="rpHistExport(true)" class="flex-1 py-2 rounded-lg bg-blue-600 text-white font-bold"><i class="fa-solid fa-share-nodes mr-1"></i>Gửi Zalo (${rpHist.sel.size})</button></div><div id="rp-hist-prog" class="text-center opacity-70"></div></div>`}</div>` : ''}
                 <div class="p-4 space-y-2 overflow-y-auto">${list.length ? list.map((x, li) => {
@@ -5553,7 +5567,7 @@
 
             return `
                 <div class="space-y-6 max-w-4xl mx-auto text-theme-text">
-                    <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-3">
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-3">
                         <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                             <i class="fa-solid fa-cloud text-sky-400"></i><span>Đồng bộ dữ liệu giữa các thiết bị</span>
                         </h3>
@@ -5564,7 +5578,7 @@
                     </div>
 
                     <!-- CÀI ĐẶT CHẾ ĐỘ THIẾT BỊ (MOBILE / PC) -->
-                    <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                         <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                             <i class="fa-solid fa-laptop-mobile text-amber-500"></i><span>Cài đặt Chế độ Thiết bị (Mobile / PC)</span>
                         </h3>
@@ -5582,7 +5596,7 @@
                     </div>
 
                     ${isAdmin ? `
-                        <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                        <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                             <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                                 <i class="fa-solid fa-clock-rotate-left text-amber-500"></i><span>Cài đặt cấu hình Check-in & Thời gian (Dành cho Admin)</span>
                             </h3>
@@ -5600,7 +5614,7 @@
                         </div>
                     ` : ''}
 
-                    <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                         <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                             <i class="fa-solid fa-key text-amber-500"></i><span>Đổi mật khẩu cá nhân (Xác thực 3 dòng)</span>
                         </h3>
@@ -5621,7 +5635,7 @@
                         </div>
                     </div>
 
-                    <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                         <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                             <i class="fa-solid fa-palette text-amber-500"></i><span>Giao diện & Tùy chỉnh (Đổi màu toàn diện)</span>
                         </h3>
@@ -5738,32 +5752,31 @@
             return `
                 <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3"><i class="fa-solid fa-bullseye text-amber-500"></i><span>Báo cáo KPI khách hàng thị trường</span></h3>
                 ${kpiSheetTabs()}
-                <p class="text-xs opacity-75">Theo dõi doanh số, tần suất mua, biến động so với tháng trước và đánh giá đạt mục tiêu của từng khách hàng. Lọc riêng theo Tỉnh và Quận/Huyện.</p>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div><label class="block text-[10px] font-semibold uppercase mb-1 opacity-70">Tháng</label><input type="month" id="kpi-month" value="${mk}" onchange="kpiSet('month', this.value)" class="${sel}"></div>
                     <div class="col-span-2 sm:col-span-4">${areaFilterHtml('kpi', sel)}</div>
                     <div><label class="block text-[10px] font-semibold uppercase mb-1 opacity-70">Mục tiêu mặc định (đ/tháng)</label><input type="number" inputmode="numeric" id="kpi-def" value="${defT}" onchange="kpiSaveDefault(this.value)" placeholder="VD: 10000000" class="${sel}"></div>
                 </div>
-                <p class="text-[11px] opacity-70">Mục tiêu riêng từng khách đặt ở nút <b>Sửa</b> của khách. Khách chưa có mục tiêu thì lấy mục tiêu mặc định; nếu cũng chưa có thì so với doanh thu tháng trước.</p>
+                <details class="text-xs rounded-xl border border-theme-border bg-theme-input/40"><summary class="cursor-pointer px-3 py-2 font-semibold opacity-80 flex items-center gap-2"><span class="w-5 h-5 rounded-full border border-theme-border flex items-center justify-center text-[10px] font-bold">i</span>Cách tính & hướng dẫn</summary><div class="px-3 pb-3 opacity-80 space-y-1.5 leading-relaxed">Theo dõi doanh số, tần suất mua, biến động so với tháng trước và đánh giá đạt mục tiêu của từng khách hàng. Lọc theo Tỉnh – Huyện – Xã.<br>Mục tiêu riêng từng khách đặt ở nút <b>Sửa</b> của khách. Khách chưa có mục tiêu thì lấy mục tiêu mặc định; nếu cũng chưa có thì so với doanh thu tháng trước.</div></details>
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
-                    <div class="p-2 rounded-xl bg-theme-input border border-theme-border"><div class="text-[10px] opacity-70">Khách</div><div class="font-bold">${rows.length}</div></div>
-                    <div class="p-2 rounded-xl bg-theme-input border border-theme-border"><div class="text-[10px] opacity-70">Tổng đơn</div><div class="font-bold">${sum.c}</div></div>
-                    <div class="p-2 rounded-xl bg-theme-input border border-theme-border"><div class="text-[10px] opacity-70">Doanh thu</div><div class="font-bold text-amber-500">${kpiFmt(sum.n)}</div></div>
-                    <div class="p-2 rounded-xl bg-theme-input border border-theme-border"><div class="text-[10px] opacity-70">Vượt / Đạt</div><div class="font-bold text-emerald-400">${sum.v} / ${sum.d}</div></div>
-                    <div class="p-2 rounded-xl bg-theme-input border border-theme-border col-span-2 sm:col-span-1"><div class="text-[10px] opacity-70">Cần thúc đẩy</div><div class="font-bold text-amber-500">${sum.k}</div></div>
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Khách</div><div class="text-lg font-extrabold">${rows.length}</div></div>
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Tổng đơn</div><div class="text-lg font-extrabold">${sum.c}</div></div>
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Doanh thu</div><div class="text-lg font-extrabold text-amber-500">${kpiFmt(sum.n)}</div></div>
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Vượt / Đạt</div><div class="text-lg font-extrabold text-emerald-400">${sum.v} / ${sum.d}</div></div>
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border col-span-2 sm:col-span-1"><div class="text-[11px] opacity-70">Cần thúc đẩy</div><div class="text-lg font-extrabold text-amber-500">${sum.k}</div></div>
                 </div>
                 <div class="flex gap-2">
-                    <button type="button" onclick="kpiExport()" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow"><i class="fa-solid fa-file-excel mr-1"></i> Xuất Excel KPI</button>
-                    <button type="button" onclick="openReportModal('all')" class="flex-1 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs shadow"><i class="fa-solid fa-image mr-1"></i> Xem trong báo cáo JPG</button>
+                    <button type="button" onclick="kpiExport()" class="flex-1 h-11 bg-theme-input border border-theme-border font-semibold rounded-xl text-xs"><i class="fa-solid fa-file-excel mr-1 text-amber-500"></i> Xuất Excel KPI</button>
+                    <button type="button" onclick="openReportModal('all')" class="flex-1 h-11 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs"><i class="fa-solid fa-image mr-1"></i> Xem trong báo cáo JPG</button>
                 </div>
                 <div class="overflow-x-auto hide-scrollbar">
-                    <table class="w-full text-left border-collapse min-w-[820px] text-xs">
+                    <table class="hd-cards hd-k w-full text-left border-collapse min-w-[820px] text-xs">
                         <thead><tr class="uppercase font-semibold border-b border-theme-border text-[10px]">
                             <th class="p-2">STT</th><th class="p-2">Khách hàng</th><th class="p-2">Ngành & Quy mô</th><th class="p-2">Khu vực / Tuổi / GT</th>
                             <th class="p-2 text-center">Đơn/tháng</th><th class="p-2 text-right">Doanh thu</th><th class="p-2 text-center">Δ Lượt mua</th><th class="p-2 text-center">Δ Doanh thu</th><th class="p-2 text-right">Mục tiêu</th><th class="p-2 text-center">Đánh giá</th>
                         </tr></thead>
                         <tbody class="divide-y divide-theme-border">
-                            ${rows.length ? rows.slice(0, 300).map((r, i) => `<tr class="cursor-pointer hover:bg-white/5" onclick="openStoreRev(${r.s.id})">
+                            ${rows.length ? rows.slice(0, 300).map((r, i) => `<tr data-row class="cursor-pointer hover:bg-white/5" onclick="openStoreRev(${r.s.id})">
                                 <td class="p-2 text-center">${i + 1}</td><td class="p-2 font-bold">${escHtml(stName(r.s))}</td><td class="p-2">${escHtml(kpiTrade(r.s) || '-')}</td><td class="p-2">${escHtml(kpiArea(r.s) || '-')}</td>
                                 <td class="p-2 text-center">${r.cur.c}</td><td class="p-2 text-right font-semibold">${kpiFmt(r.cur.n)}</td>
                                 <td class="p-2 text-center font-bold ${kpiDeltaCls(r.dOrd.v)}">${r.dOrd.t}</td><td class="p-2 text-center font-bold ${kpiDeltaCls(r.dRev.v)}">${r.dRev.t}</td>
@@ -5780,8 +5793,8 @@
         const CARE_DAYS = 15;
         let kpiSheet = 1, careQ = '', careInt = [], careNoOwner = false, carePri = 'all';
         function kpiSheetTabs() {
-            const b = (n, ic, l) => `<button type="button" onclick="kpiSheet=${n};kpiRefresh()" class="flex-1 py-2.5 rounded-xl text-xs font-bold border ${kpiSheet === n ? 'bg-amber-500 text-slate-950 border-amber-500 shadow' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`;
-            return `<div class="flex gap-2">${b(1, 'fa-table', 'Sheet 1: KPI')}${b(2, 'fa-headset', 'Sheet 2: Chăm sóc khách hàng')}${b(3, 'fa-bullhorn', 'Sheet 3: Gợi ý chào hàng')}</div>`;
+            const b = (n, ic, l) => `<button type="button" onclick="kpiSheet=${n};kpiRefresh()" class="flex-1 min-h-[40px] px-1 rounded-lg text-[11px] sm:text-xs font-bold leading-tight ${kpiSheet === n ? 'bg-theme-card shadow text-amber-500' : 'opacity-70'}"><i class="fa-solid ${ic} mr-1"></i>${l}</button>`;
+            return `<div class="flex gap-1 p-1 rounded-xl bg-theme-input border border-theme-border">${b(1, 'fa-table', 'KPI')}${b(2, 'fa-headset', 'Chăm sóc')}${b(3, 'fa-bullhorn', 'Gợi ý chào hàng')}</div>`;
         }
         const careDay = ts => { const d = new Date(ts); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
         const careDate = ts => { const d = new Date(ts); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
@@ -5853,7 +5866,7 @@
             return `
                 <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3"><i class="fa-solid fa-headset text-amber-500"></i><span>Chăm sóc khách hàng</span></h3>
                 ${kpiSheetTabs()}
-                <p class="text-xs opacity-75">Khách xếp theo doanh thu từ cao xuống thấp. Mỗi khách đếm ngày từ lần <b>ghé tiệm</b> (check-in, hoặc bán hàng đúng GPS tại tiệm) hoặc lần gọi chăm sóc gần nhất – bán từ xa và đơn bổ sung không tính là ghé; đủ ${CARE_DAYS} ngày sẽ báo <b class="text-rose-400">cần gọi chăm sóc</b>. Bấm <b>Gọi</b> = mở cuộc gọi và lưu đã chăm sóc, bộ đếm tính lại từ ngày gọi.</p>
+                <details class="text-xs rounded-xl border border-theme-border bg-theme-input/40"><summary class="cursor-pointer px-3 py-2 font-semibold opacity-80 flex items-center gap-2"><span class="w-5 h-5 rounded-full border border-theme-border flex items-center justify-center text-[10px] font-bold">i</span>Cách tính & hướng dẫn</summary><div class="px-3 pb-3 opacity-80 space-y-1.5 leading-relaxed">Khách xếp theo doanh thu từ cao xuống thấp. Mỗi khách đếm ngày từ lần <b>ghé tiệm</b> (check-in, hoặc bán hàng đúng GPS tại tiệm) hoặc lần gọi chăm sóc gần nhất – bán từ xa và đơn bổ sung không tính là ghé; đủ ${CARE_DAYS} ngày sẽ báo <b class="text-rose-400">cần gọi chăm sóc</b>. Bấm <b>Gọi</b> = mở cuộc gọi và lưu đã chăm sóc, bộ đếm tính lại từ ngày gọi.</div></details>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div class="col-span-2"><label class="block text-[10px] font-semibold uppercase mb-1 opacity-70">Tìm tên shop / SĐT / địa chỉ</label><input type="text" value="${escHtml(careQ)}" onchange="careQ=this.value;kpiRefresh()" onkeydown="if(event.key==='Enter'){careQ=this.value;kpiRefresh()}" placeholder="Gõ rồi bấm Enter..." class="${sel}"></div>
                     <div class="col-span-2 sm:col-span-4">${areaFilterHtml('kpi', sel)}</div>
@@ -5993,7 +6006,7 @@
                 <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3"><i class="fa-solid fa-bullhorn text-amber-500"></i><span>Gợi ý chào hàng</span></h3>
                 ${kpiSheetTabs()}
                 <div class="p-3 rounded-2xl ${X ? 'bg-rose-500/15 border border-rose-500/40 text-rose-400' : 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400'} font-bold text-sm text-center">${X ? `Hôm nay có ${X} tiệm cần chào lại ${Y} món` : 'Hôm nay chưa có tiệm nào đến hạn chào lại'}</div>
-                <p class="text-xs opacity-75">Mỗi món tính theo thói quen của từng tiệm: chu kỳ quen = trung bình số ngày giữa các lần lấy (món mới lấy 1 lần dùng mốc ${SUG_DAYS} ngày). Quá chu kỳ thì báo <b class="text-rose-400">đỏ</b>. <b>Đã chốt</b> = mở form bán hàng để lên đơn thật; <b>Chưa chốt</b> = ghi lý do, món vẫn nằm trong danh sách tới khi khách lấy hàng.</p>
+                <details class="text-xs rounded-xl border border-theme-border bg-theme-input/40"><summary class="cursor-pointer px-3 py-2 font-semibold opacity-80 flex items-center gap-2"><span class="w-5 h-5 rounded-full border border-theme-border flex items-center justify-center text-[10px] font-bold">i</span>Cách tính & hướng dẫn</summary><div class="px-3 pb-3 opacity-80 space-y-1.5 leading-relaxed">Mỗi món tính theo thói quen của từng tiệm: chu kỳ quen = trung bình số ngày giữa các lần lấy (món mới lấy 1 lần dùng mốc ${SUG_DAYS} ngày). Quá chu kỳ thì báo <b class="text-rose-400">đỏ</b>. <b>Đã chốt</b> = mở form bán hàng để lên đơn thật; <b>Chưa chốt</b> = ghi lý do, món vẫn nằm trong danh sách tới khi khách lấy hàng.</div></details>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div class="col-span-2"><label class="block text-[10px] font-semibold uppercase mb-1 opacity-70">Tìm tên shop / SĐT / địa chỉ</label><input type="text" value="${escHtml(sugQ)}" onchange="sugQ=this.value;kpiRefresh()" onkeydown="if(event.key==='Enter'){sugQ=this.value;kpiRefresh()}" placeholder="Gõ rồi bấm Enter..." class="${sel}"></div>
                     <div class="col-span-2 sm:col-span-4">${areaFilterHtml('kpi', sel)}</div>
@@ -6138,7 +6151,7 @@
             return `
                 <div class="space-y-6 text-theme-text">
                     ${storageCardHtml()}
-                    <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                         <div class="flex justify-between items-center border-b border-theme-border pb-3">
                             <h3 class="font-bold text-base flex items-center space-x-2">
                                 <i class="fa-solid fa-users-gear text-amber-500"></i><span>Quản lý Tài khoản Sale & Phân quyền tính năng</span>
@@ -6187,31 +6200,31 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                        <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                             <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
-                                <i class="fa-solid fa-file-invoice-dollar text-amber-500"></i><span>Báo cáo & Dọn dẹp lịch sử</span>
+                                <i class="fa-solid fa-file-invoice-dollar text-amber-500"></i><span>Báo cáo & sao lưu</span>
                             </h3>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <button onclick="openReportModal('day')" class="py-3.5 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                                    <i class="fa-solid fa-receipt"></i><span>Báo cáo trong ngày (JPG)</span>
+                                <button onclick="openReportModal('day')" class="h-12 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-receipt"></i><span>Báo cáo trong ngày</span>
                                 </button>
-                                <button onclick="openReportModal('all')" class="py-3.5 px-4 bg-amber-600/90 hover:bg-amber-700 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                                    <i class="fa-solid fa-clock-rotate-left"></i><span>Báo cáo theo khoảng ngày (JPG)</span>
+                                <button onclick="openReportModal('all')" class="h-12 px-4 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-clock-rotate-left text-amber-500"></i><span>Báo cáo theo khoảng ngày</span>
                                 </button>
-                                <button onclick="clearHistoryOnly()" class="py-3.5 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold rounded-xl text-xs transition border border-rose-500/30 flex items-center justify-center space-x-2">
+                                <button onclick="exportBackupExcel()" class="h-11 px-4 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-file-excel text-amber-500"></i><span>Sao lưu toàn bộ ra Excel</span>
+                                </button>
+                                <button onclick="exportBackupAppend()" class="h-11 px-4 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-layer-group text-amber-500"></i><span>Cộng dồn vào file Excel cũ</span>
+                                </button>
+                                <button onclick="clearHistoryOnly()" class="sm:col-span-2 h-11 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-semibold rounded-xl text-xs transition border border-rose-500/30 flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-trash-can"></i><span>Xóa bộ nhớ đệm (chỉ ảnh lịch sử)</span>
-                                </button>
-                                <button onclick="exportBackupExcel()" class="sm:col-span-2 py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                                    <i class="fa-solid fa-file-excel"></i><span>Sao lưu toàn bộ ra Excel</span>
-                                </button>
-                                <button onclick="exportBackupAppend()" class="sm:col-span-2 py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition shadow-lg flex items-center justify-center space-x-2">
-                                    <i class="fa-solid fa-layer-group"></i><span>Cộng dồn vào file Excel cũ</span>
                                 </button>
                                 <p class="sm:col-span-2 text-[11px] opacity-75 text-center">${lastBackupText()}</p>
                             </div>
                         </div>
 
-                        <div class="bg-theme-card border border-theme-border p-6 rounded-3xl shadow-xl space-y-4">
+                        <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-3xl space-y-4">
                             <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                                 <i class="fa-solid fa-user-check text-amber-500"></i>
                                 <span>Phê duyệt nhân viên mới (${pendingUsers.length})</span>
@@ -6587,7 +6600,7 @@
             reportImages = [];
             document.getElementById('report-modal').classList.remove('hidden');
             document.getElementById('report-title').innerHTML = '<i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>' + (reportMode === 'care' ? 'Chăm Sóc Khách Hàng' : reportMode === 'span' ? 'Báo Cáo Tổng Hợp Theo Khoảng Ngày' : reportMode === 'range' ? 'Báo Cáo Tổng Lịch Sử Theo Khoảng Ngày' : 'Báo Cáo Doanh Thu & Thị Trường Trong Ngày');
-            const act = 'flex-1 py-2.5 rounded-xl text-xs font-bold border bg-amber-500 text-slate-950 border-amber-500', off = 'flex-1 py-2.5 rounded-xl text-xs font-bold border bg-theme-input border-theme-border';
+            const act = 'flex-1 h-10 rounded-lg text-xs font-bold bg-theme-card shadow text-amber-500', off = 'flex-1 h-10 rounded-lg text-xs font-bold opacity-70';   // Bản 92: dạng ô chuyển
             document.getElementById('rp-tab-day').className = reportMode === 'day' ? act : off;
             { const pb = document.getElementById('rp-payout-btn'); if (pb) pb.classList.toggle('hidden', !isAdminU()); }
             document.getElementById('rp-tab-all').className = reportMode === 'span' ? act : off;
@@ -7105,7 +7118,7 @@
                 </div>
                 <div class="p-4 border-t border-theme-border grid grid-cols-2 gap-2">
                     <button onclick="skuRestore()" class="py-3 rounded-xl bg-theme-input border border-theme-border font-bold">↩️ Khôi phục mã lần trước</button>
-                    <button onclick="skuApply()" class="py-3 rounded-xl bg-sky-500 text-white font-bold">Áp dụng ${S.on.size} mã SKU</button></div></div>`;
+                    <button onclick="skuApply()" class="py-3 rounded-xl bg-amber-500 text-slate-950 font-bold">Áp dụng ${S.on.size} mã SKU</button></div></div>`;
         }
         // Bản 82: xóa các sản phẩm gốc trống – dùng đúng công cụ "Dọn sản phẩm không dùng" (chỉ tồn 0, chưa nhập, chưa bán; có khôi phục)
         function skuCleanParents() {
@@ -7134,7 +7147,7 @@
                 <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><div class="font-bold text-sm"><i class="fa-solid fa-tags text-violet-400 mr-1"></i>Sản phẩm chưa đồng bộ mã (${L.length})</div><button onclick="document.getElementById('sku-miss-modal').classList.add('hidden');render()" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>
                 <div class="p-4 space-y-2 overflow-y-auto">
                     <div class="opacity-80">Các sản phẩm vẫn còn mã app tự đặt (SP…). Chọn lại <b>hóa đơn nhập hàng</b> (PDF / Excel) để app tự lấy mã SKU theo tên – <b>chỉ điền mã, không nhập kho, không đổi giá</b>. Hoặc gõ mã tay vào từng dòng.</div>
-                    <button onclick="skuScanInvoice()" class="w-full py-3 rounded-xl bg-violet-500 text-white font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>Quét lại file nhập hàng (PDF / Excel)</button>
+                    <button onclick="skuScanInvoice()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>Quét lại file nhập hàng (PDF / Excel)</button>
                     <div id="sku-miss-prog" class="text-center opacity-70"></div>
                     ${L.length ? L.map(p => `<div class="flex items-center gap-2 p-2 rounded-lg bg-theme-input border border-theme-border">
                         <div class="flex-1 min-w-0"><b class="break-words">${escHtml(p.name)}</b><br><span class="opacity-60">${escHtml(prodCode(p))} • tồn ${Number(skuStock(p)) || 0}</span></div>
