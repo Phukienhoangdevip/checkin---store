@@ -1685,7 +1685,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 93<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 94<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -1700,7 +1700,7 @@
                         </details>
                     </div>
                 </header>
-                <div class="bg-theme-card border-b border-theme-border px-4 sm:px-6 flex space-x-4 sm:space-x-6 overflow-x-auto shadow-sm hide-scrollbar text-theme-text">
+                <div class="bg-theme-card border-b border-theme-border px-4 sm:px-6 hidden sm:flex space-x-4 sm:space-x-6 overflow-x-auto shadow-sm hide-scrollbar text-theme-text">
                     ${(isAdmin || p.stores) ? `<button onclick="currentTab='stores'; render();" class="py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition ${currentTab==='stores'?'border-amber-500 text-amber-500':'border-transparent opacity-75 hover:opacity-100'}"><i class="fa-solid fa-store mr-1.5"></i> Điểm bán (${db.stores.length})</button>` : ''}
                     ${(isAdmin || p.stores) ? `<button onclick="currentTab='storeinfo'; render();" class="py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition ${currentTab==='storeinfo'?'border-amber-500 text-amber-500':'border-transparent opacity-75 hover:opacity-100'}"><i class="fa-solid fa-address-book mr-1.5"></i> Thông tin cửa hàng (${db.stores.length})</button>` : ''}
                     ${(isAdmin || p.stores) ? `<button onclick="currentTab='map'; render();" class="py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition ${currentTab==='map'?'border-amber-500 text-amber-500':'border-transparent opacity-75 hover:opacity-100'}"><i class="fa-solid fa-map-location-dot mr-1"></i> Bản đồ</button>` : ''}
@@ -1710,7 +1710,7 @@
                     <button onclick="currentTab='settings'; render();" class="py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition ${currentTab==='settings'?'border-amber-500 text-amber-500':'border-transparent opacity-75 hover:opacity-100'}"><i class="fa-solid fa-gear mr-1.5"></i> Cài đặt chung</button>
                     ${isAdmin ? `<button onclick="currentTab='admin'; render();" class="py-3 text-xs sm:text-sm font-semibold border-b-2 whitespace-nowrap transition relative ${currentTab==='admin'?'border-amber-500 text-amber-500':'border-transparent opacity-75 hover:opacity-100'}"><i class="fa-solid fa-shield-halved mr-1.5"></i> Quản trị ${pendingCount>0?`<span class="absolute top-2 -right-3 px-1.5 py-0.5 bg-rose-500 text-white rounded-full text-[10px]">${pendingCount}</span>`:''}</button>` : ''}
                 </div>
-                ${storageBannerHtml()}${backupBannerHtml()}<main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">${currentTab === 'stores' ? renderStoresView() : currentTab === 'map' ? renderMapView() : currentTab === 'storeinfo' ? renderStoreInfoView() : currentTab === 'master' ? renderMasterProductsView() : currentTab === 'warehouse' ? renderWarehouseView() : currentTab === 'history' ? renderHistoryView() : currentTab === 'settings' ? renderSettingsView() : renderAdminView()}</main>
+                ${storageBannerHtml()}${backupBannerHtml()}<main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-28 sm:pb-6">${currentTab === 'stores' ? renderStoresView() : currentTab === 'map' ? renderMapView() : currentTab === 'storeinfo' ? renderStoreInfoView() : currentTab === 'master' ? renderMasterProductsView() : currentTab === 'warehouse' ? renderWarehouseView() : currentTab === 'history' ? renderHistoryView() : currentTab === 'settings' ? renderSettingsView() : renderAdminView()}</main>${bottomNavHtml(isAdmin, p, lowStockCount, pendingCount)}
             `;
         }
 
@@ -2343,35 +2343,39 @@
             if (first) { first.classList.add('bg-amber-500/20'); first.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         }
 
-        function renderWarehouseView() {
-            const isAdmin = getCurrentUser().role === 'admin';
-            let listWarehouse = db.warehouse;
-            if(warehouseSubTab === 'low') {
-                listWarehouse = db.warehouse.filter(w => w.qty < 5);
-            }
-
-            return `
-                <div class="space-y-4 sm:space-y-6 text-theme-text">
-                    <div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <div><h2 class="font-bold text-base sm:text-lg">Kho tồn</h2><div class="text-xs opacity-70">${db.warehouse.length} sản phẩm · tồn ${db.warehouse.reduce((a, w) => a + (Number(w.qty) || 0), 0).toLocaleString('vi-VN')} cái</div></div>
-                            <details class="relative"><summary aria-label="Giải thích" class="w-8 h-8 rounded-full border border-theme-border flex items-center justify-center text-xs font-bold opacity-70 cursor-pointer">i</summary><div class="absolute right-0 mt-2 w-64 p-3 rounded-xl bg-theme-card border border-theme-border shadow-2xl text-xs z-20">Sản phẩm còn dưới 5 cái được đánh dấu đỏ "Sắp hết" để nhập thêm.</div></details>
-                        </div>
-                        <div class="p-1 bg-theme-input border border-theme-border rounded-xl grid grid-cols-2 gap-1">
-                            <button onclick="warehouseSubTab='all'; render();" class="h-10 rounded-lg text-xs font-bold transition ${warehouseSubTab==='all'?'bg-theme-card shadow':'opacity-70'}">Tất cả (${db.warehouse.length})</button>
-                            <button onclick="warehouseSubTab='low'; render();" class="h-10 rounded-lg text-xs font-bold transition ${warehouseSubTab==='low'?'bg-theme-card shadow text-rose-400':'opacity-70'}"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Sắp hết (${db.warehouse.filter(w => w.qty < 5).length})</button>
-                        </div>
-                        ${isAdmin ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <button onclick="openImportStockModal()" class="h-12 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i class="fa-solid fa-cart-flatbed"></i>Nhập hàng</button>
-                            <div class="grid grid-cols-2 sm:contents gap-2">
-                                <button onclick="openQuickImport()" class="h-11 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>Nhập nhanh (file / ảnh)</button>
-                                <button onclick="openReturnModal()" class="h-11 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-rotate-left text-amber-500"></i>Trả hàng về kho</button>
-                            </div>
-                        </div>` : ''}
-                    </div>
-
-                    <div class="bg-theme-card border border-theme-border rounded-2xl shadow-sm overflow-hidden">
-                        <div class="overflow-x-auto hide-scrollbar">
+        // ===== Bản 94: nhóm sản phẩm tự nhận theo tên (không lưu vào dữ liệu) =====
+        const WH_GROUPS = [['Sạc dự phòng', /du phong/], ['Cáp sạc', /\bcap\b/], ['Củ / Bộ sạc', /^(cu|bo)\b/], ['Tai nghe', /tai|airpods/], ['Đồng hồ', /dong ho/], ['Tẩu ô tô', /\btau\b/], ['Chuột / Bàn phím', /chuot|ban phim/], ['Gậy chụp ảnh', /\bgay\b/]];
+        function whGroupOf(name) { const t = normTxt(String(name || '')).replace(/đ/g, 'd').trim(); const g = WH_GROUPS.find(x => x[1].test(t)); return g ? g[0] : 'Khác'; }
+        let whGroup = '', whQ = '';
+        function whRows() {
+            const RES = prodResolver(), sold = {}, ret = {};
+            allSales().forEach(h => saleItemsOf(h).forEach(i => { const p = RES(i.name), k = p ? String(p.id) : ''; if (k) sold[k] = (sold[k] || 0) + (Number(i.q) || 0); }));
+            (db.returnHistory || []).forEach(h => (h.items || []).forEach(it => { const p = db.productsMaster.find(x => String(x.id) === String(it.productId)) || RES(it.name), k = p ? String(p.id) : ''; if (k) ret[k] = (ret[k] || 0) + (Number(it.q) || 0); }));
+            return db.warehouse.map(w => { const prod = db.productsMaster.find(p => String(p.id) === String(w.productId)); return prod ? { w, prod, g: whGroupOf(prod.name), sold: sold[String(prod.id)] || 0, ret: ret[String(prod.id)] || 0, qty: Number(w.qty) || 0 } : null; }).filter(Boolean);
+        }
+        function whSetGroup(g) { if (g === 'low') { warehouseSubTab = 'low'; whGroup = ''; } else { warehouseSubTab = 'all'; whGroup = g; } const el = document.getElementById('wh-box'); if (el) { el.innerHTML = whBoxHtml(); const on = el.querySelector('button.bg-amber-500, button.bg-rose-500'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest' }); } else render(); }
+        function whSearch(v) { whQ = v; const el = document.getElementById('wh-list'); if (el) el.innerHTML = whListHtml(whRows()); }
+        function whOpenHist(i) { const n = (window.WH_NAMES || [])[i]; if (!n) return; RP_INV_NAMES = WH_NAMES.slice(); rpProdHist(i, true); }
+        function whBoxHtml() {
+            const all = whRows(), low = all.filter(x => x.w.qty < 5).length, groups = [...new Set(all.map(x => x.g))].sort((x, y) => (x === 'Khác') - (y === 'Khác') || all.filter(r => r.g === y).length - all.filter(r => r.g === x).length);
+            if (whGroup && !groups.includes(whGroup)) whGroup = '';
+            const chip = (key, label, on, red) => `<button type="button" onclick="whSetGroup('${key}')" class="h-9 px-3.5 rounded-full text-xs font-bold whitespace-nowrap border transition ${on ? (red ? 'bg-rose-500 border-rose-500 text-white' : 'bg-amber-500 border-amber-500 text-slate-950') : (red ? 'border-rose-500/50 text-rose-400 bg-rose-500/10' : 'border-theme-border opacity-80')}">${label}</button>`;
+            return `<div class="flex gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">${chip('', 'Tất cả (' + all.length + ')', warehouseSubTab !== 'low' && !whGroup)}${chip('low', 'Sắp hết (' + low + ')', warehouseSubTab === 'low', true)}${groups.map(g => chip(g, escHtml(g) + ' (' + all.filter(r => r.g === g).length + ')', warehouseSubTab !== 'low' && whGroup === g)).join('')}</div>
+                <div id="wh-list" class="mt-3">${whListHtml(all)}</div>`;
+        }
+        function whListHtml(all) {
+            const q = normTxt(whQ || '').trim();
+            const list = all.filter(x => q ? (normTxt(x.prod.name).includes(q) || normTxt(prodCode(x.prod) || '').includes(q)) : (warehouseSubTab === 'low' ? x.w.qty < 5 : (!whGroup || x.g === whGroup)));
+            window.WH_NAMES = list.map(x => x.prod.name);
+            const tS = list.reduce((a, x) => a + x.sold, 0), tR = list.reduce((a, x) => a + x.ret, 0), tQ = list.reduce((a, x) => a + x.qty, 0), f = v => Number(v).toLocaleString('vi-VN');
+            const mob = `<div class="sm:hidden bg-theme-card border border-theme-border rounded-2xl overflow-hidden">
+                    <div style="grid-template-columns:minmax(0,1fr) 40px 40px 52px" class="grid gap-2 px-4 py-2.5 text-[11px] uppercase font-bold opacity-60 border-b border-theme-border"><span>Sản phẩm</span><span class="text-right">Bán</span><span class="text-right">Trả</span><span class="text-right">Tồn</span></div>
+                    ${list.length === 0 ? '<div class="p-8 text-center text-xs opacity-50">Không có sản phẩm nào.</div>' : list.map((x, i) => `<div onclick="whOpenHist(${i})" style="grid-template-columns:minmax(0,1fr) 40px 40px 52px" class="grid gap-2 px-4 py-3 items-center border-b border-theme-border cursor-pointer active:bg-white/5">
+                        <div class="min-w-0"><div class="font-bold text-sm truncate">${escHtml(x.prod.name)}</div><div class="text-[11px] opacity-60 truncate">${escHtml(prodCode(x.prod) || '—')}</div></div>
+                        <span class="text-right text-sm">${f(x.sold)}</span><span class="text-right text-sm">${f(x.ret)}</span><span class="text-right text-sm font-extrabold ${x.w.qty < 5 ? 'text-rose-400' : ''}">${f(x.qty)}</span></div>`).join('')}
+                    <div style="grid-template-columns:minmax(0,1fr) 40px 40px 52px" class="grid gap-2 px-4 py-3 font-extrabold text-sm"><span>Tổng (${list.length} SP)</span><span class="text-right">${f(tS)}</span><span class="text-right">${f(tR)}</span><span class="text-right">${f(tQ)}</span></div>
+                </div>`;
+            const desk = `<div class="hidden sm:block bg-theme-card border border-theme-border rounded-2xl shadow-sm overflow-hidden"><div class="overflow-x-auto hide-scrollbar">
                             <table class="hd-cards hd-w w-full text-left border-collapse min-w-[600px]">
                                 <thead>
                                     <tr class="text-xs uppercase font-semibold border-b border-theme-border">
@@ -2383,10 +2387,8 @@
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-theme-border text-xs sm:text-sm">
-                                    ${listWarehouse.length === 0 ? `<tr><td colspan="5" class="p-8 text-center opacity-50">Không có sản phẩm nào trong danh mục này.</td></tr>` : ''}
-                                    ${listWarehouse.map(w => {
-                                        const prod = db.productsMaster.find(p => String(p.id) === String(w.productId));
-                                        if(!prod) return '';
+                                    ${list.length === 0 ? `<tr><td colspan="5" class="p-8 text-center opacity-50">Không có sản phẩm nào trong danh mục này.</td></tr>` : ''}
+                                    ${list.map(({ w, prod }) => {
                                         const isLow = w.qty < 5;
                                         return `
                                             <tr data-row class="${isLow ? 'bg-rose-950/20' : ''}">
@@ -2405,8 +2407,59 @@
                                     }).join('')}
                                 </tbody>
                             </table>
+                        </div></div>`;
+            return mob + desk;
+        }
+        // ===== Bản 94: thanh công cụ dưới đáy (chỉ điện thoại) =====
+        function bottomNavHtml(isAdmin, p, low, pend) {
+            const items = [];
+            if (isAdmin || p.stores) items.push(['stores', 'fa-store', 'Điểm bán'], ['map', 'fa-map-location-dot', 'Bản đồ']);
+            if (isAdmin || p.warehouse) items.push(['warehouse', 'fa-warehouse', 'Kho', low]);
+            if (isAdmin || p.history) items.push(['history', 'fa-route', 'Lịch sử']);
+            const more = moreTabs(isAdmin, p), onMore = more.some(x => x[0] === currentTab);
+            items.push(['more', 'fa-ellipsis', 'Thêm', isAdmin ? pend : 0]);
+            const btn = ([k, ic, t, badge]) => { const on = k === 'more' ? onMore : currentTab === k; return `<button onclick="${k === 'more' ? 'openMoreSheet()' : `currentTab='${k}'; render(); window.scrollTo(0,0)`}" class="relative flex flex-col items-center justify-center gap-1 min-h-[52px] text-[11px] ${on ? 'text-amber-500 font-bold' : 'opacity-70 font-semibold'}"><i class="fa-solid ${ic} text-lg"></i>${t}${badge > 0 ? `<span class="absolute top-0.5 left-1/2 ml-2 px-1.5 rounded-full bg-rose-500 text-white text-[10px] leading-4">${badge}</span>` : ''}</button>`; };
+            return `<nav class="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-theme-card border-t border-theme-border text-theme-text grid px-1 pt-1.5" style="grid-template-columns:repeat(${items.length},minmax(0,1fr));padding-bottom:max(8px, env(safe-area-inset-bottom))">${items.map(btn).join('')}</nav>`;
+        }
+        function moreTabs(isAdmin, p) {
+            const t = [];
+            if (isAdmin || p.stores) t.push(['storeinfo', 'fa-address-book', 'Thông tin cửa hàng (' + db.stores.length + ')']);
+            if (isAdmin || p.master) t.push(['master', 'fa-box-archive', 'Sản phẩm (' + db.productsMaster.length + ')']);
+            t.push(['settings', 'fa-gear', 'Cài đặt chung']);
+            if (isAdmin) t.push(['admin', 'fa-shield-halved', 'Quản trị']);
+            return t;
+        }
+        function openMoreSheet() {
+            const u = getCurrentUser(), isAdmin = u.role === 'admin', p = u.permissions || { stores: true, master: true, warehouse: true, history: true }, pend = db.users.filter(x => x.status === 'pending').length;
+            let m = document.getElementById('more-sheet'); if (!m) { m = document.createElement('div'); m.id = 'more-sheet'; document.body.appendChild(m); }
+            m.className = 'fixed inset-0 z-[55] bg-black/60 flex items-end';
+            m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full bg-theme-card text-theme-text rounded-t-3xl p-3 border-t border-theme-border" style="padding-bottom:max(16px, env(safe-area-inset-bottom))">
+                <div class="w-10 h-1.5 rounded-full bg-theme-border mx-auto mb-3"></div>
+                ${moreTabs(isAdmin, p).map(([k, ic, t]) => `<button onclick="document.getElementById('more-sheet').remove(); currentTab='${k}'; render(); window.scrollTo(0,0)" class="w-full h-14 px-4 rounded-2xl flex items-center gap-3 text-sm font-semibold text-left ${currentTab === k ? 'bg-theme-input text-amber-500' : ''}"><i class="fa-solid ${ic} w-5 text-center text-amber-500"></i><span class="flex-1">${t}</span>${k === 'admin' && pend > 0 ? `<span class="px-2 rounded-full bg-rose-500 text-white text-[11px]">${pend}</span>` : ''}</button>`).join('')}
+            </div>`;
+        }
+
+        function renderWarehouseView() {
+            const isAdmin = getCurrentUser().role === 'admin';
+            return `
+                <div class="space-y-4 sm:space-y-6 text-theme-text">
+                    <div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div><h2 class="font-bold text-base sm:text-lg">Kho tồn</h2><div class="text-xs opacity-70">${db.warehouse.length} sản phẩm · tồn ${db.warehouse.reduce((a, w) => a + (Number(w.qty) || 0), 0).toLocaleString('vi-VN')} cái</div></div>
+                            <details class="relative"><summary aria-label="Giải thích" class="w-8 h-8 rounded-full border border-theme-border flex items-center justify-center text-xs font-bold opacity-70 cursor-pointer">i</summary><div class="absolute right-0 mt-2 w-64 p-3 rounded-xl bg-theme-card border border-theme-border shadow-2xl text-xs z-20">Sản phẩm còn dưới 5 cái được đánh dấu đỏ "Sắp hết" để nhập thêm.</div></details>
                         </div>
+                        ${isAdmin ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <button onclick="openImportStockModal()" class="h-12 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition flex items-center justify-center gap-2"><i class="fa-solid fa-cart-flatbed"></i>Nhập hàng</button>
+                            <div class="grid grid-cols-2 sm:contents gap-2">
+                                <button onclick="openQuickImport()" class="h-11 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>Nhập nhanh (file / ảnh)</button>
+                                <button onclick="openReturnModal()" class="h-11 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-rotate-left text-amber-500"></i>Trả hàng về kho</button>
+                            </div>
+                        </div>` : ''}
                     </div>
+
+                    <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 opacity-50 text-sm"></i><input id="wh-q" type="search" value="${escHtml(whQ)}" oninput="whSearch(this.value)" placeholder="Tìm tên hoặc mã SKU…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-theme-card border border-theme-border text-sm outline-none focus:border-amber-500"></div>
+                    <div id="wh-box">${whBoxHtml()}</div>
                     ${returnHistoryHtml()}
                 </div>
             `;
@@ -4344,8 +4397,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 93;
+        const APP_VER = 94;
         const APP_NOTES = {
+            94: ['Giao diện – Đợt 7: trên điện thoại có thanh công cụ dưới đáy (Điểm bán · Bản đồ · Kho · Lịch sử · Thêm); tab Kho dạng bảng gọn Sản phẩm (SKU) | Bán | Trả | Tồn, lọc theo nhóm tự nhận từ tên, ô tìm tên / SKU, dòng Tổng; bấm 1 dòng xem lịch sử bill'],
             93: ['Giao diện – Đợt 6 (Admin & công cụ): thẻ Dung lượng & sao lưu, Báo cáo & sao lưu gọn – 1 nút chính vàng, nút phụ xám viền, nút xóa giữ màu đỏ; nút Áp dụng / Quét trong công cụ đồng bộ SKU thống nhất màu vàng; thẻ Admin bớt khoảng trống trên điện thoại'],
             92: ['Giao diện – Đợt 5 (Báo cáo, KPI, Chăm sóc): ô chuyển tab gọn, nút chính Gửi Zalo, các nút phụ xám viền, chữ hướng dẫn gom vào mục Cách tính & hướng dẫn, bảng KPI dạng thẻ trên điện thoại. Ảnh báo cáo JPG giữ nguyên'],
             91: ['Giao diện – Đợt 4 (Kho & Sản phẩm): trên điện thoại bảng hiện dạng thẻ gọn (không phải vuốt ngang), tiêu đề ngắn, Kho có ô Tất cả / Sắp hết và 1 nút chính Nhập hàng'],
