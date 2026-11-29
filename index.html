@@ -1685,7 +1685,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 94<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 95<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -3333,7 +3333,7 @@
             return mm ? qiNum(mm[1]) : null;
         }
         // ----- Bản 42: dán bảng hóa đơn (STT | Mã SP | Tên | BH | SL | Đơn giá | CK | Thành tiền) -----
-        let qiSrc = 'text';
+        let qiSrc = 'text', QI_FILE = { kind: 'text', name: '' };   // Bản 95: nguồn nhập (pdf / excel / text)
         const QI_CODE_RE = /^[A-Za-z]{1,6}\d{2,}[A-Za-z0-9\-]*$/;
         function qiRecordToRow(cells) {
             let code = '', bh = false; const texts = [], nums = [];
@@ -3577,6 +3577,7 @@
             openQuickConfirm(txt);
         }
         function openQuickConfirm(rawText, src) {
+            if (!src) QI_FILE = { kind: 'text', name: '' };
             qiSrc = src || 'text'; qiManualTotal = null; QI_EXACT = (src === 'file' || src === 'filetext'); qiCheckOpen = false;
             document.getElementById('qc-raw').value = rawText;
             qiRows = qiBuildRows(rawText);
@@ -3901,7 +3902,7 @@
                 grand += r.qty * (Number(r.price) > 0 ? Number(r.price) : (target.price || 0));
                 const w = db.warehouse.find(z => String(z.productId) === String(target.id));
                 if (w) w.qty += r.qty; else db.warehouse.push({ id: Date.now().toString() + Math.floor(Math.random() * 100000), productId: target.id, qty: r.qty });
-                db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), productName: target.name, code: prodCode(target), qty: r.qty, price: (Number(r.price) > 0 ? Number(r.price) : (Number(target.price) || 0)), amount: r.qty * (Number(r.price) > 0 ? Number(r.price) : (target.price || 0)), username: currentUsername });
+                db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), src: QI_FILE.kind || 'text', file: QI_FILE.name || '', productName: target.name, code: prodCode(target), qty: r.qty, price: (Number(r.price) > 0 ? Number(r.price) : (Number(target.price) || 0)), amount: r.qty * (Number(r.price) > 0 ? Number(r.price) : (target.price || 0)), username: currentUsername });
                 if (rc.length >= 4 && qiCodeKey(prodCode(target)) !== rc && !(target.aliasCodes || []).some(c => qiCodeKey(c) === rc)) { const ow = db.productsMaster.find(p => p !== target && qiCodeKey(prodCode(p)) === rc); if (ow) skuWarn.push(`${rc}: hóa đơn ghi cho "${target.name}" nhưng mã này đang thuộc "${ow.name}"`); }
                 done.push(`${prodCode(target)} – ${target.name} x${r.qty}`);
             });
@@ -4257,6 +4258,7 @@
                     text = r.text; pdfCanon = r.canon; if (r.tried) console.log('PDF:', r.tried);
                 } else throw new Error('Chỉ nhận file .xlsx, .csv, .pdf');
                 if (!text.trim()) throw new Error('Không thấy dữ liệu trong file.');
+                QI_FILE = { kind: /\.pdf$/.test(name) || f.type === 'application/pdf' ? 'pdf' : 'excel', name: f.name };
                 prog.innerText = ''; openQuickConfirm(text, (canon || pdfCanon) ? 'file' : 'filetext');
             } catch (e) { prog.innerText = ''; alert('Lỗi đọc file: ' + (e && e.message ? e.message : e)); }
             btn.disabled = false;
@@ -4397,8 +4399,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 94;
+        const APP_VER = 95;
         const APP_NOTES = {
+            95: ['Lịch sử bill sản phẩm: thêm nút Nhập hàng – xem các lần nhập của sản phẩm theo khoảng ngày / toàn bộ, lọc Nhập từ PDF · Nhập tay · File khác (Excel / dán chữ); từ bản này mỗi lần nhập ghi nguồn nhập, lần nhập cũ được ước đoán. File Excel giữ nguyên'],
             94: ['Giao diện – Đợt 7: trên điện thoại có thanh công cụ dưới đáy (Điểm bán · Bản đồ · Kho · Lịch sử · Thêm); tab Kho dạng bảng gọn Sản phẩm (SKU) | Bán | Trả | Tồn, lọc theo nhóm tự nhận từ tên, ô tìm tên / SKU, dòng Tổng; bấm 1 dòng xem lịch sử bill'],
             93: ['Giao diện – Đợt 6 (Admin & công cụ): thẻ Dung lượng & sao lưu, Báo cáo & sao lưu gọn – 1 nút chính vàng, nút phụ xám viền, nút xóa giữ màu đỏ; nút Áp dụng / Quét trong công cụ đồng bộ SKU thống nhất màu vàng; thẻ Admin bớt khoảng trống trên điện thoại'],
             92: ['Giao diện – Đợt 5 (Báo cáo, KPI, Chăm sóc): ô chuyển tab gọn, nút chính Gửi Zalo, các nút phụ xám viền, chữ hướng dẫn gom vào mục Cách tính & hướng dẫn, bảng KPI dạng thẻ trên điện thoại. Ảnh báo cáo JPG giữ nguyên'],
@@ -4916,7 +4919,7 @@
         // ===== Bản 87: bấm 1 sản phẩm trong bảng Nhập–Bán–Trả–Tồn → lịch sử bán cho từng cửa hàng =====
         let RP_INV_NAMES = [], rpHist = { i: -1, all: false, pick: false, sel: new Set(), list: [] };
         function rpProdHist(i, all) {
-            if (i != null && i !== rpHist.i) { rpHist.pick = false; rpHist.sel = new Set(); }
+            if (i != null && i !== rpHist.i) { rpHist.pick = false; rpHist.sel = new Set(); rpHist.view = 'bill'; rpHist.src = ''; }
             if (all != null && all !== rpHist.all) rpHist.sel = new Set();
             if (i != null) rpHist.i = i; if (all != null) rpHist.all = all;
             const n = RP_INV_NAMES[rpHist.i]; if (!n) return;
@@ -4934,7 +4937,7 @@
                     <div class="opacity-70 mt-0.5">${list.length} bill • ${nStores} cửa hàng • ${totQ} cái${totM ? ' • ' + money(totM) + ' đ' : ''}</div></div>
                     <button onclick="document.getElementById('rp-hist-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold shrink-0">Đóng</button></div>
                 <div class="px-4 pt-3 flex gap-2">${tab(false, 'Trong kỳ ' + escHtml(D.label))}${tab(true, 'Toàn bộ thời gian')}</div>
-                ${list.length ? `<div class="px-4 pt-2">${!rpHist.pick ? `<button onclick="rpHistPick(true)" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-semibold"><i class="fa-regular fa-square-check mr-1 text-amber-500"></i>Chọn bill để xuất JPG / gửi Zalo</button>`
+                ${rpViewSw(list.length, rpImpList(n, D).length)}${rpHist.view === 'imp' ? rpImpHtml(n, D) : `${list.length ? `<div class="px-4 pt-2">${!rpHist.pick ? `<button onclick="rpHistPick(true)" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-semibold"><i class="fa-regular fa-square-check mr-1 text-amber-500"></i>Chọn bill để xuất JPG / gửi Zalo</button>`
                     : `<div class="p-2 rounded-xl border border-sky-500/40 bg-sky-500/10 space-y-2"><div class="flex gap-2"><button onclick="rpHistSelAll(true)" class="flex-1 py-1.5 rounded-lg bg-theme-input border border-theme-border font-bold">Chọn tất cả (${list.length})</button><button onclick="rpHistSelAll(false)" class="flex-1 py-1.5 rounded-lg bg-theme-input border border-theme-border font-bold">Bỏ chọn</button><button onclick="rpHistPick(false)" class="px-3 py-1.5 rounded-lg bg-theme-input border border-theme-border font-bold">Xong</button></div>
                         <div class="flex gap-2"><button onclick="rpHistExport(false)" class="flex-1 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-download mr-1"></i>Xuất JPG (${rpHist.sel.size})</button><button onclick="rpHistExport(true)" class="flex-1 py-2 rounded-lg bg-blue-600 text-white font-bold"><i class="fa-solid fa-share-nodes mr-1"></i>Gửi Zalo (${rpHist.sel.size})</button></div><div id="rp-hist-prog" class="text-center opacity-70"></div></div>`}</div>` : ''}
                 <div class="p-4 space-y-2 overflow-y-auto">${list.length ? list.map((x, li) => {
@@ -4944,7 +4947,39 @@
                         <div class="opacity-75">📍 ${escHtml(billAddr(h.address || st.address, st && st.id ? st : h) || '--')}</div>
                         <div class="flex justify-between items-center gap-2"><span class="opacity-75">🕒 ${escHtml(h.time || '')}${x.price != null ? ' • ' + money(x.price) + ' đ/cái' : ''} • ${escHtml(h.saleName || h.username || '')}</span>
                         ${(idx >= 0 || aidx >= 0) && !rpHist.pick ? `<button onclick="rpHistBill(${idx >= 0 ? idx : aidx}, ${idx < 0})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold whitespace-nowrap"><i class="fa-solid fa-receipt mr-1"></i>Xem bill</button>` : ''}</div></div>`;
-                }).join('') : `<div class="p-6 text-center opacity-70">Chưa bán cho cửa hàng nào ${rpHist.all ? '' : 'trong kỳ này'}.</div>`}</div></div>`;
+                }).join('') : `<div class="p-6 text-center opacity-70">Chưa bán cho cửa hàng nào ${rpHist.all ? '' : 'trong kỳ này'}.</div>`}</div>`}</div>`;
+        }
+        // ===== Bản 95: lịch sử nhập hàng của 1 sản phẩm (PDF / nhập tay / file khác) =====
+        const IMP_SRC = { pdf: ['📄', 'PDF'], tay: ['✋', 'Nhập tay'], excel: ['📊', 'Excel'], text: ['📝', 'Dán chữ'], file: ['📄', 'File'] };
+        const impGroup = k => k === 'pdf' || k === 'file' ? 'pdf' : k === 'tay' ? 'tay' : 'khac';
+        function rpImpList(n, D) {
+            const RES = prodResolver(), all = allImports(), cnt = {};
+            all.forEach(i => { if (!i.src) { const k = (i.time || '') + '|' + (i.username || ''); cnt[k] = (cnt[k] || 0) + 1; } });
+            const inR = t => { const k = dayKeyOf(t); if (!k) return false; const x = parseDayKey(k); return x >= D.a && x < D.b; };
+            return all.filter(i => { const p = RES(i.productName), k = p ? p.name : i.productName; return k === n && (rpHist.all || inR(i.time)); })
+                .map(i => { const guess = !i.src, src = i.src || (cnt[(i.time || '') + '|' + (i.username || '')] > 1 ? 'file' : 'tay'); return { i, src, guess, g: impGroup(src), q: Number(i.qty) || 0, ts: recTs(i) }; })
+                .sort((x, y) => y.ts - x.ts);
+        }
+        function rpViewSw(nb, ni) {
+            const b = (v, t) => `<button onclick="rpHist.view='${v}'; rpProdHist()" class="flex-1 h-10 rounded-lg text-xs font-bold ${rpHist.view === v || (!rpHist.view && v === 'bill') ? 'bg-theme-card shadow text-amber-500' : 'opacity-70'}">${t}</button>`;
+            return `<div class="px-4 pt-2"><div class="p-1 bg-theme-input border border-theme-border rounded-xl flex gap-1">${b('bill', '🧾 Bill bán (' + nb + ')')}${b('imp', '📦 Nhập hàng (' + ni + ')')}</div></div>`;
+        }
+        function rpImpHtml(n, D) {
+            const L = rpImpList(n, D), money = v => Number(v || 0).toLocaleString('vi-VN'), sum = g => L.filter(x => !g || x.g === g).reduce((a, x) => a + x.q, 0);
+            const cntG = g => L.filter(x => x.g === g).length, sel = rpHist.src || '', show = L.filter(x => !sel || x.g === sel), anyGuess = L.some(x => x.guess);
+            const f = (k, t) => `<button onclick="rpHist.src='${k}'; rpProdHist()" class="h-9 px-3 rounded-full text-xs font-bold whitespace-nowrap border ${sel === k ? 'bg-amber-500 border-amber-500 text-slate-950' : 'border-theme-border opacity-80'}">${t}</button>`;
+            return `<div class="px-4 pt-3 space-y-2">
+                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="font-bold text-sm">Nhập ${money(sum())} cái · ${L.length} lần</div>
+                        <div class="opacity-75 mt-0.5">📄 PDF ${money(sum('pdf'))} cái · ✋ Nhập tay ${money(sum('tay'))} cái${cntG('khac') ? ' · 📊 File khác ' + money(sum('khac')) + ' cái' : ''}</div></div>
+                    <div class="flex gap-2 overflow-x-auto hide-scrollbar">${f('', 'Tất cả (' + L.length + ')')}${f('pdf', '📄 Nhập từ PDF (' + cntG('pdf') + ')')}${f('tay', '✋ Nhập tay (' + cntG('tay') + ')')}${f('khac', '📊 File khác (' + cntG('khac') + ')')}</div>
+                    ${anyGuess ? '<div class="text-[11px] opacity-60">Lần nhập trước Bản 95 chưa ghi nguồn nên app ước đoán: nhiều sản phẩm nhập cùng lúc = nhập từ file, còn lại = nhập tay.</div>' : ''}
+                </div>
+                <div class="p-4 space-y-2 overflow-y-auto">${show.length ? show.map(x => { const S = IMP_SRC[x.src] || IMP_SRC.text, i = x.i;
+                    return `<div class="p-3 rounded-xl bg-theme-input border border-theme-border space-y-1">
+                        <div class="flex justify-between gap-2"><span class="font-bold">${S[0]} ${S[1]}${x.guess ? ' <span class="font-normal opacity-60">(ước đoán)</span>' : ''}</span><span class="whitespace-nowrap font-bold text-amber-500">+${money(x.q)} cái</span></div>
+                        ${i.file ? `<div class="opacity-75 break-all">📎 ${escHtml(i.file)}</div>` : ''}
+                        <div class="opacity-75">🕒 ${escHtml(i.time || '')}${Number(i.price) > 0 ? ' • ' + money(i.price) + ' đ/cái' : ''}${i.username ? ' • ' + escHtml((db.users.find(u => u.username === i.username) || {}).fullname || i.username) : ''}</div></div>`; }).join('')
+                    : `<div class="p-6 text-center opacity-70">Chưa có lần nhập nào ${rpHist.all ? '' : 'trong kỳ này'}.</div>`}</div>`;
         }
         function rpHistPick(v) { rpHist.pick = v; if (!v) rpHist.sel = new Set(); rpProdHist(); }
         function rpHistSelAll(v) { rpHist.sel = v ? new Set(rpHist.list.map((_, i) => i)) : new Set(); rpProdHist(); }
@@ -7534,7 +7569,7 @@
             let w = db.warehouse.find(x => String(x.productId) === String(target.id));
             if (w) w.qty += q; else db.warehouse.push({ id: Date.now().toString() + Math.floor(Math.random() * 1000), productId: target.id, qty: q });
             if (!db.importHistory) db.importHistory = [];
-            db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), productName: target.name, code: prodCode(target), qty: q, price: Number(target.price) || 0, amount: q * (Number(target.price) || 0), username: currentUsername });
+            db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), src: 'tay', productName: target.name, code: prodCode(target), qty: q, price: Number(target.price) || 0, amount: q * (Number(target.price) || 0), username: currentUsername });
             saveData();
             closeImportQty();
             document.getElementById('import-stock-modal').classList.add('hidden');
@@ -7642,7 +7677,7 @@
             db.warehouse.push({ id: Date.now().toString(), productId: newId, qty: qty });
             
             if(!db.importHistory) db.importHistory = [];
-            db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), productName: name, code: newCode, qty: qty, price: Number(price) || 0, amount: qty * (Number(price) || 0), username: currentUsername });
+            db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), src: 'tay', productName: name, code: newCode, qty: qty, price: Number(price) || 0, amount: qty * (Number(price) || 0), username: currentUsername });
 
             saveData();
             alert('Nhập hàng và thêm sản phẩm thành công!');
