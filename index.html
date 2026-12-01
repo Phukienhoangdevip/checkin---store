@@ -1686,7 +1686,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 103<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 104<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4455,8 +4455,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 103;
+        const APP_VER = 104;
         const APP_NOTES = {
+            104: ['Ảnh JPG báo cáo có nền bản đồ (Esri / OpenStreetMap, bỏ CARTO cần khóa); nền "Bản đồ sáng" đổi sang Esri xám', 'Cụm tối ưu: gom 2 km, tinh chỉnh tâm, gộp cụm đè nhau (tối đa 3,5 km), vòng ôm vừa các tiệm (tiệm mới tự nới vòng); đánh số theo tuyến từ điểm gốc (Duân hoa mobile – Vũ Thư = cụm 1)', 'Khung Tuyến: số cụm, cửa hàng đã đi / còn thiếu theo bộ lọc; báo cáo cụm ghi (+n tiệm mới) thay cho (hôm nay +n)'],
             103: ['Cụm cửa hàng: vòng tròn to đúng bán kính cài đặt, tô màu đậm (xám chưa đi · vàng đang đi · xanh xong), số cụm trong chấm tròn ở giữa (xong hiện ✓) – trên bản đồ và ảnh JPG'],
             102: ['Gợi ý điểm tiếp theo kèm ghi chú: đã phát sinh đơn, giá trị, sản phẩm hay lấy, số lần đã ghé', 'Cụm cửa hàng trên bản đồ (bán kính cài đặt, mặc định 2 km; tiệm xa là cụm đơn lẻ): vòng xám / vàng / xanh ✓ + số cụm, tính từ lần Đặt lại', 'Báo cáo di chuyển xuất 1 ảnh JPG (bản đồ + tóm tắt ngày + từng cụm: đã đi / còn thiếu, doanh thu) gửi Zalo'],
             101: ['Excel sheet Thị trường: cửa hàng cũ dùng ảnh check-in của ngày đó (cửa hàng mới vẫn dùng ảnh cửa hàng)', 'Check-out xong tự gợi ý điểm tiếp theo trong tuyến hôm nay: nút Mở Google Maps chỉ đường / Bỏ qua'],
@@ -5825,6 +5826,16 @@
                                     <input type="number" step="0.1" id="set-cluster-km" value="${s.clusterKm || 2}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 2">
                                     <div class="text-[11px] opacity-60 mt-1">Các tiệm nằm trong bán kính này gom thành 1 cụm; tiệm ở xa thành cụm đơn lẻ.</div>
                                 </div>
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase mb-1">Bán kính tối đa khi gộp cụm (km)</label>
+                                    <input type="number" step="0.1" id="set-cluster-max" value="${s.clusterMaxKm || 3.5}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 3.5">
+                                    <div class="text-[11px] opacity-60 mt-1">Hai cụm có vòng đè nhau được gộp làm một nếu vòng sau khi gộp không quá số km này.</div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase mb-1">Điểm gốc – cụm số 1</label>
+                                    <select id="set-cluster-origin" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm">${(db.stores || []).filter(mapHasCoord).slice().sort((a, b) => (Number(a.no) || 1e9) - (Number(b.no) || 1e9)).map(x => `<option value="${escHtml(String(x.id))}" ${String(x.id) === cluOriginId() ? 'selected' : ''}>${escHtml(stName(x))}</option>`).join('')}</select>
+                                    <div class="text-[11px] opacity-60 mt-1">Cụm chứa tiệm này là cụm 1; các cụm khác đánh số theo thứ tự tuyến đường ngắn nhất.</div>
+                                </div>
                             </div>
                             <button onclick="handleSaveCheckinSettings()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow">Lưu Cấu Hình Check-in</button>
                         </div>
@@ -5897,7 +5908,9 @@
             db.settings.maxMinutes = maxM; db.settings.overAction = over;
             const ck = parseFloat(String(document.getElementById('set-cluster-km').value).replace(',', '.'));
             if (!(ck >= 0.2 && ck <= 50)) { alert('Bán kính cụm phải từ 0,2 đến 50 km.'); return; }
-            if (ck !== Number(db.settings.clusterKm || 2)) db.settings.clusterNums = {};
+            const cx = parseFloat(String(document.getElementById('set-cluster-max').value).replace(',', '.'));
+            if (!(cx >= ck)) { alert('Bán kính tối đa khi gộp phải ≥ bán kính gom cụm.'); return; }
+            db.settings.clusterMaxKm = cx; db.settings.clusterOrigin = document.getElementById('set-cluster-origin').value || ''; CLU_CACHE = null;
             db.settings.clusterKm = ck;
             saveData();
             alert('Đã lưu cấu hình check-in thành công!');
@@ -9396,7 +9409,7 @@
         let mapDetail = null, mapBaseIdx = null;   // Bản 77: bản đồ chi tiết từng chặng, nền đang dùng
         const MAP_TILES = [
             { name: 'Bản đồ (OpenStreetMap)', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', opt: { attribution: '© OpenStreetMap' } },
-            { name: 'Bản đồ sáng (CARTO)', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', opt: { subdomains: 'abcd', attribution: '© OpenStreetMap, © CARTO' } },
+            { name: 'Bản đồ sáng (Esri xám)', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', opt: { attribution: 'Tiles © Esri' } },   // Bản 104: CARTO nay bắt buộc khóa API
             { name: 'Đường phố (Esri)', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', opt: { attribution: 'Tiles © Esri' } },
             { name: 'Vệ tinh (Esri)', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', opt: { attribution: 'Tiles © Esri' } }
         ];
@@ -9559,7 +9572,7 @@
             const list = document.getElementById('map-sel-list'), top = list ? list.scrollTop : 0;
             el.innerHTML = mapPanelsHtml();
             const l2 = document.getElementById('map-sel-list'); if (l2) l2.scrollTop = top;
-            mapDrawAll(); mapDetailInit();
+            mapDrawAll(); mapDetailInit(); if (typeof trkRefresh === 'function') trkRefresh();
         }
 
         function initMapTab() {
@@ -9802,7 +9815,7 @@
             const dLabel = (d, i) => (i === 0 ? 'Hôm nay ' : i === 1 ? 'Hôm qua ' : '') + d;
             const sel = 'w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm';
             const S = TRK.on ? trkSummary() : null, since = trkSinceTs(), visN = trkVisitedSince().size, hasReset = (db.routeResets || []).some(x => u && x.id === u.username);
-            return `<h3 class="font-bold text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-route text-amber-500"></i>Báo cáo di chuyển</h3>
+            return `${cluTuyenHtml()}<h3 class="font-bold text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-route text-amber-500"></i>Báo cáo di chuyển</h3>
                 <div class="grid grid-cols-2 gap-2">
                     <select onchange="trkSet('date', this.value)" class="${sel}">${days.map((d, i) => `<option value="${d}" ${d === TRK.date ? 'selected' : ''}>${dLabel(d, i)}</option>`).join('')}</select>
                     <select onchange="trkSet('user', this.value)" class="${sel}" ${admin ? '' : 'disabled'}>${admin ? `<option value="all" ${TRK.user === 'all' ? 'selected' : ''}>Tất cả nhân viên</option>` + (db.users || []).filter(x => x.status !== 'pending').map(x => `<option value="${escHtml(x.username)}" ${TRK.user === x.username ? 'selected' : ''}>${escHtml(x.fullname || x.username)}</option>`).join('') : `<option>${escHtml(u ? (u.fullname || u.username) : '')}</option>`}</select>
@@ -9853,32 +9866,49 @@
         }
         // ===== Bản 102: cụm cửa hàng (bán kính cài đặt) =====
         let CLU_CACHE = null;
+        function cluOriginId() {   // Bản 104: điểm gốc đánh số cụm 1 (mặc định tiệm "Duân hoa mobile")
+            const v = db.settings && db.settings.clusterOrigin; if (v && mapById(v)) return String(v);
+            const s0 = (db.stores || []).find(s => /duan hoa/.test(normTxt(s.name || '').replace(/đ/g, 'd'))); return s0 ? String(s0.id) : '';
+        }
         function clusterAll() {
-            const Rm = (Number(db.settings && db.settings.clusterKm) || 2) * 1000, st = (db.stores || []).filter(mapHasCoord);
-            const key = st.length + '|' + Rm + '|' + st.reduce((a, s) => a + Number(s.lat) * 7 + Number(s.lng) * 3 + (Number(s.id) % 1000), 0);
+            const R = (Number(db.settings && db.settings.clusterKm) || 2) * 1000, RX = Math.max(R, (Number(db.settings && db.settings.clusterMaxKm) || 3.5) * 1000), st = (db.stores || []).filter(mapHasCoord), org = cluOriginId();
+            const key = st.length + '|' + R + '|' + RX + '|' + org + '|' + st.reduce((a, s) => a + Number(s.lat) * 7 + Number(s.lng) * 3 + (Number(s.id) % 1000), 0);
             if (CLU_CACHE && CLU_CACHE.key === key) return CLU_CACHE.list;
-            const n = st.length, P = st.map(s => [Number(s.lat), Number(s.lng)]), near = st.map((_, i) => []);
-            for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (calculateDistance(P[i][0], P[i][1], P[j][0], P[j][1]) <= Rm) { near[i].push(j); near[j].push(i); }
-            const used = new Uint8Array(n), list = [];
-            for (;;) {
-                let best = -1, bc = -1;
-                for (let i = 0; i < n; i++) if (!used[i]) { const c = near[i].reduce((a, j) => a + (used[j] ? 0 : 1), 1); if (c > bc || (c === bc && P[i][0] > P[best][0])) { bc = c; best = i; } }
-                if (best < 0) break;
-                const mem = [best].concat(near[best].filter(j => !used[j])); mem.forEach(j => used[j] = 1);
-                const lat = mem.reduce((a, j) => a + P[j][0], 0) / mem.length, lng = mem.reduce((a, j) => a + P[j][1], 0) / mem.length;
-                const rad = Math.max(Rm, Math.max(...mem.map(j => calculateDistance(lat, lng, P[j][0], P[j][1]))) + 150);   // Bản 103: vòng to đúng bán kính cài đặt
-                const cnt = {}; mem.forEach(j => { const k = mapKhu(st[j]); cnt[k] = (cnt[k] || 0) + 1; });
-                list.push({ cid: String(st[best].id), ids: mem.map(j => String(st[j].id)), lat, lng, rad, name: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] });
-            }
-            // số cụm cố định: giữ số cũ theo tiệm tâm cụm, cụm mới lấy số tiếp theo (bắc → nam)
-            db.settings = db.settings || {}; const nums = db.settings.clusterNums || {}, taken = new Set(); let changed = false;
-            list.sort((a, b) => b.lat - a.lat);
-            list.forEach(c => { const v = nums[c.cid]; if (v && !taken.has(v)) { c.no = v; taken.add(v); } });
-            let mx = Math.max(0, ...Object.values(nums).map(Number).filter(Number.isFinite));
-            list.forEach(c => { if (!c.no) { while (taken.has(++mx)); c.no = mx; taken.add(mx); nums[c.cid] = mx; changed = true; } });
-            if (changed) { db.settings.clusterNums = nums; setTimeout(saveData, 0); }
-            list.sort((a, b) => a.no - b.no);
+            const n = st.length, P = st.map(s => [Number(s.lat), Number(s.lng)]), dist = (a, b) => calculateDistance(a[0], a[1], b[0], b[1]);
+            // 1) gom ban đầu: tiệm dày nhất làm tâm, lấy các tiệm trong bán kính R
+            const near = st.map(() => []); for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (dist(P[i], P[j]) <= R) { near[i].push(j); near[j].push(i); }
+            const used = new Uint8Array(n); let G = [];
+            for (;;) { let best = -1, bc = -1; for (let i = 0; i < n; i++) if (!used[i]) { const c = near[i].reduce((a, j) => a + (used[j] ? 0 : 1), 1); if (c > bc || (c === bc && P[i][0] > P[best][0])) { bc = c; best = i; } }
+                if (best < 0) break; const mem = [best].concat(near[best].filter(j => !used[j])); mem.forEach(j => used[j] = 1); G.push(mem); }
+            const cen = m => [m.reduce((a, j) => a + P[j][0], 0) / m.length, m.reduce((a, j) => a + P[j][1], 0) / m.length], rad = (m, c) => Math.max(...m.map(j => dist(c, P[j])));
+            // 2) tinh chỉnh: mỗi tiệm về tâm gần nhất (vẫn trong RX), tính lại tâm
+            for (let it = 0; it < 6; it++) { const C = G.map(cen), NG = G.map(() => []);
+                for (let j = 0; j < n; j++) { let bi = -1, bd = Infinity; C.forEach((c, k) => { const d = dist(c, P[j]); if (d < bd) { bd = d; bi = k; } }); NG[bi].push(j); }
+                G = NG.filter(m => m.length); if (G.every(m => rad(m, cen(m)) <= RX)) continue; }
+            // 3) gộp các cụm có vòng đè nhau nếu vòng sau gộp ≤ RX
+            for (;;) { let bp = null, bo = 0; const C = G.map(cen), Rr = G.map((m, k) => Math.max(1000, rad(m, C[k]) + 300));
+                for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) { const ov = Rr[i] + Rr[j] - dist(C[i], C[j]); if (ov <= 0) continue; const mm = G[i].concat(G[j]); if (rad(mm, cen(mm)) + 300 > RX) continue; if (ov > bo) { bo = ov; bp = [i, j]; } }
+                if (!bp) break; G[bp[0]] = G[bp[0]].concat(G[bp[1]]); G.splice(bp[1], 1); }
+            let list = G.map(m => { const c = cen(m), cnt = {}; m.forEach(j => { const k = mapKhu(st[j]); cnt[k] = (cnt[k] || 0) + 1; });
+                return { ids: m.map(j => String(st[j].id)), lat: c[0], lng: c[1], rad: Math.max(1000, rad(m, c) + 300), name: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] }; });
+            // 4) đánh số theo tuyến ngắn nhất giữa các cụm, bắt đầu từ cụm chứa điểm gốc
+            let s0 = list.findIndex(c => c.ids.includes(org)); if (s0 < 0) s0 = list.reduce((b, c, k) => c.lat > list[b].lat ? k : b, 0);
+            if (list.length > 1) { const ord = [list[s0]].concat(list.filter((_, k) => k !== s0)), nodes = ord.map(c => ({ lat: c.lat, lng: c.lng })), D = nodes.map(a => nodes.map(b => calculateDistance(a.lat, a.lng, b.lat, b.lng)));
+                const seq = mapRouteSeq(nodes, false, D); list = seq.map(k => ord[k]); }
+            list.forEach((c, k) => { c.no = k + 1; c.cid = c.ids[0]; });
             CLU_CACHE = { key, list }; return list;
+        }
+        function cluTuyen() {   // Bản 104: tổng quan tuyến theo bộ lọc khu vực
+            const F = mapStores().filter(mapHasCoord), ids = new Set(F.map(s => String(s.id))), vis = trkVisitedSince();
+            const cl = clusterAll().filter(c => c.ids.some(id => ids.has(id))), vs = F.filter(s => vis.has(String(s.id))).length;
+            const label = selectedCity && selectedCity !== 'all' ? selectedCity + (selectedDistrict && selectedDistrict !== 'all' ? ' – ' + selectedDistrict : '') : 'Tất cả khu vực';
+            return { label, nc: cl.length, ns: F.length, vs, doneC: cl.filter(c => cluStat(c, vis).full).length, cl, vis };
+        }
+        function cluTuyenHtml() {
+            const T = cluTuyen();
+            return `<details class="p-3 rounded-xl bg-theme-input border border-theme-border text-xs"><summary class="cursor-pointer list-none"><div class="font-bold text-sm">Tuyến: ${escHtml(T.label)} · ${T.nc} cụm · ${T.ns} cửa hàng</div>
+                <div class="mt-0.5">Đã xong <b class="text-emerald-400">${T.doneC}/${T.nc} cụm</b> · Đã đi <b>${T.vs}/${T.ns}</b> cửa hàng · <b class="text-rose-400">Còn thiếu ${T.ns - T.vs}</b> <span class="opacity-60">(bấm xem từng cụm)</span></div></summary>
+                <div class="mt-2 space-y-1">${T.cl.map(c => { const S = cluStat(c, T.vis); return `<div class="flex justify-between gap-2 p-2 rounded-lg bg-theme-card"><span>${S.full ? '🟢' : S.any ? '🟡' : '⚪'} Cụm ${c.no} – ${escHtml(c.name)}</span><span class="whitespace-nowrap">${S.done}/${S.total}${S.full ? ' ✓' : ` · <button onclick="cluPick(${c.no})" class="text-amber-500 font-bold">Chọn ${S.total - S.done}</button>`}</span></div>`; }).join('')}</div></details>`;
         }
         function cluStat(c, vis) { const done = c.ids.filter(id => vis.has(id)).length; return { done, total: c.ids.length, full: done === c.ids.length, any: done > 0 }; }
         function cluPick(no) {
@@ -9906,7 +9936,7 @@
             const pts = S.groups.flatMap(g => g.pts), visDay = new Set(pts.map(p => p.sid)), newN = pts.filter(p => p.kind !== 'Check-in').length;
             sales.forEach(h => { const st = storeOfRec(h); if (st) visDay.add(String(st.id)); });
             const vis = trkVisitedSince(user), clus = clusterAll().filter(c => c.ids.some(id => visDay.has(id))).map(c => {
-                const St = cluStat(c, vis), today = c.ids.filter(id => visDay.has(id)).length, cs = c.ids.map(mapById).filter(Boolean);
+                const St = cluStat(c, vis), today = c.ids.filter(id => { const t = Number(id); return t > 1.5e12 && dKeyTs(t) === date && (user === 'all' || (mapById(id) || {}).createdBy === user); }).length, cs = c.ids.map(mapById).filter(Boolean);
                 const r = sales.filter(h => cs.some(st => recAtStore(h, st))).reduce((a, h) => a + saleNet(h), 0);
                 return { c, St, today, r };
             });
@@ -9928,17 +9958,21 @@
             lines.push({ t: `Ngày ${D.date}${D.user === 'all' ? ' · Toàn đội' : ' · ' + trkUserName(D.user)}`, f: `800 40px ${fs}`, c: '#0f172a' });
             lines.push({ t: `Đã ghé ${D.n} điểm · Thêm mới ${D.newN} · Bán ${D.qty.toLocaleString('vi-VN')} cái`, f: `700 32px ${fs}`, c: '#0f172a' });
             lines.push({ t: `Tổng doanh thu: ${fmtVnd(D.rev)}${D.S.n ? ' · ' + (D.S.approx ? '≈' : '') + kmText(D.S.km) + ' · ' + D.S.from + '–' + D.S.to : ''}`, f: `800 32px ${fs}`, c: '#b45309' });
-            D.clus.forEach(x => lines.push({ t: `${x.St.full ? '✅' : '⚠️'} Cụm ${x.c.no} – ${x.c.name}: ${x.St.done}/${x.St.total} tiệm (hôm nay +${x.today}) · ${fmtVnd(x.r)} · ${x.St.full ? 'Hoàn thành' : 'Còn thiếu ' + (x.St.total - x.St.done) + ' tiệm – chưa hoàn thành'}`, f: `600 28px ${fs}`, c: x.St.full ? '#047857' : '#b91c1c' }));
+            const TS = cluTuyen(); lines.splice(1, 0, { t: `Tuyến: ${TS.label} · ${TS.nc} cụm · ${TS.ns} cửa hàng – đã xong ${TS.doneC}/${TS.nc} cụm · đã đi ${TS.vs}/${TS.ns} · còn thiếu ${TS.ns - TS.vs}`, f: `600 26px ${fs}`, c: '#334155' });
+            D.clus.forEach(x => lines.push({ t: `${x.St.full ? '✅' : '⚠️'} Cụm ${x.c.no} – ${x.c.name}: ${x.St.done}/${x.St.total} tiệm${x.today ? ' (+' + x.today + ' tiệm mới)' : ''} · ${fmtVnd(x.r)} · ${x.St.full ? 'Hoàn thành' : 'Còn thiếu ' + (x.St.total - x.St.done) + ' tiệm – chưa hoàn thành'}`, f: `600 28px ${fs}`, c: x.St.full ? '#047857' : '#b91c1c' }));
             const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
             ctx.font = `600 28px ${fs}`;
             const wrap = (t, f) => { ctx.font = f; const out = []; let cur = ''; t.split(' ').forEach(w => { const tr = cur ? cur + ' ' + w : w; if (ctx.measureText(tr).width > W - 80 && cur) { out.push(cur); cur = w; } else cur = tr; }); if (cur) out.push(cur); return out; };
             const L2 = lines.flatMap(l => wrap(l.t, l.f).map(t => ({ ...l, t }))), TH = 40 + L2.length * 46 + 30;
             cv.width = W; cv.height = MH + TH;
             ctx.fillStyle = '#eef2f7'; ctx.fillRect(0, 0, W, MH);
-            if (!noTiles) {
-                const t0x = Math.floor(ox / 256), t1x = Math.floor((ox + W) / 256), t0y = Math.floor(oy / 256), t1y = Math.floor((oy + MH) / 256), jobs = [];
-                for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const n = 2 ** z, xx = ((tx % n) + n) % n; if (ty < 0 || ty >= n) continue; jobs.push(loadImg(`https://${'abcd'[(tx + ty) & 3]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${xx}/${ty}.png`).then(im => { if (im) ctx.drawImage(im, tx * 256 - ox, ty * 256 - oy, 256, 256); })); }
+            if (noTiles !== true) {   // Bản 104: nền theo loại bản đồ đang chọn (mặc định Esri đường phố); noTiles = chỉ số nền
+                const T = MAP_TILES[noTiles], t0x = Math.floor(ox / 256), t1x = Math.floor((ox + W) / 256), t0y = Math.floor(oy / 256), t1y = Math.floor((oy + MH) / 256), jobs = []; let ok = 0, all = 0;
+                for (let tx = t0x; tx <= t1x; tx++) for (let ty = t0y; ty <= t1y; ty++) { const n = 2 ** z, xx = ((tx % n) + n) % n; if (ty < 0 || ty >= n) continue; all++;
+                    const url = T.url.replace('{s}', 'abc'[(tx + ty) % 3]).replace('{z}', z).replace('{x}', xx).replace('{y}', ty);
+                    jobs.push(loadImg(url).then(im => { if (im) { ok++; ctx.drawImage(im, tx * 256 - ox, ty * 256 - oy, 256, 256); } })); }
                 await Promise.all(jobs);
+                if (all && ok < all * 0.5) return 'retry';
             }
             const mpp = lat => 156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** z;
             D.clus.forEach(x => { const c = x.c, col = x.St.full ? '#059669' : '#d97706'; ctx.beginPath(); ctx.arc(X(c.lng), Y(c.lat), Math.max(40, c.rad / mpp(c.lat)), 0, 2 * Math.PI); ctx.fillStyle = x.St.full ? 'rgba(16,185,129,.32)' : 'rgba(245,158,11,.32)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
@@ -9950,7 +9984,7 @@
                 ctx.fillStyle = x.St.full ? '#059669' : '#d97706'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w / 2, cy2 - h / 2, w, h, h / 2) : ctx.arc(cx2, cy2, h / 2, 0, 2 * Math.PI); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx2, cy2 + 1);
                 if (!x.St.full) { const t2 = x.St.done + '/' + x.St.total; ctx.font = `800 22px ${fs}`; const w2 = ctx.measureText(t2).width + 20; ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w2 / 2, cy2 + h / 2 + 4, w2, 30, 15) : ctx.rect(cx2 - w2 / 2, cy2 + h / 2 + 4, w2, 30); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillText(t2, cx2, cy2 + h / 2 + 20); } });
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-            ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(W - 300, MH - 30, 300, 30); ctx.fillStyle = '#475569'; ctx.font = `500 16px ${fs}`; ctx.fillText('© OpenStreetMap · © CARTO', W - 290, MH - 10);
+            ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(W - 300, MH - 30, 300, 30); ctx.fillStyle = '#475569'; ctx.font = `500 16px ${fs}`; ctx.fillText(noTiles === true ? '' : (MAP_TILES[noTiles].opt.attribution || ''), W - 290, MH - 10);
             ctx.fillStyle = '#ffffff'; ctx.fillRect(0, MH, W, TH); ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, MH, W, 8);
             let yy = MH + 40 + 22; L2.forEach(l => { ctx.font = l.f; ctx.fillStyle = l.c; ctx.fillText(l.t, 40, yy); yy += 46; });
             return cv;
@@ -9961,7 +9995,8 @@
             const btn = document.getElementById('trk-jpg-btn'); if (btn) { btn.disabled = true; btn.innerText = 'Đang tạo ảnh…'; }
             let blob = null;
             try {
-                for (const noT of [false, true]) { if (blob) break; const cv = await trkJpgCanvas(D, noT); if (!cv) break; try { blob = await new Promise((r, j) => { try { cv.toBlob(r, 'image/jpeg', 0.88); } catch (e) { j(e); } }); } catch (e) { blob = null; } }
+                const cur = mapBaseIdx != null && mapBaseIdx !== 1 ? mapBaseIdx : 2, tries = [...new Set([cur, 2, 0])].concat([true]);
+                for (const noT of tries) { if (blob) break; const cv = await trkJpgCanvas(D, noT); if (!cv) break; if (cv === 'retry') continue; try { blob = await new Promise((r, j) => { try { cv.toBlob(r, 'image/jpeg', 0.88); } catch (e) { j(e); } }); } catch (e) { blob = null; } }
             } finally { if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-image mr-1"></i>Ảnh JPG · Zalo'; } }
             if (!blob) { alert('Không tạo được ảnh báo cáo.'); return; }
             const nm = 'Bao-cao-di-chuyen-' + TRK.date.replace(/\//g, '-') + '.jpg', file = new File([blob], nm, { type: 'image/jpeg' }), url = URL.createObjectURL(blob);
