@@ -1564,6 +1564,7 @@
             app.innerHTML = renderMainLayout();
             decorateImages();
             if (currentTab === 'map') initMapTab();
+            if (currentTab === 'storeinfo') siSearch(siQ);
             updateSyncBadge();
         }
 
@@ -1685,7 +1686,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 96<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 97<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -2154,6 +2155,14 @@
             `;
         }
 
+        // Bản 97: tìm trong Thông tin cửa hàng (lọc ngay, không vẽ lại bảng)
+        let siQ = '';
+        function siSearch(v) {
+            siQ = v || ''; const q = normTxt(siQ).trim(); let n = 0;
+            const rows = document.querySelectorAll('tr[data-siq]');
+            rows.forEach(r => { const ok = !q || r.dataset.siq.includes(q); r.classList.toggle('hidden', !ok); if (ok) n++; });
+            const c = document.getElementById('si-count'); if (c) c.textContent = 'Hiển thị ' + n + ' / ' + rows.length + ' cửa hàng';
+        }
         function renderStoreInfoView() {
             return `
                 <div class="space-y-4 sm:space-y-6 text-theme-text">
@@ -2163,6 +2172,8 @@
                             <p class="text-xs sm:text-sm opacity-75 mt-1">Danh sách đồng bộ trực tiếp từ mục Điểm bán. Bạn có thể chỉnh sửa thông tin hoặc xóa cửa hàng tại đây.</p>
                         </div>
                     </div>
+                    <div class="space-y-1.5"><div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 opacity-50 text-sm"></i><input id="si-q" type="search" value="${escHtml(siQ)}" oninput="siSearch(this.value)" placeholder="Tìm cửa hàng (tên, chủ, SĐT, địa chỉ, #mã)…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-theme-card border border-theme-border text-sm outline-none focus:border-amber-500"></div>
+                        <div class="flex justify-between text-xs px-1"><span id="si-count" class="opacity-75"></span><button onclick="siSearch(''); document.getElementById('si-q').value=''" class="text-amber-500 font-bold">✕ Xóa tìm</button></div></div>
 
                     <div class="bg-theme-card border border-theme-border rounded-2xl shadow-sm overflow-hidden">
                         <div class="overflow-x-auto hide-scrollbar">
@@ -2180,7 +2191,7 @@
                                 <tbody class="divide-y divide-theme-border text-xs sm:text-sm">
                                     ${db.stores.length === 0 ? `<tr><td colspan="6" class="p-8 text-center opacity-50">Chưa có cửa hàng nào.</td></tr>` : ''}
                                     ${db.stores.map(s => `
-                                        <tr>
+                                        <tr data-siq="${escHtml(stQ(s))}">
                                             <td class="p-3.5">
                                                 ${s.storePhoto ? `<img src="${s.storePhoto}" class="w-14 h-10 object-cover rounded-lg border border-theme-border shadow-sm cursor-pointer hover:opacity-80 transition" onclick="openGlobalPhotoEdit('store_edit', ${s.id})" title="Nhấn để đổi ảnh shop" />` : '<div class="w-14 h-10 bg-theme-input rounded-lg flex items-center justify-center text-[10px] opacity-75 cursor-pointer border border-theme-border" onclick="openGlobalPhotoEdit(\'store_edit\', ' + s.id + ')">Thêm ảnh</div>'}
                                             </td>
@@ -4399,8 +4410,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 96;
+        const APP_VER = 97;
         const APP_NOTES = {
+            97: ['Xếp tuyến đường tối ưu toàn tuyến (vẫn ưu tiên đi gọn từng huyện, tính cả lượt quay về) – hết đi chồng chéo; ô tìm cửa hàng trên bản đồ (phóng tới & chọn điểm); ô tìm ở Điểm xuất phát (tìm trong mọi tiệm có GPS); ô tìm trong Thông tin cửa hàng'],
             96: ['Sửa phiếu trả kho chi tiết: đổi sản phẩm trả nhầm, sửa số lượng, xóa / thêm dòng, sửa ghi chú. Khi lưu: sản phẩm nhầm được cộng lại vào kho, sản phẩm đúng bị trừ; không đủ tồn thì chặn lại. Phiếu lưu dấu đã sửa kèm nội dung cũ'],
             95: ['Lịch sử bill sản phẩm: thêm nút Nhập hàng – xem các lần nhập của sản phẩm theo khoảng ngày / toàn bộ, lọc Nhập từ PDF · Nhập tay · File khác (Excel / dán chữ); từ bản này mỗi lần nhập ghi nguồn nhập, lần nhập cũ được ước đoán. File Excel giữ nguyên'],
             94: ['Giao diện – Đợt 7: trên điện thoại có thanh công cụ dưới đáy (Điểm bán · Bản đồ · Kho · Lịch sử · Thêm); tab Kho dạng bảng gọn Sản phẩm (SKU) | Bán | Trả | Tồn, lọc theo nhóm tự nhận từ tên, ô tìm tên / SKU, dòng Tổng; bấm 1 dòng xem lịch sử bill'],
@@ -9272,6 +9284,7 @@
                         <p class="text-xs opacity-75">Chọn tỉnh/huyện, chạm vào chấm trên bản đồ để chọn hoặc bỏ điểm, rồi bấm <b>Sắp xếp tuyến đường</b>. Tuyến có thể lưu lại để dùng ở mọi thiết bị.</p>
                         ${areaFilterHtml('sel', 'w-full px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm focus:outline-none')}
                     </div>
+                    <div class="space-y-1.5"><div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 opacity-50 text-sm"></i><input id="map-find" type="search" value="${escHtml(mapState.findQ || '')}" oninput="mapSearch(this.value)" placeholder="Tìm cửa hàng trên bản đồ (tên, chủ, SĐT, #mã)…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-theme-card border border-theme-border text-sm outline-none focus:border-amber-500"></div><div id="map-find-res"></div></div>
                     <div id="map-box" style="height:58vh;min-height:320px;isolation:isolate;position:relative" class="rounded-2xl overflow-hidden border border-theme-border bg-theme-input"></div>
                     <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] opacity-80 px-1">
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f59e0b"></span> Đã chọn</span>
@@ -9291,7 +9304,7 @@
             const startOk = mapState.start === 'me' || sel.some(s => String(s.id) === mapState.start);
             if (!startOk) mapState.start = 'me';
             const bt = 'w-full py-3 rounded-xl text-xs font-bold transition shadow flex items-center justify-center space-x-2 ';
-            const startOpts = `<option value="me" ${mapState.start === 'me' ? 'selected' : ''}>📍 Vị trí hiện tại của tôi</option>` + sel.map(s => `<option value="${escHtml(s.id)}" ${String(s.id) === mapState.start ? 'selected' : ''}>🏪 ${escHtml(stName(s))}</option>`).join('');
+            const startOpts = mapStartOpts(pts);
 
             let routeCard = '';
             if (hasRoute) {
@@ -9369,7 +9382,8 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold opacity-75 mb-1">Điểm xuất phát</label>
-                        <select onchange="mapState.start=this.value; mapState.order=[]; mapState.road=null; refreshMapUI();" class="w-full px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-xs focus:outline-none">${startOpts}</select>
+                        <div class="relative mb-1.5"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 opacity-50 text-xs"></i><input id="map-start-q" type="search" value="${escHtml(mapState.startQ || '')}" oninput="mapState.startQ=this.value; const e=document.getElementById('map-start-sel'); if (e) e.innerHTML=mapStartOpts(mapStores().filter(mapHasCoord))" placeholder="Tìm tiệm làm điểm xuất phát…" class="w-full h-10 pl-9 pr-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-xs outline-none focus:border-amber-500"></div>
+                        <select id="map-start-sel" onchange="mapSetStart(this.value)" class="w-full px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-xs focus:outline-none">${startOpts}</select>
                     </div>
                     <label class="flex items-center gap-2 text-xs"><input type="checkbox" ${mapState.round ? 'checked' : ''} onchange="mapState.round=this.checked; mapState.order=[]; mapState.road=null; refreshMapUI();" class="w-4 h-4 accent-amber-500"> Quay về điểm xuất phát</label>
                     <button onclick="mapOptimize()" class="${bt}bg-amber-500 hover:bg-amber-600 text-slate-950"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Sắp xếp tuyến đường hợp lý</span></button>
@@ -9520,6 +9534,31 @@
         }
 
         function mapInvalidateRoute() { mapState.order = []; mapState.legs = []; mapState.total = 0; mapState.road = null; }
+        // ===== Bản 97: tìm cửa hàng trên bản đồ + điểm xuất phát =====
+        const stQ = s => normTxt([stName(s), s.owner, s.phone, s.address, s.ward, s.district, s.city].filter(Boolean).join(' '));
+        function mapStartOpts(pts) {
+            const q = normTxt(mapState.startQ || '').trim(), cur = pts.find(s => String(s.id) === mapState.start);
+            let L = pts.filter(s => !q || stQ(s).includes(q)).sort((a, b) => (Number(a.no) || 1e9) - (Number(b.no) || 1e9));
+            if (cur && !L.includes(cur)) L.unshift(cur);
+            const shown = L.slice(0, 200);
+            return `<option value="me" ${mapState.start === 'me' ? 'selected' : ''}>📍 Vị trí hiện tại của tôi</option>` + shown.map(s => `<option value="${escHtml(s.id)}" ${String(s.id) === mapState.start ? 'selected' : ''}>🏪 ${escHtml(stName(s))}${mapState.sel.has(String(s.id)) ? '' : ' (chưa chọn)'}</option>`).join('') + (q && !L.length ? '<option disabled>— không tìm thấy —</option>' : '') + (L.length > 200 ? '<option disabled>… gõ thêm để lọc</option>' : '');
+        }
+        function mapSetStart(v) { mapState.start = v; if (v !== 'me') mapState.sel.add(String(v)); mapState.order = []; mapState.road = null; refreshMapUI(); }
+        function mapSearch(v) {
+            mapState.findQ = v; const el = document.getElementById('map-find-res'); if (!el) return;
+            const q = normTxt(v || '').trim(); if (!q) { el.innerHTML = ''; return; }
+            const all = mapStores(), L = all.filter(s => stQ(s).includes(q)).slice(0, 8);
+            el.innerHTML = L.length ? `<div class="rounded-xl border border-theme-border bg-theme-card divide-y divide-theme-border overflow-hidden">${L.map(s => `<button type="button" onclick="mapFocusStore('${escHtml(String(s.id))}')" class="w-full text-left px-3 py-2.5 text-xs flex items-center justify-between gap-2"><span class="min-w-0"><b class="block truncate text-sm">${escHtml(stName(s))}</b><span class="opacity-60 truncate block">${escHtml([s.owner, s.address, s.ward, s.district].filter(Boolean).join(' · '))}</span></span>${mapHasCoord(s) ? (mapState.sel.has(String(s.id)) ? '<span class="text-amber-500 font-bold whitespace-nowrap">Đã chọn</span>' : '<span class="opacity-60 whitespace-nowrap">Xem</span>') : '<span class="text-rose-400 whitespace-nowrap">Thiếu GPS</span>'}</button>`).join('')}</div>`
+                : `<div class="text-xs opacity-70 px-1">Không có tiệm nào khớp trong bộ lọc khu vực đang chọn${(db.stores || []).some(s => stQ(s).includes(q)) ? ' – tiệm này thuộc khu vực khác, hãy đổi Tỉnh / Huyện' : ''}.</div>`;
+        }
+        function mapFocusStore(id) {
+            const s = mapById(String(id)); if (!s) return;
+            if (!mapHasCoord(s)) { alert('Tiệm này chưa có tọa độ GPS.'); return; }
+            if (!mapState.sel.has(String(s.id))) { mapState.sel.add(String(s.id)); mapInvalidateRoute(); refreshMapUI(); }
+            const el = document.getElementById('map-find-res'); if (el) el.innerHTML = '';
+            const box = document.getElementById('map-box'); if (box) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (leafMap) { leafMap.setView([Number(s.lat), Number(s.lng)], 16); L.popup().setLatLng([Number(s.lat), Number(s.lng)]).setContent(mapPopupHtml(s)).openOn(leafMap); }
+        }
         function mapToggleStore(id) {
             id = String(id);
             if (mapState.sel.has(id)) mapState.sel.delete(id); else mapState.sel.add(id);
@@ -9623,7 +9662,7 @@
             const st = document.getElementById('map-status'); if (st) st.innerHTML = '⏳ Đang tính quãng đường ô tô giữa các điểm...';
             const Dr = await mapDriveMatrix(nodes), D = Dr || nodes.map(a => nodes.map(b => calculateDistance(a.lat, a.lng, b.lat, b.lng)));
             if (st) st.innerHTML = '⏳ Đang lấy đường ô tô theo thứ tự tuyến...';
-            const seq = mapKhuSeq(nodes, D, mapState.round);
+            const seq = mapSmartSeq(nodes, D, mapState.round);
             mapState.order = seq.map(i => nodes[i].store).filter(Boolean).map(s => String(s.id));
             mapState.road = null;
             if (Dr) { const legs = [], hasMe = !nodes[0].store; let total = 0;
@@ -9686,7 +9725,13 @@
             mapState.road = { key: mapRoadKey(), km: mapState.total / 1000, coords };
             return true;
         }
-        // Đi hết khu (huyện) này rồi mới sang khu khác; khu kế tiếp = khu có tiệm gần điểm đang đứng nhất
+        // Bản 97: tối ưu toàn tuyến; đổi huyện bị cộng thêm 1,5 km "phạt" để vẫn ưu tiên đi gọn từng huyện nhưng không bắt quay đầu
+        function mapSmartSeq(nodes, D, round) {
+            const K = nodes.map(n => n.store ? mapKhu(n.store) : null), PEN = 1500;
+            const Dp = D.map((r, i) => r.map((v, j) => v + (K[i] && K[j] && K[i] !== K[j] ? PEN : 0)));
+            return mapRouteSeq(nodes, round, Dp);
+        }
+        // (cũ) Đi hết khu (huyện) này rồi mới sang khu khác; khu kế tiếp = khu có tiệm gần điểm đang đứng nhất
         function mapKhuSeq(nodes, D, round) {
             const groups = new Map();
             nodes.forEach((n, i) => { if (i === 0) return; const k = mapKhu(n.store); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); });
