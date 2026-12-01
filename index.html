@@ -1110,7 +1110,7 @@
             db.historyArchive = data.historyArchive || { sales: [], checkin: [], imports: [] };
             if (data.settings) db.settings = data.settings;
             if (data.categories && data.categories.length) db.categories = data.categories;
-            ['pendingSales', 'warranties', 'stockLog', 'careLog', 'returnTrash', 'activityLog'].forEach(k => { if (Array.isArray(data[k])) db[k] = data[k]; });   // Bản 65: các mục mới cũng lấy từ máy chủ
+            ['pendingSales', 'warranties', 'stockLog', 'careLog', 'returnTrash', 'activityLog', 'routeDays', 'routeResets'].forEach(k => { if (Array.isArray(data[k])) db[k] = data[k]; });   // Bản 65: các mục mới cũng lấy từ máy chủ
             normalizeDb();
             cloudVersion = data.version || 0;
             try { localStorage.setItem('hoangde_cloud_version', String(cloudVersion)); } catch (e) {}
@@ -1686,7 +1686,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 97<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 99<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4410,8 +4410,10 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 97;
+        const APP_VER = 99;
         const APP_NOTES = {
+            99: ['Báo cáo di chuyển trên bản đồ: tô đường đã đi trong ngày (nối các điểm check-in & điểm mới tạo theo giờ), so với tuyến đã sắp xếp (tiệm chưa ghé màu xám), km, giờ, gửi tóm tắt Zalo; tuyến sắp xếp tự lưu theo ngày (giữ 30 ngày); lớp Đường đã đi từ lần Đặt lại + nút Chọn tiệm chưa đi / Đặt lại'],
+            98: ['Xếp tuyến ghé dọc đường: bỏ ép theo huyện, tiệm nằm trên đường đi được ghé luôn; chặn số km vô lý của máy chủ bản đồ (đường có dải phân cách); nút ↑ ↓ tự chỉnh thứ tự tiệm trong tuyến'],
             97: ['Xếp tuyến đường tối ưu toàn tuyến (vẫn ưu tiên đi gọn từng huyện, tính cả lượt quay về) – hết đi chồng chéo; ô tìm cửa hàng trên bản đồ (phóng tới & chọn điểm); ô tìm ở Điểm xuất phát (tìm trong mọi tiệm có GPS); ô tìm trong Thông tin cửa hàng'],
             96: ['Sửa phiếu trả kho chi tiết: đổi sản phẩm trả nhầm, sửa số lượng, xóa / thêm dòng, sửa ghi chú. Khi lưu: sản phẩm nhầm được cộng lại vào kho, sản phẩm đúng bị trừ; không đủ tồn thì chặn lại. Phiếu lưu dấu đã sửa kèm nội dung cũ'],
             95: ['Lịch sử bill sản phẩm: thêm nút Nhập hàng – xem các lần nhập của sản phẩm theo khoảng ngày / toàn bộ, lọc Nhập từ PDF · Nhập tay · File khác (Excel / dán chữ); từ bản này mỗi lần nhập ghi nguồn nhập, lần nhập cũ được ước đoán. File Excel giữ nguyên'],
@@ -6921,7 +6923,7 @@
                 id: Date.now(), name, owner, phone, city: A.city, district: A.district, ward: A.ward, address,
                 lat: parseFloat(document.getElementById('a-lat').value) || currentLivePos.lat,
                 lng: parseFloat(document.getElementById('a-lng').value) || currentLivePos.lng,
-                visited: false, note: '', photo: '', checkinTime: null, storePhoto: '', lastVisitDate: '', visitTimeStr: ''
+                visited: false, note: '', photo: '', checkinTime: null, storePhoto: '', lastVisitDate: '', visitTimeStr: '', createdBy: (getCurrentUser() || {}).username || ''
             });
             saveData(); Object.assign(db.stores[0], getChipValues('a')); saveData(); alert('Thêm khách hàng thủ công thành công!');
             closeAdminAddStoreModal(); render();
@@ -8198,7 +8200,8 @@
                 checkinTime: null, 
                 storePhoto: storePhotoData, 
                 lastVisitDate: '', 
-                visitTimeStr: ''
+                visitTimeStr: '',
+                createdBy: (getCurrentUser() || {}).username || ''
             });
             saveData(); 
             Object.assign(db.stores[0], getChipValues('s')); saveData(); alert('Lưu Khách Hàng Thành Công!'); 
@@ -9293,6 +9296,7 @@
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></span> Vị trí của tôi</span>
                     </div>
                     <div id="map-status" class="text-[11px] opacity-90 px-1 min-h-[16px]">Đang tải ảnh nền bản đồ...</div>
+                    <div id="trk-panel" class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl shadow-sm space-y-3">${trkPanelHtml()}</div>
                     <div id="map-panels" class="space-y-4">${mapPanelsHtml()}</div>
                 </div>`;
         }
@@ -9318,7 +9322,7 @@
                     <div class="text-xs space-y-0.5">
                         ${mapState.drive ? `<div>Quãng đường ô tô: <b class="text-amber-500">${kmText(mapState.total)}</b>${mapState.round ? ' (có về điểm xuất phát)' : ' (từ điểm xuất phát tới điểm cuối)'}</div>`
                             : `<div class="text-rose-400 font-semibold">Chưa lấy được quãng đường ô tô (mất mạng hoặc máy chủ bản đồ đang bận).</div><button onclick="mapRetryDrive()" class="mt-1 px-3 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-car mr-1"></i>Tính lại đường ô tô</button>`}
-                        <div class="opacity-75">Đi lần lượt từng khu (huyện), khu gần trước – xa sau. ${links.length} chặng.</div>
+                        <div class="opacity-75">Đi theo đường ngắn nhất, tiệm nằm dọc đường được ghé luôn. ${links.length} chặng (mỗi chặng tối đa 10 tiệm). Bấm ↑ ↓ để tự đổi thứ tự.</div>
                     </div>
                     <div class="space-y-2 max-h-[28rem] overflow-y-auto">
                         ${links.map((l, k) => `<div class="rounded-xl border ${k === mapState.chang ? 'border-amber-500' : 'border-theme-border'} bg-theme-input/40 p-2 space-y-1.5">
@@ -9332,7 +9336,8 @@
                                 return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-theme-input border border-theme-border text-xs">
                                     <div class="min-w-0"><div class="font-bold truncate ${v ? 'line-through opacity-60' : ''}">${i + 1}. ${escHtml(stName(s))} ${v ? '<span class="text-emerald-400">✓</span>' : ''}</div>
                                     <div class="opacity-70 truncate">${escHtml([s.address, s.ward].filter(Boolean).join(', '))}${leg > 0 && mapState.drive ? ' • +' + kmText(leg) : ''}</div></div>
-                                    <a href="${gmapsLink(s.lat, s.lng)}" target="_blank" rel="noopener" class="px-2.5 py-2 bg-blue-600 text-white rounded-lg font-semibold whitespace-nowrap"><i class="fa-solid fa-diamond-turn-right"></i></a>
+                                    <div class="flex items-center gap-1 shrink-0"><button onclick="mapMoveStop(${i}, -1)" ${i <= (mapState.start !== 'me' ? 1 : 0) ? 'disabled' : ''} aria-label="Lên" class="w-8 h-9 rounded-lg border border-theme-border disabled:opacity-30"><i class="fa-solid fa-arrow-up"></i></button><button onclick="mapMoveStop(${i}, 1)" ${i === mapState.order.length - 1 || (i === 0 && mapState.start !== 'me') ? 'disabled' : ''} aria-label="Xuống" class="w-8 h-9 rounded-lg border border-theme-border disabled:opacity-30"><i class="fa-solid fa-arrow-down"></i></button>
+                                    <a href="${gmapsLink(s.lat, s.lng)}" target="_blank" rel="noopener" class="px-2.5 py-2 bg-blue-600 text-white rounded-lg font-semibold whitespace-nowrap"><i class="fa-solid fa-diamond-turn-right"></i></a></div>
                                 </div>`;
                             }).join('')}
                         </div>`).join('')}
@@ -9506,6 +9511,7 @@
                 mapState.order.forEach(id => { const s = mapById(id); if (s) line.push([Number(s.lat), Number(s.lng)]); });
                 if (mapState.round && line.length > 1) line.push(line[0]);
             }
+            trkDrawInto(mapLayer);
             if (road) L.polyline(road.coords, { color: '#0ea5e9', weight: 5, opacity: .85 }).addTo(mapLayer);
             else if (line.length > 1) L.polyline(line, { color: '#f59e0b', weight: 4, opacity: .9, dashArray: '8 8' }).addTo(mapLayer);
             mapStores().filter(mapHasCoord).forEach(s => {
@@ -9558,6 +9564,148 @@
             const el = document.getElementById('map-find-res'); if (el) el.innerHTML = '';
             const box = document.getElementById('map-box'); if (box) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
             if (leafMap) { leafMap.setView([Number(s.lat), Number(s.lng)], 16); L.popup().setLatLng([Number(s.lat), Number(s.lng)]).setContent(mapPopupHtml(s)).openOn(leafMap); }
+        }
+        // ===== Bản 99: báo cáo di chuyển + tuyến theo ngày (giữ 30 ngày) + đã đi từ lần Đặt lại =====
+        const dKeyTs = ts => { const d = new Date(ts); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
+        const todayKey = () => dKeyTs(Date.now());
+        const TRK = { on: false, date: '', user: '', recent: false, geo: {}, busy: {} };
+        const TRK_COLORS = ['#10b981', '#f43f5e', '#8b5cf6', '#0ea5e9', '#f97316', '#eab308', '#ec4899', '#14b8a6'];
+        function routeDaySave() {
+            const u = getCurrentUser(); if (!u || !mapState.order.length) return;
+            const date = todayKey(), id = date + '_' + u.username, cut = Date.now() - 30 * 864e5;
+            db.routeDays = (db.routeDays || []).filter(r => r.id !== id && (Number(r.ts) || 0) >= cut);
+            db.routeDays.unshift({ id, date, username: u.username, ts: Date.now(), at: vnNowStr(), start: mapState.start, order: mapState.order.slice() });
+            saveData();
+        }
+        function trkPoints(date, user) {
+            const pts = [];
+            allCheckins().forEach(h => {
+                if (dayKeyOf(h.time) !== date || (user !== 'all' && h.username !== user)) return;
+                const s = mapById(h.storeId), lat = Number(h.lat || (s && s.lat)), lng = Number(h.lng || (s && s.lng));
+                if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return;
+                pts.push({ ts: recTs(h), lat, lng, s, sid: h.storeId != null ? String(h.storeId) : '', name: s ? stName(s) : (h.storeName || ''), kind: 'Check-in', who: h.username || '' });
+            });
+            (db.stores || []).forEach(s => {
+                const id = Number(s.id); if (!(id > 1.5e12) || dKeyTs(id) !== date || !mapHasCoord(s)) return;
+                if (user !== 'all' && s.createdBy !== user) return;
+                pts.push({ ts: id, lat: Number(s.lat), lng: Number(s.lng), s, sid: String(s.id), name: stName(s), kind: 'Tạo điểm mới', who: s.createdBy || '' });
+            });
+            return pts.sort((a, b) => a.ts - b.ts);
+        }
+        function trkGroups(date, user) {
+            const pts = trkPoints(date, user), g = {};
+            pts.forEach(p => { const k = user === 'all' ? (p.who || '?') : user; (g[k] = g[k] || []).push(p); });
+            return Object.keys(g).map((k, i) => ({ who: k, pts: g[k], color: TRK_COLORS[i % TRK_COLORS.length] }));
+        }
+        async function trkRoad(key, pts) {
+            if (TRK.geo[key] || TRK.busy[key] || pts.length < 2 || navigator.onLine === false) return;
+            TRK.busy[key] = 1; const coords = []; let km = 0;
+            try {
+                for (let i = 0; i < pts.length - 1; i += 79) {
+                    const part = pts.slice(i, i + 80);
+                    const j = await osrmGet('https://router.project-osrm.org/route/v1/driving/' + part.map(p => p.lng.toFixed(6) + ',' + p.lat.toFixed(6)).join(';') + '?overview=full&geometries=geojson');
+                    if (!j || !j.routes || !j.routes[0]) { delete TRK.busy[key]; return; }
+                    km += j.routes[0].distance; j.routes[0].geometry.coordinates.forEach(x => coords.push([x[1], x[0]]));
+                }
+                TRK.geo[key] = { coords, km };
+            } finally { delete TRK.busy[key]; }
+            mapDrawAll(); trkRefresh();
+        }
+        const trkLineKm = pts => pts.slice(1).reduce((a, p, k) => a + calculateDistance(pts[k].lat, pts[k].lng, p.lat, p.lng), 0);
+        function trkUserName(u) { const x = (db.users || []).find(y => y.username === u); return x ? (x.fullname || u) : u; }
+        function trkSinceTs() { const u = getCurrentUser(), r = (db.routeResets || []).find(x => u && x.id === u.username); return r ? Number(r.ts) || 0 : Date.now() - 30 * 864e5; }
+        function trkVisitedSince() {
+            const u = getCurrentUser(), since = trkSinceTs(), set = new Map();
+            allCheckins().forEach(h => { if (u && h.username !== u.username) return; const t = recTs(h); if (t >= since && h.storeId != null) { const k = String(h.storeId); if (!set.has(k) || set.get(k) < t) set.set(k, t); } });
+            (db.stores || []).forEach(s => { const id = Number(s.id); if (id >= since && id > 1.5e12 && u && s.createdBy === u.username) set.set(String(s.id), id); });
+            return set;
+        }
+        function trkDrawInto(layer) {
+            if (typeof L === 'undefined') return;
+            if (TRK.recent) {   // đường đã đi các ngày từ lần Đặt lại (tô mờ)
+                const u = getCurrentUser(), since = trkSinceTs(), days = [];
+                for (let t = new Date(new Date(since).toDateString()).getTime(); t <= Date.now(); t += 864e5) days.push(dKeyTs(t));
+                days.forEach((d, i) => { if (TRK.on && d === TRK.date) return; const pts = trkPoints(d, u ? u.username : 'all').filter(p => p.ts >= since); if (pts.length < 2) return;
+                    const key = 'r|' + d + '|' + (u ? u.username : ''), g = TRK.geo[key];
+                    L.polyline(g ? g.coords : pts.map(p => [p.lat, p.lng]), { color: '#10b981', weight: 4, opacity: .35, dashArray: g ? null : '4 6' }).addTo(layer);
+                    if (!g) trkRoad(key, pts); });
+                trkVisitedSince().forEach((t, id) => { const s = mapById(id); if (s && mapHasCoord(s)) L.circleMarker([Number(s.lat), Number(s.lng)], { radius: 4, color: '#065f46', weight: 1, fillColor: '#34d399', fillOpacity: 1 }).bindTooltip('Đã đi ' + dKeyTs(t)).addTo(layer); });
+            }
+            if (!TRK.on) return;
+            const groups = trkGroups(TRK.date, TRK.user);
+            groups.forEach(gp => {
+                const key = 'd|' + TRK.date + '|' + gp.who, g = TRK.geo[key];
+                if (gp.pts.length > 1) { L.polyline(g ? g.coords : gp.pts.map(p => [p.lat, p.lng]), { color: gp.color, weight: 6, opacity: .9, dashArray: g ? null : '6 8' }).addTo(layer); if (!g) trkRoad(key, gp.pts); }
+                gp.pts.forEach((p, i) => L.marker([p.lat, p.lng], { icon: mapIcon(gp.color, 24, String(i + 1), '#fff'), zIndexOffset: 900 }).bindPopup(`<b>${i + 1}. ${escHtml(p.name)}</b><br>${escHtml(p.kind)} lúc ${new Date(p.ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}${TRK.user === 'all' ? '<br>' + escHtml(trkUserName(p.who)) : ''}`).addTo(layer));
+            });
+            const vis = new Set(groups.flatMap(g => g.pts.map(p => p.sid)));
+            trkPlans().forEach(r => (r.order || []).forEach(id => { if (vis.has(String(id))) return; const s = mapById(id); if (s && mapHasCoord(s)) L.circleMarker([Number(s.lat), Number(s.lng)], { radius: 9, color: '#475569', weight: 2, fillColor: '#94a3b8', fillOpacity: .9 }).bindTooltip('Chưa ghé: ' + stName(s)).addTo(layer); }));
+        }
+        function trkPlans() { return (db.routeDays || []).filter(r => r.date === TRK.date && (TRK.user === 'all' || r.username === TRK.user)); }
+        function trkRefresh() { const el = document.getElementById('trk-panel'); if (el) el.innerHTML = trkPanelHtml(); }
+        function trkSet(k, v) { TRK[k] = v; if (k === 'date' || k === 'user') TRK.on = true; trkRefresh(); mapDrawAll(); if (TRK.on) trkFit(); }
+        function trkFit() { if (!leafMap) return; const pts = trkPoints(TRK.date, TRK.user).map(p => [p.lat, p.lng]); if (pts.length === 1) leafMap.setView(pts[0], 15); else if (pts.length) leafMap.fitBounds(pts, { padding: [30, 30], maxZoom: 16 }); const b = document.getElementById('map-box'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+        function trkSummary() {
+            const groups = trkGroups(TRK.date, TRK.user), plans = trkPlans(), planIds = new Set(plans.flatMap(r => (r.order || []).map(String)));
+            const vis = new Set(groups.flatMap(g => g.pts.map(p => p.sid))), hit = [...planIds].filter(id => vis.has(id)).length;
+            let km = 0, approx = false; groups.forEach(g => { const geo = TRK.geo['d|' + TRK.date + '|' + g.who]; if (geo) km += geo.km; else { km += trkLineKm(g.pts) * 1.3; if (g.pts.length > 1) approx = true; } });
+            const all = groups.flatMap(g => g.pts), hh = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+            return { groups, plans, planIds, hit, km, approx, n: all.length, from: all.length ? hh(Math.min(...all.map(p => p.ts))) : '', to: all.length ? hh(Math.max(...all.map(p => p.ts))) : '', hh };
+        }
+        function trkPanelHtml() {
+            const u = getCurrentUser(), admin = isAdminU();
+            if (!TRK.date) TRK.date = todayKey(); if (!TRK.user) TRK.user = admin ? 'all' : (u ? u.username : '');
+            const days = []; for (let i = 0; i < 30; i++) days.push(dKeyTs(Date.now() - i * 864e5));
+            const dLabel = (d, i) => (i === 0 ? 'Hôm nay ' : i === 1 ? 'Hôm qua ' : '') + d;
+            const sel = 'w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm';
+            const S = TRK.on ? trkSummary() : null, since = trkSinceTs(), visN = trkVisitedSince().size, hasReset = (db.routeResets || []).some(x => u && x.id === u.username);
+            return `<h3 class="font-bold text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-route text-amber-500"></i>Báo cáo di chuyển</h3>
+                <div class="grid grid-cols-2 gap-2">
+                    <select onchange="trkSet('date', this.value)" class="${sel}">${days.map((d, i) => `<option value="${d}" ${d === TRK.date ? 'selected' : ''}>${dLabel(d, i)}</option>`).join('')}</select>
+                    <select onchange="trkSet('user', this.value)" class="${sel}" ${admin ? '' : 'disabled'}>${admin ? `<option value="all" ${TRK.user === 'all' ? 'selected' : ''}>Tất cả nhân viên</option>` + (db.users || []).filter(x => x.status !== 'pending').map(x => `<option value="${escHtml(x.username)}" ${TRK.user === x.username ? 'selected' : ''}>${escHtml(x.fullname || x.username)}</option>`).join('') : `<option>${escHtml(u ? (u.fullname || u.username) : '')}</option>`}</select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="trkSet('on', !TRK.on)" class="h-11 rounded-xl font-bold text-sm ${TRK.on ? 'border border-theme-border' : 'bg-amber-500 text-slate-950'}">${TRK.on ? 'Ẩn đường đã đi' : '🗺️ Xem đường đã đi'}</button>
+                    <button onclick="trkShare()" ${TRK.on ? '' : 'disabled'} class="h-11 rounded-xl border border-theme-border font-bold text-sm disabled:opacity-40"><i class="fa-solid fa-share-nodes mr-1"></i>Gửi Zalo</button>
+                </div>
+                ${S ? (S.n ? `<div class="p-3 rounded-xl bg-theme-input border border-theme-border text-xs space-y-1">
+                    <div class="font-bold text-sm">${S.n} điểm đã ghé · ${S.approx ? '≈' : ''}${kmText(S.km)} · ${S.from} – ${S.to}</div>
+                    ${S.planIds.size ? `<div>Theo tuyến đã sắp xếp: ghé <b>${S.hit} / ${S.planIds.size}</b> tiệm${S.planIds.size - S.hit > 0 ? ` · <span class="opacity-80">⚪ ${S.planIds.size - S.hit} tiệm chưa ghé (chấm xám)</span>` : ''}</div>` : '<div class="opacity-70">Ngày này chưa có tuyến sắp xếp được lưu.</div>'}
+                    ${S.groups.map(g => `<div class="pt-1"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${g.color}"></span> <b>${escHtml(trkUserName(g.who))}</b>: ${g.pts.map((p, i) => `${i + 1}. ${S.hh(p.ts)} ${escHtml(p.name)}${p.kind !== 'Check-in' ? ' (mới)' : ''}`).join(' → ')}</div>`).join('')}
+                    ${S.approx ? '<div class="opacity-60">≈ km ước tính (đang lấy đường ô tô…)</div>' : ''}</div>`
+                    : `<div class="text-xs opacity-70">Ngày ${TRK.date} chưa có check-in hoặc điểm mới nào${TRK.user === 'all' ? '' : ' của ' + escHtml(trkUserName(TRK.user))}.</div>`) : ''}
+                <div class="pt-2 border-t border-theme-border space-y-2">
+                    <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" ${TRK.recent ? 'checked' : ''} onchange="TRK.recent=this.checked; mapDrawAll()" class="w-5 h-5 accent-amber-500"> Hiện đường đã đi từ ${hasReset ? 'lần Đặt lại' : '30 ngày qua'}</label>
+                    <div class="text-xs opacity-75">Tính từ <b>${new Date(since).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</b>: bạn đã đi <b>${visN}</b> tiệm (chấm xanh nhỏ trên bản đồ).</div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="trkPickUnvisited()" class="h-11 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Chọn tiệm chưa đi</button>
+                        <button onclick="trkReset()" class="h-11 rounded-xl border border-theme-border font-bold text-sm"><i class="fa-solid fa-rotate-left mr-1"></i>Đặt lại</button>
+                    </div>
+                </div>`;
+        }
+        function trkPickUnvisited() {
+            const v = trkVisitedSince(), L0 = mapStores().filter(s => mapHasCoord(s) && !v.has(String(s.id)));
+            if (!L0.length) { alert('Trong khu vực đang lọc, bạn đã đi hết các tiệm kể từ lần Đặt lại.'); return; }
+            mapState.sel = new Set(L0.map(s => String(s.id))); mapInvalidateRoute(); refreshMapUI(); mapFit();
+            const st = document.getElementById('map-status'); if (st) st.innerHTML = '✅ Đã chọn ' + L0.length + ' tiệm chưa đi trong khu vực đang lọc. Bấm Sắp xếp tuyến đường.';
+        }
+        function trkReset() {
+            const u = getCurrentUser(); if (!u) return;
+            if (!confirm('Đặt lại "đã đi"? Từ bây giờ mọi tiệm được tính là CHƯA ĐI; tiệm nào bạn check-in sau lúc này sẽ được đánh dấu đã đi.\n(Lịch sử check-in và báo cáo di chuyển vẫn giữ nguyên.)')) return;
+            db.routeResets = (db.routeResets || []).filter(x => x.id !== u.username);
+            db.routeResets.push({ id: u.username, username: u.username, ts: Date.now(), at: vnNowStr() });
+            saveData(); trkRefresh(); mapDrawAll();
+        }
+        function trkShare() {
+            const S = trkSummary(); if (!S.n) { alert('Ngày này chưa có điểm nào.'); return; }
+            const lines = ['🚗 BÁO CÁO DI CHUYỂN ' + TRK.date + (TRK.user === 'all' ? '' : ' – ' + trkUserName(TRK.user)),
+                '📍 ' + S.n + ' điểm đã ghé · ' + (S.approx ? '≈' : '') + kmText(S.km) + ' · ' + S.from + ' – ' + S.to];
+            if (S.planIds.size) lines.push('🗺️ Theo tuyến: ghé ' + S.hit + '/' + S.planIds.size + ' tiệm');
+            S.groups.forEach(g => { if (TRK.user === 'all') lines.push('', '👤 ' + trkUserName(g.who)); g.pts.forEach((p, i) => lines.push((i + 1) + '. ' + S.hh(p.ts) + ' ' + p.name + (p.kind !== 'Check-in' ? ' (điểm mới)' : ''))); });
+            const miss = [...S.planIds].filter(id => !S.groups.some(g => g.pts.some(p => p.sid === id))).map(id => mapById(id)).filter(Boolean);
+            if (miss.length) lines.push('', '⚪ Chưa ghé: ' + miss.map(stName).join(', '));
+            const txt = lines.join('\n');
+            if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else { try { navigator.clipboard.writeText(txt); alert('Đã chép báo cáo, dán vào Zalo để gửi.'); } catch (e) { prompt('Chép nội dung:', txt); } }
         }
         function mapToggleStore(id) {
             id = String(id);
@@ -9662,15 +9810,16 @@
             const st = document.getElementById('map-status'); if (st) st.innerHTML = '⏳ Đang tính quãng đường ô tô giữa các điểm...';
             const Dr = await mapDriveMatrix(nodes), D = Dr || nodes.map(a => nodes.map(b => calculateDistance(a.lat, a.lng, b.lat, b.lng)));
             if (st) st.innerHTML = '⏳ Đang lấy đường ô tô theo thứ tự tuyến...';
-            const seq = mapSmartSeq(nodes, D, mapState.round);
+            const seq = mapSmartSeq(nodes, D, mapState.round), DC = mapCleanD(nodes, D);
             mapState.order = seq.map(i => nodes[i].store).filter(Boolean).map(s => String(s.id));
             mapState.road = null;
             if (Dr) { const legs = [], hasMe = !nodes[0].store; let total = 0;
-                for (let k = 1; k < seq.length; k++) { const d = D[seq[k - 1]][seq[k]]; legs.push(d); total += d; }
+                for (let k = 1; k < seq.length; k++) { const d = DC[seq[k - 1]][seq[k]]; legs.push(d); total += d; }
                 if (!hasMe) legs.unshift(0);
-                if (mapState.round && seq.length > 1) total += D[seq[seq.length - 1]][seq[0]];
+                if (mapState.round && seq.length > 1) total += DC[seq[seq.length - 1]][seq[0]];
                 mapState.legs = legs; mapState.total = total; mapState.drive = true;
             } else mapComputeLegs();
+            routeDaySave();
             const ok = await mapDriveRoute();
             const st2 = document.getElementById('map-status');
             if (st2) st2.innerHTML = ok ? '🚗 Đã tính theo đường ô tô thực tế' + (Dr ? '.' : ' (thứ tự xếp tạm theo khoảng cách vì máy chủ bận – bấm Tính lại để xếp chuẩn hơn).') : '⚠️ Chưa lấy được đường ô tô (mất mạng / máy chủ bản đồ bận). Bấm "Tính lại đường ô tô".';
@@ -9726,10 +9875,17 @@
             return true;
         }
         // Bản 97: tối ưu toàn tuyến; đổi huyện bị cộng thêm 1,5 km "phạt" để vẫn ưu tiên đi gọn từng huyện nhưng không bắt quay đầu
-        function mapSmartSeq(nodes, D, round) {
-            const K = nodes.map(n => n.store ? mapKhu(n.store) : null), PEN = 1500;
-            const Dp = D.map((r, i) => r.map((v, j) => v + (K[i] && K[j] && K[i] !== K[j] ? PEN : 0)));
-            return mapRouteSeq(nodes, round, Dp);
+        // Bản 98: xếp theo đường thật, ghé dọc đường (không ép theo huyện).
+        // Km 2 chiều lấy chiều ngắn hơn (đường có dải phân cách vẫn quay đầu được); km gấp > 3 lần đường thẳng (và hơn 1 km) coi là số lạ → đường thẳng × 1,3
+        function mapCleanD(nodes, D) {
+            const n = nodes.length, H = nodes.map(a => nodes.map(b => calculateDistance(a.lat, a.lng, b.lat, b.lng)));
+            return D.map((r, i) => r.map((v, j) => { if (i === j) return 0; let d = Math.min(v, D[j][i]); if (d > 3 * H[i][j] && d - H[i][j] > 1000) d = H[i][j] * 1.3; return d; }));
+        }
+        function mapSmartSeq(nodes, D, round) { return mapRouteSeq(nodes, round, mapCleanD(nodes, D)); }
+        function mapMoveStop(i, d) {
+            const o = mapState.order, j = i + d, lo = mapState.start !== 'me' ? 1 : 0; if (i < lo || j < lo || j >= o.length) return;
+            [o[i], o[j]] = [o[j], o[i]]; mapState.road = null; mapState.chRoad = {}; mapComputeLegs(); routeDaySave(); refreshMapUI();
+            mapDriveRoute().then(ok => { if (ok) refreshMapUI(); });
         }
         // (cũ) Đi hết khu (huyện) này rồi mới sang khu khác; khu kế tiếp = khu có tiệm gần điểm đang đứng nhất
         function mapKhuSeq(nodes, D, round) {
@@ -9766,11 +9922,12 @@
             let prev = mapState.start !== 'me' ? null : (mapMeOk() ? { lat: currentLivePos.lat, lng: currentLivePos.lng } : null), cur = null;
             st.forEach((s, i) => {
                 if (!s) return;
-                const k = mapKhu(s);
-                if (!cur || cur.khu !== k || cur.idx.length >= 10) { if (cur) out.push(cur); cur = { khu: k, idx: [], origin: prev }; }
-                cur.idx.push(i); prev = { lat: Number(s.lat), lng: Number(s.lng) };
+                // Bản 98: tuyến đã ghé dọc đường nên chia chặng theo thứ tự, mỗi chặng tối đa 10 tiệm; tên chặng = các huyện đi qua
+                if (!cur || cur.idx.length >= 10) { if (cur) out.push(cur); cur = { idx: [], ks: [], origin: prev }; }
+                cur.idx.push(i); cur.ks.push(mapKhu(s)); prev = { lat: Number(s.lat), lng: Number(s.lng) };
             });
             if (cur) out.push(cur);
+            out.forEach(c => { const cnt = {}; c.ks.forEach(k => cnt[k] = (cnt[k] || 0) + 1); const L = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]); c.khu = L[0]; c.name = L.slice(0, 2).join(', ') + (L.length > 2 ? ' +' + (L.length - 2) : ''); });
             const parts = {}; out.forEach(c => { parts[c.khu] = (parts[c.khu] || 0) + 1; });
             const seen = {};
             return out.map((c, k) => {
@@ -9784,7 +9941,7 @@
                 if (way.length) url += '&waypoints=' + way.map(p => p.lat + ',' + p.lng).join('%7C');
                 seen[c.khu] = (seen[c.khu] || 0) + 1;
                 const km = c.idx.reduce((a, i) => a + (mapState.legs[i] || 0), 0);
-                return { url, khu: c.khu, idx: c.idx, origin: c.origin, km, label: `Chặng ${k + 1} – ${c.khu}${parts[c.khu] > 1 ? ' (phần ' + seen[c.khu] + ')' : ''} (${c.idx.length} tiệm)` };
+                return { url, khu: c.khu, idx: c.idx, origin: c.origin, km, label: `Chặng ${k + 1} – ${c.name} (${c.idx.length} tiệm)` };
             });
         }
         function mapShowChang(k) { mapState.chang = k; refreshMapUI(); const el = document.getElementById('map-detail'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
