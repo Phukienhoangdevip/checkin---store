@@ -1686,7 +1686,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 102<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 103<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4455,8 +4455,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 102;
+        const APP_VER = 103;
         const APP_NOTES = {
+            103: ['Cụm cửa hàng: vòng tròn to đúng bán kính cài đặt, tô màu đậm (xám chưa đi · vàng đang đi · xanh xong), số cụm trong chấm tròn ở giữa (xong hiện ✓) – trên bản đồ và ảnh JPG'],
             102: ['Gợi ý điểm tiếp theo kèm ghi chú: đã phát sinh đơn, giá trị, sản phẩm hay lấy, số lần đã ghé', 'Cụm cửa hàng trên bản đồ (bán kính cài đặt, mặc định 2 km; tiệm xa là cụm đơn lẻ): vòng xám / vàng / xanh ✓ + số cụm, tính từ lần Đặt lại', 'Báo cáo di chuyển xuất 1 ảnh JPG (bản đồ + tóm tắt ngày + từng cụm: đã đi / còn thiếu, doanh thu) gửi Zalo'],
             101: ['Excel sheet Thị trường: cửa hàng cũ dùng ảnh check-in của ngày đó (cửa hàng mới vẫn dùng ảnh cửa hàng)', 'Check-out xong tự gợi ý điểm tiếp theo trong tuyến hôm nay: nút Mở Google Maps chỉ đường / Bỏ qua'],
             100: ['Khung doanh thu: ô bên phải mặc định doanh thu tháng này (tự sang tháng mới), chọn Tháng này · Tháng trước · Tháng kia · Tùy chỉnh · Toàn bộ; thêm 3 ô hôm nay: cửa hàng thêm mới / đã check-in / đã bán được hàng (bấm xem danh sách)', 'Cài đặt check-in: số phút tối thiểu đặt dưới bán kính; thêm giới hạn tối đa – quá giờ thì Nhắc hoặc Tự check-out'],
@@ -9865,7 +9866,7 @@
                 if (best < 0) break;
                 const mem = [best].concat(near[best].filter(j => !used[j])); mem.forEach(j => used[j] = 1);
                 const lat = mem.reduce((a, j) => a + P[j][0], 0) / mem.length, lng = mem.reduce((a, j) => a + P[j][1], 0) / mem.length;
-                const rad = Math.max(250, Math.max(...mem.map(j => calculateDistance(lat, lng, P[j][0], P[j][1]))) + 150);
+                const rad = Math.max(Rm, Math.max(...mem.map(j => calculateDistance(lat, lng, P[j][0], P[j][1]))) + 150);   // Bản 103: vòng to đúng bán kính cài đặt
                 const cnt = {}; mem.forEach(j => { const k = mapKhu(st[j]); cnt[k] = (cnt[k] || 0) + 1; });
                 list.push({ cid: String(st[best].id), ids: mem.map(j => String(st[j].id)), lat, lng, rad, name: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] });
             }
@@ -9891,10 +9892,9 @@
             const vis = trkVisitedSince(), inF = new Set(mapStores().map(s => String(s.id)));
             clusterAll().forEach(c => {
                 if (!c.ids.some(id => inF.has(id))) return;
-                const S = cluStat(c, vis), col = S.full ? '#10b981' : S.any ? '#f59e0b' : '#94a3b8';
-                L.circle([c.lat, c.lng], { radius: c.rad, color: col, weight: S.full ? 3 : 2, dashArray: S.any ? null : '6 6', fillColor: col, fillOpacity: S.full ? .22 : .07, interactive: false }).addTo(layer);
-                const lbl = S.full ? `${c.no} ✓` : `Cụm ${c.no} · ${S.done}/${S.total}`;
-                const html = `<div style="transform:translate(-50%,-50%);white-space:nowrap;padding:${S.full ? '6px 10px' : '3px 8px'};border-radius:999px;background:${S.full ? '#10b981' : 'rgba(15,23,42,.85)'};color:${S.full ? '#fff' : col};border:2px solid ${col};font:800 ${S.full ? 15 : 11}px system-ui;box-shadow:0 1px 4px rgba(0,0,0,.4)">${lbl}</div>`;
+                const S = cluStat(c, vis), col = S.full ? '#10b981' : S.any ? '#f59e0b' : '#94a3b8', dk = S.full ? '#059669' : S.any ? '#d97706' : '#64748b';
+                L.circle([c.lat, c.lng], { radius: c.rad, color: dk, weight: 2.5, fillColor: col, fillOpacity: .32, interactive: false }).addTo(layer);
+                const html = `<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px"><div style="min-width:34px;height:34px;padding:0 6px;border-radius:999px;background:${dk};color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:800 15px system-ui;white-space:nowrap">${c.no}${S.full ? ' ✓' : ''}</div>${S.full ? '' : `<div style="padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.92);color:#0f172a;font:700 11px system-ui;white-space:nowrap">${S.done}/${S.total}</div>`}</div>`;
                 const rows = c.ids.map(id => { const s = mapById(id); return s ? `<div>${vis.has(id) ? '✅' : '⚪'} ${escHtml(stName(s))}</div>` : ''; }).join('');
                 L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: [0, 0], html }), zIndexOffset: 500 }).bindPopup(`<b>Cụm ${c.no} – ${escHtml(c.name)}</b><br>Đã đi ${S.done}/${S.total} tiệm${S.full ? ' · Hoàn thành' : ''}<div style="max-height:160px;overflow:auto;margin:6px 0;font-size:12px">${rows}</div>${S.full ? '' : `<button onclick="cluPick(${c.no})" style="width:100%;padding:8px;border-radius:8px;background:#f59e0b;color:#0f172a;font-weight:700;border:0">Chọn ${S.total - S.done} tiệm chưa đi</button>`}`).addTo(layer);
             });
@@ -9941,13 +9941,14 @@
                 await Promise.all(jobs);
             }
             const mpp = lat => 156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** z;
-            D.clus.forEach(x => { const c = x.c, col = x.St.full ? '#10b981' : '#f59e0b'; ctx.beginPath(); ctx.arc(X(c.lng), Y(c.lat), Math.max(18, c.rad / mpp(c.lat)), 0, 2 * Math.PI); ctx.fillStyle = x.St.full ? 'rgba(16,185,129,.22)' : 'rgba(245,158,11,.10)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
+            D.clus.forEach(x => { const c = x.c, col = x.St.full ? '#059669' : '#d97706'; ctx.beginPath(); ctx.arc(X(c.lng), Y(c.lat), Math.max(40, c.rad / mpp(c.lat)), 0, 2 * Math.PI); ctx.fillStyle = x.St.full ? 'rgba(16,185,129,.32)' : 'rgba(245,158,11,.32)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
                 c.ids.forEach(id => { const s = mapById(id); if (!s) return; ctx.beginPath(); ctx.arc(X(Number(s.lng)), Y(Number(s.lat)), 7, 0, 2 * Math.PI); ctx.fillStyle = x.St.full || D.vis.has(id) ? '#10b981' : '#94a3b8'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); }); });
             D.S.groups.forEach(g => { const geo = TRK.geo['d|' + D.date + '|' + g.who], line = geo ? geo.coords : g.pts.map(p => [p.lat, p.lng]); if (line.length < 2) return;
                 ctx.beginPath(); line.forEach(([a, b], i) => i ? ctx.lineTo(X(b), Y(a)) : ctx.moveTo(X(b), Y(a))); ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineWidth = 7; ctx.strokeStyle = g.color; ctx.setLineDash(geo ? [] : [14, 10]); ctx.stroke(); ctx.setLineDash([]); });
             D.S.groups.forEach(g => g.pts.forEach((p, i) => { const x = X(p.lng), y = Y(p.lat); ctx.beginPath(); ctx.arc(x, y, 20, 0, 2 * Math.PI); ctx.fillStyle = g.color; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = `800 20px ${fs}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), x, y + 1); }));
-            D.clus.forEach(x => { const c = x.c, t = x.St.full ? `${c.no} ✓` : `Cụm ${c.no} · ${x.St.done}/${x.St.total}`; ctx.font = `800 ${x.St.full ? 30 : 24}px ${fs}`; const w = ctx.measureText(t).width + 28, h = x.St.full ? 48 : 40, cx2 = X(c.lng), cy2 = Y(c.lat) - Math.max(18, c.rad / mpp(c.lat)) - h / 2 - 4;
-                ctx.fillStyle = x.St.full ? '#10b981' : '#0f172a'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w / 2, cy2 - h / 2, w, h, h / 2) : ctx.rect(cx2 - w / 2, cy2 - h / 2, w, h); ctx.fill(); ctx.fillStyle = x.St.full ? '#fff' : '#fbbf24'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx2, cy2 + 1); });
+            D.clus.forEach(x => { const c = x.c, t = x.St.full ? `${c.no} ✓` : String(c.no); ctx.font = `800 30px ${fs}`; const h = 56, w = Math.max(h, ctx.measureText(t).width + 30), cx2 = X(c.lng), cy2 = Y(c.lat);
+                ctx.fillStyle = x.St.full ? '#059669' : '#d97706'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w / 2, cy2 - h / 2, w, h, h / 2) : ctx.arc(cx2, cy2, h / 2, 0, 2 * Math.PI); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx2, cy2 + 1);
+                if (!x.St.full) { const t2 = x.St.done + '/' + x.St.total; ctx.font = `800 22px ${fs}`; const w2 = ctx.measureText(t2).width + 20; ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w2 / 2, cy2 + h / 2 + 4, w2, 30, 15) : ctx.rect(cx2 - w2 / 2, cy2 + h / 2 + 4, w2, 30); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillText(t2, cx2, cy2 + h / 2 + 20); } });
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(W - 300, MH - 30, 300, 30); ctx.fillStyle = '#475569'; ctx.font = `500 16px ${fs}`; ctx.fillText('© OpenStreetMap · © CARTO', W - 290, MH - 10);
             ctx.fillStyle = '#ffffff'; ctx.fillRect(0, MH, W, TH); ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, MH, W, 8);
