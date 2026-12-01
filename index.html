@@ -1686,7 +1686,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 99<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 100<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -2497,6 +2497,49 @@
             return saleNet(h) + disc;
         }
         function fmtVnd(n) { return Math.round(n).toLocaleString('vi-VN') + ' đ'; }
+        // ===== Bản 100: doanh thu theo tháng / khoảng ngày + 3 ô hôm nay =====
+        const REV = { mode: 'm0', from: '', to: '', list: '' };
+        const dOnly = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+        function revRange() {
+            const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+            if (REV.mode === 'm0' || REV.mode === 'm1' || REV.mode === 'm2') { const k = +REV.mode[1], a = new Date(y, m - k, 1); return { a: a.getTime(), b: new Date(y, m - k + 1, 1).getTime(), label: 'Tháng ' + (a.getMonth() + 1) + '/' + a.getFullYear() + (k === 0 ? ' (tháng này)' : '') }; }
+            if (REV.mode === 'custom') { const pa = REV.from ? new Date(REV.from + 'T00:00:00').getTime() : dOnly(Date.now()), pb = REV.to ? new Date(REV.to + 'T00:00:00').getTime() : dOnly(Date.now()); const a = Math.min(pa, pb), b = Math.max(pa, pb) + 864e5; return { a, b, label: dKeyTs(a) + ' → ' + dKeyTs(b - 864e5) }; }
+            return null;
+        }
+        function revRangeBox(mine, allN, allC, firstStr) {
+            const R = revRange();
+            if (!R) return `<div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Toàn bộ lịch sử</div><div class="text-base font-bold">${fmtVnd(allN)}</div><div class="text-[11px] opacity-60">${allC ? allC + ' đơn · từ ' + firstStr : 'chưa có đơn'}</div></div>`;
+            let n = 0, c = 0, pn = 0; const inR = (t, a, b) => t >= a && t < b;
+            let pa = null, pb = null;
+            if (REV.mode === 'm0') { const now = new Date(), a = new Date(now.getFullYear(), now.getMonth() - 1, 1), days = now.getDate(); pa = a.getTime(); pb = Math.min(new Date(now.getFullYear(), now.getMonth(), 1).getTime(), pa + days * 864e5); }
+            mine.forEach(h => { const t = parseDayKey(dayKeyOf(h.time)); if (!t) return; if (inR(t, R.a, R.b)) { n += saleNet(h); c++; } if (pa != null && inR(t, pa, pb)) pn += saleNet(h); });
+            const cmp = pa != null && pn > 0 ? Math.round((n - pn) / pn * 100) : null;
+            return `<div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">${escHtml(R.label)}</div><div class="text-base font-bold">${fmtVnd(n)}</div><div class="text-[11px] opacity-60">${c} đơn${cmp != null ? ` · <span class="${cmp >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-semibold">${cmp >= 0 ? '↑' : '↓'}${Math.abs(cmp)}%</span> so cùng kỳ` : ''}</div></div>`;
+        }
+        function revChipsHtml() {
+            const c = (k, t) => `<button type="button" onclick="revSet('${k}')" class="h-8 px-3 rounded-full text-xs font-bold whitespace-nowrap border ${REV.mode === k ? 'bg-amber-500 border-amber-500 text-slate-950' : 'border-theme-border opacity-80'}">${t}</button>`;
+            const inp = 'h-9 px-2 rounded-lg bg-theme-input border border-theme-border text-theme-text text-xs';
+            return `<div class="flex gap-2 overflow-x-auto hide-scrollbar">${c('m0', 'Tháng này')}${c('m1', 'Tháng trước')}${c('m2', 'Tháng kia')}${c('custom', 'Tùy chỉnh')}${c('all', 'Toàn bộ')}</div>
+                ${REV.mode === 'custom' ? `<div class="grid grid-cols-2 gap-2 text-[11px]"><label class="opacity-80">Từ ngày<input type="date" value="${REV.from}" onchange="REV.from=this.value; revRefresh()" class="w-full ${inp}"></label><label class="opacity-80">Đến ngày<input type="date" value="${REV.to}" onchange="REV.to=this.value; revRefresh()" class="w-full ${inp}"></label></div>` : ''}`;
+        }
+        function revSet(k) { REV.mode = k; if (k === 'custom' && !REV.from) { const d = new Date(), z = n => String(n).padStart(2, '0'), iso = x => x.getFullYear() + '-' + z(x.getMonth() + 1) + '-' + z(x.getDate()); REV.to = iso(d); d.setDate(1); REV.from = iso(d); } revRefresh(); }
+        function revRefresh() { const el = document.getElementById('rev-panel'); if (el) el.outerHTML = revenuePanelHtml(); }
+        function revTodayData(mine, admin, u) {
+            const today = todayVN(), hh = t => String(t || '').match(/\d{1,2}:\d{2}/) ? String(t).match(/\d{1,2}:\d{2}/)[0] : '';
+            const neu = (db.stores || []).filter(s => { const id = Number(s.id); return id > 1.5e12 && dKeyTs(id) === today && (admin || s.createdBy === u.username); }).map(s => ({ name: stName(s), t: new Date(Number(s.id)).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) }));
+            const uniq = (list, key) => { const m = new Map(); list.forEach(x => { const k = key(x); if (!m.has(k)) m.set(k, x); }); return [...m.values()]; };
+            const chk = uniq(allCheckins().filter(h => dayKeyOf(h.time) === today && (admin || h.username === u.username)), h => String(h.storeId != null ? h.storeId : h.storeName)).map(h => { const s = mapById(h.storeId); return { name: s ? stName(s) : h.storeName, t: hh(h.time) }; });
+            const sold = uniq(mine.filter(h => dayKeyOf(h.time) === today), h => String(h.storeId != null ? h.storeId : h.storeName)).map(h => { const s = h.storeId != null ? mapById(h.storeId) : null; return { name: s ? stName(s) : h.storeName, t: hh(h.time) }; });
+            return { neu, chk, sold };
+        }
+        function revTodayHtml(mine, admin, u) {
+            const D = revTodayData(mine, admin, u);
+            const box = (k, ic, t, L) => `<button type="button" onclick="REV.list = REV.list === '${k}' ? '' : '${k}'; revRefresh()" class="p-2.5 rounded-xl border text-left ${REV.list === k ? 'border-amber-500 bg-amber-500/10' : 'bg-theme-input border-theme-border'}"><div class="text-[11px] opacity-70 leading-tight">${ic} ${t}</div><div class="text-lg font-extrabold">${L.length}</div></button>`;
+            const L = REV.list ? D[REV.list] : null;
+            return `<div class="text-[11px] font-bold opacity-70 uppercase">Hôm nay</div>
+                <div class="grid grid-cols-3 gap-2">${box('neu', '🆕', 'Thêm mới', D.neu)}${box('chk', '📍', 'Đã check-in', D.chk)}${box('sold', '💰', 'Đã bán hàng', D.sold)}</div>
+                ${L ? `<div class="rounded-xl border border-theme-border divide-y divide-theme-border text-xs">${L.length ? L.map((x, i) => `<div class="flex justify-between gap-2 px-3 py-2"><span>${i + 1}. ${escHtml(x.name)}</span><span class="opacity-60">${escHtml(x.t)}</span></div>`).join('') : '<div class="px-3 py-3 opacity-60 text-center">Chưa có cửa hàng nào.</div>'}</div>` : ''}`;
+        }
         function revenuePanelHtml() {
             const u = getCurrentUser(); const admin = u.role === 'admin';
             const mine = allSales().filter(h => admin || h.username === u.username);
@@ -2516,7 +2559,7 @@
             // Bản 90: thẻ doanh thu kiểu bảng điều khiển – số Net to, so với hôm qua, tổng lịch sử gọn bên dưới (số liệu giữ nguyên)
             const yk = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return vnDateStr(d); })(), y = days[yk] || { g: 0, n: 0, c: 0 };
             const cmp = y.n > 0 ? Math.round((t.n - y.n) / y.n * 100) : null;
-            return `<div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl space-y-3">
+            return `<div id="rev-panel" class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <h3 class="font-semibold text-sm opacity-80">Doanh thu hôm nay <span class="opacity-70 font-normal">· ${today}${admin ? ' · toàn đội' : ''}</span></h3>
                     <span class="text-[11px] opacity-60 whitespace-nowrap">${t.c} đơn</span>
@@ -2527,8 +2570,10 @@
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                     <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Hôm qua</div><div class="text-base font-bold">${fmtVnd(y.n)}</div><div class="text-[11px] opacity-60">${y.c} đơn</div></div>
-                    <div class="p-3 rounded-xl bg-theme-input border border-theme-border"><div class="text-[11px] opacity-70">Toàn bộ lịch sử</div><div class="text-base font-bold">${fmtVnd(allN)}</div><div class="text-[11px] opacity-60">${allC ? allC + ' đơn · từ ' + firstStr : 'chưa có đơn'}${allG !== allN ? ' · Gross ' + fmtVnd(allG) : ''}</div></div>
+                    ${revRangeBox(mine, allN, allC, firstStr)}
                 </div>
+                ${revChipsHtml()}
+                ${revTodayHtml(mine, admin, u)}
                 ${past.length ? `<details class="text-xs"><summary class="cursor-pointer font-semibold opacity-75 flex items-center gap-1.5"><i class="fa-solid fa-chevron-down text-[10px]"></i>Doanh thu 7 ngày gần nhất</summary>
                     <div class="mt-2 space-y-1">${past.map(([k, v]) => `<div class="flex justify-between gap-2 p-2 rounded-lg bg-theme-input"><span>${k} · ${v.c} đơn</span><span>Gross ${fmtVnd(v.g)} · <b class="text-amber-500">Net ${fmtVnd(v.n)}</b></span></div>`).join('')}</div></details>` : ''}
             </div>`;
@@ -4410,8 +4455,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 99;
+        const APP_VER = 100;
         const APP_NOTES = {
+            100: ['Khung doanh thu: ô bên phải mặc định doanh thu tháng này (tự sang tháng mới), chọn Tháng này · Tháng trước · Tháng kia · Tùy chỉnh · Toàn bộ; thêm 3 ô hôm nay: cửa hàng thêm mới / đã check-in / đã bán được hàng (bấm xem danh sách)', 'Cài đặt check-in: số phút tối thiểu đặt dưới bán kính; thêm giới hạn tối đa – quá giờ thì Nhắc hoặc Tự check-out'],
             99: ['Báo cáo di chuyển trên bản đồ: tô đường đã đi trong ngày (nối các điểm check-in & điểm mới tạo theo giờ), so với tuyến đã sắp xếp (tiệm chưa ghé màu xám), km, giờ, gửi tóm tắt Zalo; tuyến sắp xếp tự lưu theo ngày (giữ 30 ngày); lớp Đường đã đi từ lần Đặt lại + nút Chọn tiệm chưa đi / Đặt lại'],
             98: ['Xếp tuyến ghé dọc đường: bỏ ép theo huyện, tiệm nằm trên đường đi được ghé luôn; chặn số km vô lý của máy chủ bản đồ (đường có dải phân cách); nút ↑ ↓ tự chỉnh thứ tự tiệm trong tuyến'],
             97: ['Xếp tuyến đường tối ưu toàn tuyến (vẫn ưu tiên đi gọn từng huyện, tính cả lượt quay về) – hết đi chồng chéo; ô tìm cửa hàng trên bản đồ (phóng tới & chọn điểm); ô tìm ở Điểm xuất phát (tìm trong mọi tiệm có GPS); ô tìm trong Thông tin cửa hàng'],
@@ -5752,14 +5798,24 @@
                             <h3 class="font-bold text-base flex items-center space-x-2 border-b border-theme-border pb-3">
                                 <i class="fa-solid fa-clock-rotate-left text-amber-500"></i><span>Cài đặt cấu hình Check-in & Thời gian (Dành cho Admin)</span>
                             </h3>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="space-y-4">
                                 <div>
-                                    <label class="block text-xs font-semibold uppercase mb-1">Thời gian yêu cầu tối thiểu tại cửa hàng (Phút)</label>
-                                    <input type="number" id="set-required-minutes" value="${s.requiredMinutes}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 5">
+                                    <label class="block text-xs font-semibold uppercase mb-1">Khoảng cách cho phép Check-in (Mét)</label>
+                                    <input type="number" id="set-checkin-radius" value="${s.checkinRadius || 50}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 50">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-semibold uppercase mb-1">Bán kính GPS cho phép Check-in (Mét)</label>
-                                    <input type="number" id="set-checkin-radius" value="${s.checkinRadius}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 50">
+                                    <label class="block text-xs font-semibold uppercase mb-1">Thời gian tối thiểu tại cửa hàng (Phút)</label>
+                                    <input type="number" id="set-required-minutes" value="${s.requiredMinutes || 5}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 5">
+                                    <div class="text-[11px] opacity-60 mt-1">Chưa đủ số phút này thì chưa check-out được.</div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase mb-1">Thời gian tối đa tại cửa hàng (Phút)</label>
+                                    <input type="number" id="set-max-minutes" value="${s.maxMinutes || 0}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="0 = không giới hạn">
+                                    <div class="text-[11px] opacity-60 mt-1">Để 0 = không giới hạn. Check-in quá số phút này mà chưa check-out thì:</div>
+                                    <div class="grid grid-cols-2 gap-2 mt-2 text-sm">
+                                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-theme-border"><input type="radio" name="set-over" value="remind" ${s.overAction !== 'auto' ? 'checked' : ''} class="accent-amber-500 w-4 h-4"> Nhắc check-out</label>
+                                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-theme-border"><input type="radio" name="set-over" value="auto" ${s.overAction === 'auto' ? 'checked' : ''} class="accent-amber-500 w-4 h-4"> Tự check-out</label>
+                                    </div>
                                 </div>
                             </div>
                             <button onclick="handleSaveCheckinSettings()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow">Lưu Cấu Hình Check-in</button>
@@ -5824,10 +5880,13 @@
 
             if(isNaN(mins) || mins < 1) { alert('Số phút yêu cầu tối thiểu không hợp lệ!'); return; }
             if(isNaN(radius) || radius < 10) { alert('Bán kính GPS không hợp lệ!'); return; }
+            const maxM = parseInt(document.getElementById('set-max-minutes').value) || 0, over = (document.querySelector('input[name="set-over"]:checked') || {}).value || 'remind';
+            if (maxM < 0 || (maxM > 0 && maxM <= mins)) { alert('Thời gian tối đa phải lớn hơn thời gian tối thiểu (' + mins + ' phút), hoặc để 0 = không giới hạn.'); return; }
 
             if(!db.settings) db.settings = {};
             db.settings.requiredMinutes = mins;
             db.settings.checkinRadius = radius;
+            db.settings.maxMinutes = maxM; db.settings.overAction = over;
             saveData();
             alert('Đã lưu cấu hình check-in thành công!');
             render();
@@ -8262,7 +8321,7 @@
         function confirmCheckin() { 
             const store = db.stores.find(s=>String(s.id)===String(activeCheckinStoreId)); 
             if(!capturedImageData) { alert('Vui lòng chụp ảnh cửa hàng trước khi check-in!'); return; }
-            store.checkinTime = Date.now(); 
+            store.checkinTime = Date.now(); store.checkinBy = (getCurrentUser() || {}).username || '';
             try { store.checkinDist = (!isPcMode() && hasRealGPS && storeHasCoords(store)) ? Math.round(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(store.lat), Number(store.lng))) : null; } catch (e) { store.checkinDist = null; }   // Bản 74: khoảng cách lúc check-in
             store.note = document.getElementById('checkin-note').value.trim(); 
             store.photo = capturedImageData; 
@@ -8314,6 +8373,33 @@
             render();
         }
 
+        // Bản 100: giới hạn thời gian tối đa tại cửa hàng – nhắc hoặc tự check-out
+        const OVER_REMINDED = new Set();
+        function chkOverLimit() {
+            const u = getCurrentUser(), max = Number(db.settings && db.settings.maxMinutes) || 0;
+            if (!u || !max) return;
+            const today = new Date().toDateString(); let changed = false;
+            (db.stores || []).forEach(s => {
+                if (!s.checkinTime || (s.visited && s.lastVisitDate === today)) return;
+                if (s.checkinBy && s.checkinBy !== u.username) return;   // chỉ máy của người đã check-in xử lý
+                const el = (Date.now() - s.checkinTime) / 60000; if (el < 0 || el <= max) return;
+                if (db.settings.overAction === 'auto') {
+                    const end = new Date(s.checkinTime + max * 60000), timeStr = vnNowStr(end), _cd = s.checkinDist; delete s.checkinDist;
+                    s.visited = true; s.checkinTime = null; s.lastVisitDate = end.toDateString(); s.visitTimeStr = timeStr;
+                    db.checkinHistory = db.checkinHistory || [];
+                    db.checkinHistory.unshift({ time: timeStr, username: s.checkinBy || u.username, storeName: s.name, storeId: s.id, storeNo: s.no,
+                        address: escHtml([s.address, s.ward, s.district, s.city].filter(Boolean).join(', ')), phone: s.phone || 'N/A', lat: s.lat, lng: s.lng, dist: _cd != null ? _cd : null,
+                        note: `[ĐÃ GHÉ THĂM] [TỰ CHECK-OUT: quá ${max} phút] Thời gian làm việc: ${max} phút. Ghi chú: ${s.note || 'Không có'}`, photo: s.photo, auto: true });
+                    delete s.checkinBy; changed = true;
+                } else if (!OVER_REMINDED.has(String(s.id))) {
+                    OVER_REMINDED.add(String(s.id));
+                    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+                    alert(`⏰ Bạn đã check-in tại "${stName(s)}" ${Math.floor(el)} phút (giới hạn ${max} phút).\nHãy check-out để lưu lượt ghé.`);
+                }
+            });
+            if (changed) { saveData(); render(); }
+        }
+        setInterval(chkOverLimit, 30000);
         function startGPSWatch() {
             if (!navigator.geolocation || gpsWatchId !== null || isPcMode()) return;
             gpsWatchId = navigator.geolocation.watchPosition(p => {
