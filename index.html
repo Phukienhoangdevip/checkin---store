@@ -1700,7 +1700,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 112<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 113<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4477,8 +4477,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 112;
+        const APP_VER = 113;
         const APP_NOTES = {
+            113: ['Giao diện báo cáo mới (nền tối – vàng gold): ô Doanh thu Net lớn, so sánh hôm qua / kỳ trước, lưới chỉ số, thanh tỷ lệ CK–TM, Top 5 sản phẩm', 'Báo cáo khoảng ngày: biểu đồ doanh thu theo ngày, ngày cao nhất / thấp nhất / trung bình', 'Bảng tổng hợp trong app đổi sang cùng phong cách, vẫn bấm xem chi tiết từng ô', 'Excel Thị trường: tiệm cũ ghi Ảnh check-in, tiệm mới ghi Ảnh shop'],
             112: ['⭐ Đẩy mạnh sale: tích ở điểm bán → tạo ảnh hồ sơ cửa hàng (ảnh + thông tin + doanh số + nhóm hàng + ghi chú) và gửi Zalo kèm ảnh cửa hàng; lọc Chỉ cửa hàng đẩy mạnh', 'Check-in "Đang đóng cửa": vẫn chụp ảnh và lưu check-in (báo cáo ghi ĐÓNG CỬA) nhưng tiệm vẫn tính chưa ghé, tự bỏ khỏi tuyến & gợi ý hôm nay, tự thêm ghi chú Đóng cửa'],
             111: ['Khách hàng / Thêm điểm bán: thêm SĐT 2 và nút + SĐT Zalo; bỏ ô Xã / Phường (dữ liệu cũ giữ nguyên)', 'Ghi chú riêng cho điểm bán (Đóng cửa, Sắp khai trương, Chuyển địa điểm, Hẹn quay lại hoặc gõ tự do), lưu danh sách có ngày giờ, hiện trên thẻ điểm bán', 'Thẻ điểm bán hiện lần mua gần nhất (ngày · giá trị · nhóm hàng) và số lần đã ghé'],
             110: ['Check-out xong gợi ý TIỆM GẦN NHẤT chưa ghé trong tuyến hôm nay (không theo thứ tự danh sách nữa); Bỏ qua → tiệm gần nhất tiếp theo; hiện thêm 3 tiệm gần kế tiếp để chọn'],
@@ -5169,18 +5170,29 @@
             const el = document.getElementById('rp-quick'); if (!el) return;
             if (reportMode !== 'day' && reportMode !== 'span') { el.innerHTML = ''; return; }
             const D = RPQ = rpQuickData(), f = rpFmt;
-            const B = (k, l, v, c) => `<button type="button" onclick="rpDet('${k}')" class="text-left p-2.5 rounded-xl bg-theme-input border border-theme-border active:scale-[.98] transition min-w-0"><div class="text-[10.5px] opacity-70 leading-tight flex justify-between gap-1"><span>${l}</span><i class="fa-solid fa-chevron-right opacity-40 text-[9px] mt-0.5"></i></div><div class="font-extrabold text-sm mt-0.5 ${c || ''}">${v}</div></button>`;
-            const disc = D.sales.filter(h => saleGross(h) - saleNet(h) > 0);
-            el.innerHTML = `<div class="flex items-center justify-between mb-1.5"><div class="text-xs font-bold">Tổng hợp ${escHtml(D.label)}</div><div class="text-[10.5px] opacity-60">Bấm vào ô để xem chi tiết</div></div>
+            // Bản 113: cùng phong cách báo cáo (nền tối – vàng gold), mọi ô vẫn bấm xem chi tiết
+            const B = (k, l, v, c, sub, span) => `<button type="button" onclick="rpDet('${k}')" class="text-left p-2.5 rounded-xl active:scale-[.98] transition min-w-0${span ? ' col-span-2' : ''}" style="background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)"><div class="text-[10.5px] leading-tight flex justify-between gap-1" style="color:#94a3b8"><span class="truncate">${l}</span><i class="fa-solid fa-chevron-right text-[9px] mt-0.5" style="opacity:.45"></i></div><div class="font-extrabold text-[15px] mt-0.5 truncate" style="color:${c || '#fff'}">${v}</div>${sub ? `<div class="text-[10px] truncate" style="color:#64748b">${sub}</div>` : ''}</button>`;
+            const disc = D.sales.filter(h => saleGross(h) - saleNet(h) > 0), tot = D.ckSum + D.tmSum, pc = tot ? Math.round(D.ckSum / tot * 100) : 0;
+            const nd = Math.max(1, Math.round((D.b - D.a) / 864e5)), prev = rpNetBetween(D.a - nd * 864e5, D.a), dl = rpDelta(D.net, prev.n, nd > 1 ? 'so kỳ trước' : (D.a === parseDayKey(todayVN()) ? 'so hôm qua' : 'so ngày trước'));
+            el.innerHTML = `<div class="rounded-2xl p-3 space-y-2" style="background:radial-gradient(300px 160px at 100% 0%,rgba(245,158,11,.16),rgba(245,158,11,0) 60%),linear-gradient(180deg,#0b1120,#070b14);border:1px solid rgba(245,158,11,.35);color:#e2e8f0">
+                <div class="flex items-center justify-between gap-2"><div class="min-w-0"><div class="text-[9px] font-black tracking-[2px]" style="color:#f59e0b">TỔNG HỢP</div><div class="text-xs font-bold truncate" style="color:#fff">${escHtml(D.label)}</div></div><div class="text-[10px] shrink-0" style="color:#64748b">Bấm ô để xem chi tiết</div></div>
+                <button type="button" onclick="rpDet('net')" class="relative overflow-hidden w-full text-left p-3 rounded-2xl active:scale-[.99] transition" style="background:linear-gradient(135deg,#f59e0b,#d97706 55%,#b45309);color:#111827">
+                    <span class="absolute rounded-full" style="right:-28px;top:-28px;width:96px;height:96px;border:14px solid rgba(255,255,255,.16)"></span>
+                    <div class="relative text-[10px] font-extrabold tracking-wider" style="opacity:.72">DOANH THU THỰC THU (NET) <i class="fa-solid fa-chevron-right text-[9px] ml-1"></i></div>
+                    <div class="relative text-[26px] font-black leading-tight tracking-tight">${f(D.net)} đ</div>
+                    <div class="relative flex flex-wrap gap-x-3 text-[11px] font-bold mt-0.5"><span>Gross ${f(D.gross)} đ</span>${dl ? `<span>${dl}</span>` : ''}<span>${D.sales.length} đơn</span></div>
+                </button>
+                <div class="px-0.5"><div class="flex h-2 rounded-full overflow-hidden" style="background:#1e293b"><div style="width:${tot ? pc : 0}%;background:#38bdf8"></div><div style="width:${tot ? 100 - pc : 0}%;background:#34d399"></div></div>
+                    <div class="flex justify-between text-[10px] font-bold mt-1"><span style="color:#38bdf8">● CK ${tot ? pc : 0}%</span><span style="color:#34d399">● TM ${tot ? 100 - pc : 0}%</span></div></div>
                 <div class="grid grid-cols-2 gap-2">
-                ${B('all', 'Doanh thu Gross', f(D.gross) + ' đ')}${B('net', 'Doanh thu Net', f(D.net) + ' đ', 'text-amber-500')}
-                ${B('ck', '🏦 Chuyển khoản', D.ck.length + ' đơn · ' + f(D.ckSum) + ' đ', 'text-sky-400')}${B('tm', '💵 Tiền mặt', D.tm.length + ' đơn · ' + f(D.tmSum) + ' đ', 'text-emerald-400')}
-                ${B('disc', 'Chiết khấu', f(D.disc) + ' đ' + (disc.length ? ' · ' + disc.length + ' đơn' : ''), 'text-rose-300')}${B('all', 'Tổng số đơn', D.sales.length + ' đơn')}
-                ${B('added', 'Cửa hàng đã thêm', D.added.length, 'text-emerald-400')}${B('withO', 'Cửa hàng phát sinh đơn', D.withO.length, 'text-amber-500')}
-                ${B('noO', 'Cửa hàng chưa lấy hàng', D.noO.length, 'text-rose-300')}${B('noOwner', 'Cửa hàng chưa gặp chủ', D.noOwner.length, 'text-rose-300')}
-                ${B('war', 'Bảo hành', D.warQty + ' cái', 'text-violet-300')}${B('sold', 'SL sản phẩm bán ra', D.totalSold + ' cái')}
-                ${B('paid', 'Đã nộp công ty', f(D.paidSum) + ' đ', 'text-emerald-400')}${B('unpaid', 'Còn phải nộp', D.unpaidN + ' đơn · ' + f(D.unpaidSum) + ' đ', D.unpaidN ? 'text-rose-300' : 'text-emerald-400')}
-                </div>`;
+                ${B('ck', '🏦 Chuyển khoản', f(D.ckSum) + ' đ', '#7dd3fc', D.ck.length + ' đơn')}${B('tm', '💵 Tiền mặt', f(D.tmSum) + ' đ', '#6ee7b7', D.tm.length + ' đơn')}
+                ${B('all', 'Doanh thu Gross', f(D.gross) + ' đ', '', D.sales.length + ' đơn')}${B('disc', '🏷️ Chiết khấu', f(D.disc) + ' đ', D.disc ? '#fda4af' : '', disc.length + ' đơn')}
+                ${B('all', '🧾 Tổng số đơn', D.sales.length + ' đơn')}${B('sold', '📦 SL bán ra', D.totalSold + ' cái')}
+                ${B('added', '🆕 Cửa hàng đã thêm', D.added.length, '#6ee7b7')}${B('withO', '✅ Phát sinh đơn', D.withO.length, '#fcd34d')}
+                ${B('noO', '⏳ Chưa lấy hàng', D.noO.length, '#fda4af')}${B('noOwner', '👤 Chưa gặp chủ', D.noOwner.length, '#fda4af')}
+                ${B('war', '🛠 Bảo hành', D.warQty + ' cái', '#c4b5fd')}${B('paid', '✔ Đã nộp công ty', f(D.paidSum) + ' đ', '#6ee7b7')}
+                ${B('unpaid', '⏳ Còn phải nộp', f(D.unpaidSum) + ' đ', D.unpaidN ? '#fda4af' : '#6ee7b7', D.unpaidN + ' đơn', 1)}
+                </div></div>`;
         }
         function rpDet(k) {
             const D = RPQ || rpQuickData(), f = rpFmt, T = { all: 'Tất cả đơn', net: 'Tất cả đơn (Net)', ck: '🏦 Đơn chuyển khoản', tm: '💵 Đơn tiền mặt', disc: 'Đơn có chiết khấu', paid: 'Đơn đã nộp công ty', unpaid: 'Đơn còn phải nộp', added: 'Cửa hàng đã thêm', withO: 'Cửa hàng phát sinh đơn', noO: 'Cửa hàng chưa lấy hàng', noOwner: 'Cửa hàng chưa gặp chủ', war: 'Bảo hành', sold: 'Sản phẩm bán ra' };
@@ -5226,14 +5238,20 @@
             const D = spanData(), blocks = [];
             const box = (l, v, c) => `<div style="flex:1;background:rgba(0,0,0,.4);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:7px 8px;min-width:0"><div style="font-size:9.5px;color:#cbd5e1;font-weight:600">${l}</div><div style="font-size:12.5px;font-weight:900;color:${c || '#fff'}">${v}</div></div>`;
             const row = (...b) => `<div style="display:flex;gap:6px;margin-bottom:6px">${b.join('')}</div>`;
-            blocks.push(`<div style="text-align:center;border-bottom:1px solid rgba(245,158,11,.4);padding-bottom:8px;margin-bottom:8px"><div style="font-weight:900;color:#fbbf24;font-size:14px;letter-spacing:1px">PHỤ KIỆN HOÀNG ĐẾ</div><div style="font-size:11px;font-weight:700;color:#fff">BÁO CÁO TỔNG HỢP</div><div style="font-size:10.5px;color:#fde68a;font-weight:700">${D.label}</div></div>`);
-            blocks.push(row(box('Tổng doanh thu Gross', rpFmt(D.gross) + ' đ'), box('Tổng doanh thu Net', rpFmt(D.net) + ' đ', '#fbbf24')));
-            blocks.push(row(box('Tổng đơn chuyển khoản', D.ck.length + ' đơn • ' + rpFmt(D.ckSum) + ' đ', '#60a5fa'), box('Tổng đơn tiền mặt', D.tm.length + ' đơn • ' + rpFmt(D.tmSum) + ' đ', '#34d399')));
-            blocks.push(row(box('Tổng chiết khấu', rpFmt(D.disc) + ' đ', '#fda4af'), box('Tổng số đơn', D.sales.length + ' đơn')));
-            blocks.push(row(box('Cửa hàng đã thêm', D.added.length, '#34d399'), box('Cửa hàng đã phát sinh đơn', D.withO.length, '#fbbf24')));
-            blocks.push(row(box('Cửa hàng chưa lấy hàng', D.noO.length, '#fda4af'), box('Cửa hàng chưa gặp chủ', D.noOwner.length, '#fda4af')));
-            blocks.push(row(box('Tổng số lượng bảo hành', D.warQty + ' cái', '#c4b5fd'), box('Tổng SL sản phẩm bán ra', D.totalSold + ' cái', '#fff')));
-            blocks.push(row(box('Đã nộp công ty', rpFmt(D.paidSum) + ' đ', '#34d399'), box('Còn phải nộp', D.unpaidN + ' đơn • ' + rpFmt(D.unpaidSum) + ' đ', D.unpaidN ? '#fda4af' : '#34d399')));
+            { // Bản 113: trang tổng quan kiểu mới
+                const nd = Math.max(1, Math.round((D.b - D.a) / 864e5)), prev = rpNetBetween(D.a - nd * 864e5, D.a), dc = D.sales.filter(h => saleGross(h) - saleNet(h) > 0).length;
+                blocks.push(rpHead('Báo cáo tổng hợp', `${escHtml(D.label)} · ${nd} ngày`, nd > 1 ? 'KHOẢNG NGÀY' : 'TRONG NGÀY'));
+                blocks.push(rpHero('DOANH THU THỰC THU (NET)', rpFmt(D.net) + ' đ', ['Gross <b>' + rpFmt(D.gross) + ' đ</b>', rpDelta(D.net, prev.n, nd > 1 ? 'so kỳ trước' : (D.a === parseDayKey(todayVN()) ? 'so hôm qua' : 'so ngày trước')), '<b>' + D.sales.length + '</b> đơn']));
+                blocks.push(rpKpis([
+                    { l: '🏦 Chuyển khoản', v: rpFmt(D.ckSum), s: D.ck.length + ' đơn', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(D.tmSum), s: D.tm.length + ' đơn', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(D.disc), s: dc + ' đơn', c: D.disc ? '#fda4af' : '#fff' },
+                    { l: '🆕 Đã thêm', v: D.added.length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '✅ Phát sinh đơn', v: D.withO.length, s: 'cửa hàng', c: '#fcd34d' }, { l: '📦 Bán ra', v: D.totalSold, s: 'sản phẩm' },
+                    { l: '⏳ Chưa lấy hàng', v: D.noO.length, s: 'cửa hàng', c: '#fda4af' }, { l: '👤 Chưa gặp chủ', v: D.noOwner.length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: D.warQty, s: 'cái', c: '#c4b5fd' }]));
+                blocks.push(rpKpis([{ l: '✔ Đã nộp công ty', v: rpFmt(D.paidSum) + ' đ', s: (D.sales.length - D.unpaidN) + ' đơn', c: '#6ee7b7' }, { l: '⏳ Còn phải nộp', v: rpFmt(D.unpaidSum) + ' đ', s: D.unpaidN + ' đơn', c: D.unpaidN ? '#fda4af' : '#6ee7b7' }], 2));
+                blocks.push(rpPayBar(D.ck.length, D.ckSum, D.tm.length, D.tmSum));
+                blocks.push(RP_BREAK);
+                const ch = rpDayChart(D); if (ch) blocks.push(rpTitleHtml('📈 Xu hướng doanh thu') + ch);
+                blocks.push(rpTopBars(D.ranked, 5));
+            }
             blocks.push(RP_BREAK);
             const sc = (s, i, has) => rpCard(`<div style="display:flex;justify-content:space-between;gap:6px"><b style="color:${has ? '#fcd34d' : '#cbd5e1'}">${i + 1}. ${escHtml(stName(s))}</b><b style="color:${has ? '#fbbf24' : '#94a3b8'};white-space:nowrap">${has ? rpFmt(D.revOf(s)) + ' đ' : 'Chưa có đơn'}</b></div><div>📞 <span style="color:#60a5fa">${escHtml(s.phone || 'N/A')}</span>${storeNoOwner(s) ? ' • <span style="color:#fda4af">Không gặp chủ</span>' : ''}</div>${(s.interests || []).length ? `<div style="opacity:.85">Quan tâm: ${escHtml(s.interests.join(', '))}</div>` : ''}`);
             rpSection(`🏪 Cửa hàng đã phát sinh đơn (${D.withO.length})`, D.withO.map((s, i) => sc(s, i, true)), 'Không có cửa hàng nào phát sinh đơn.').forEach(b => blocks.push(b));
@@ -6765,12 +6783,59 @@
         let reportImages = [];
 
         function rpSection(title, items, emptyText) {
-            const sec = `<div style="font-weight:800;font-size:11px;color:#fbbf24;text-transform:uppercase;margin:8px 0 6px;letter-spacing:.3px">${title}</div>`;
+            const sec = rpTitleHtml(title);
             if (!items.length) return [sec + `<div style="font-size:10.5px;color:#cbd5e1;font-style:italic;margin-bottom:6px">${emptyText}</div>`];
             return items.map((it, i) => i === 0 ? sec + it : it);
         }
-        const rpLine = h => `<div style="font-size:10.5px;line-height:1.4;color:#e2e8f0;margin-bottom:5px">${h}</div>`;
-        const rpCard = h => `<div style="background:rgba(0,0,0,.35);border:1px solid rgba(148,163,184,.25);border-radius:10px;padding:8px 9px;margin-bottom:7px;font-size:10.5px;line-height:1.4;color:#e2e8f0">${h}</div>`;
+        const rpLine = h => `<div style="font-size:10.5px;line-height:1.45;color:#e2e8f0;margin-bottom:5px">${h}</div>`;
+        const rpCard = h => `<div style="background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:11px;padding:8px 9px;margin-bottom:7px;font-size:10.5px;line-height:1.45;color:#e2e8f0">${h}</div>`;
+        // ===== Bản 113: bộ khối giao diện báo cáo (nền tối – vàng gold) =====
+        const rpCut = (t, n) => { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+        const RP_WD = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+        function rpHead(title, sub, pill) {
+            return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px"><div style="min-width:0"><div style="font-weight:900;letter-spacing:2.4px;font-size:8.5px;color:#f59e0b">PHỤ KIỆN HOÀNG ĐẾ</div><div style="font-size:18px;font-weight:900;color:#fff;margin-top:3px;letter-spacing:-.2px;line-height:1.15">${title}</div><div style="font-size:9.5px;color:#94a3b8;margin-top:3px">${sub}</div></div><div style="flex-shrink:0;padding:4px 9px;border:1px solid rgba(245,158,11,.55);border-radius:999px;color:#fcd34d;font-weight:800;font-size:8.5px;margin-top:3px;white-space:nowrap">${pill}</div></div>`;
+        }
+        function rpHero(label, value, chips) {
+            return `<div style="position:relative;overflow:hidden;padding:12px 13px 11px;border-radius:14px;background:linear-gradient(135deg,#f59e0b 0%,#d97706 55%,#b45309 100%);color:#111827;margin-bottom:8px"><div style="position:absolute;right:-30px;top:-30px;width:104px;height:104px;border-radius:50%;border:15px solid rgba(255,255,255,.16)"></div><div style="position:relative;font-size:8.5px;font-weight:800;letter-spacing:1px;opacity:.72">${label}</div><div style="position:relative;font-size:${String(value).length > 14 ? 23 : 27}px;font-weight:900;letter-spacing:-.8px;line-height:1.15;margin-top:2px;white-space:nowrap">${value}</div><div style="position:relative;display:flex;flex-wrap:wrap;gap:3px 11px;margin-top:5px;font-size:9.5px;font-weight:700">${chips.filter(Boolean).map(c => `<span>${c}</span>`).join('')}</div></div>`;
+        }
+        function rpKpis(items, cols) {
+            cols = cols || 3;
+            const tile = it => { const v = String(it.v), fs = cols >= 3 ? (v.length > 10 ? 11 : v.length > 8 ? 12.5 : 14) : (v.length > 14 ? 12.5 : 14);
+                return `<div style="padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);min-width:0"><div style="font-size:8.5px;color:#94a3b8;font-weight:600;white-space:nowrap;overflow:hidden">${it.l}</div><div style="font-size:${fs}px;font-weight:900;color:${it.c || '#fff'};margin-top:2px;white-space:nowrap">${v}</div><div style="font-size:8px;color:#64748b;margin-top:1px;white-space:nowrap;overflow:hidden">${it.s || '&nbsp;'}</div></div>`; };
+            return `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:6px;margin-bottom:8px">${items.map(tile).join('')}</div>`;
+        }
+        const rpPanel = (h, mb) => `<div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);margin-bottom:${mb == null ? 8 : mb}px">${h}</div>`;
+        const rpPanelHead = (t, r) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:10.5px;color:#fff">${t}</b><span style="font-size:8.5px;color:#64748b;white-space:nowrap">${r || ''}</span></div>`;
+        function rpPayBar(ckN, ckSum, tmN, tmSum) {
+            const t = ckSum + tmSum, p = t ? Math.round(ckSum / t * 100) : 0;
+            return rpPanel(rpPanelHead('Cơ cấu thanh toán', (ckN + tmN) + ' đơn') + `<div style="display:flex;height:8px;border-radius:6px;overflow:hidden;background:#1e293b;margin-top:7px"><div style="width:${t ? p : 0}%;background:#38bdf8"></div><div style="width:${t ? 100 - p : 0}%;background:#34d399"></div></div><div style="display:flex;justify-content:space-between;gap:6px;margin-top:6px;font-size:9px;font-weight:700"><span style="color:#38bdf8">● CK ${t ? p : 0}% · ${rpFmt(ckSum)} đ</span><span style="color:#34d399">● TM ${t ? 100 - p : 0}% · ${rpFmt(tmSum)} đ</span></div>`);
+        }
+        function rpTopBars(ranked, n) {
+            const L = (ranked || []).slice(0, n || 5), mx = L.length ? L[0].q : 1;
+            if (!L.length) return rpPanel(rpPanelHead('Sản phẩm bán chạy', 'Top ' + (n || 5)) + '<div style="font-size:9.5px;color:#94a3b8;margin-top:6px;font-style:italic">Chưa bán sản phẩm nào.</div>');
+            return rpPanel(rpPanelHead('Sản phẩm bán chạy', 'Top ' + L.length) + L.map((x, i) => `<div style="font-size:9.5px;color:#e2e8f0;margin-top:6px;line-height:1.3"><b style="color:${i ? '#94a3b8' : '#fcd34d'}">${i + 1}.</b> ${escHtml(rpCut(x.n, 48))}</div><div style="display:flex;align-items:center;gap:6px;margin-top:2px;font-size:9.5px"><span style="flex:1;height:6px;border-radius:4px;background:#1e293b;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(4, Math.round(x.q / mx * 100))}%;background:linear-gradient(90deg,#f59e0b,#fcd34d);border-radius:4px"></span></span><b style="width:54px;text-align:right;color:#fff;white-space:nowrap">${x.q} <span style="font-weight:600;color:#64748b">${x.pct != null ? Math.round(x.pct) + '%' : ''}</span></b></div>`).join(''));
+        }
+        function rpNetBetween(a, b) {   // tổng Net các đơn trong [a, b) theo ngày (giờ VN)
+            let n = 0, c = 0; allSales().forEach(h => { if (!rptMine(h)) return; const k = dayKeyOf(h.time); if (!k) return; const x = parseDayKey(k); if (x >= a && x < b) { n += saleNet(h); c++; } }); return { n, c };
+        }
+        function rpDelta(cur, prev, lbl) {
+            if (!prev) return cur ? `${lbl}: 0 đ` : '';
+            const d = (cur - prev) / prev * 100; return `${d >= 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(Math.abs(d) < 10 ? 1 : 0)}% ${lbl}`;
+        }
+        function rpDayChart(D) {
+            const days = []; for (let t = D.a; t < D.b; t += 864e5) { const x = new Date(t); days.push({ t: new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), n: 0, c: 0 }); }
+            const idx = new Map(days.map((d, i) => [d.t, i]));
+            D.sales.forEach(h => { const i = idx.get(parseDayKey(dayKeyOf(h.time))); if (i != null) { days[i].n += saleNet(h); days[i].c++; } });
+            if (days.length < 2 || days.length > 93) return '';
+            const mx = Math.max(1, ...days.map(d => d.n)), W = 268, H = 74, gap = days.length > 40 ? 1 : 2, bw = Math.max(1, Math.floor((W - gap * (days.length - 1)) / days.length));
+            const has = days.filter(d => d.c), hi = has.slice().sort((x, y) => y.n - x.n)[0], lo = has.slice().sort((x, y) => x.n - y.n)[0];
+            const dl = t => { const x = new Date(t); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0'); };
+            const bars = days.map(d => `<div style="width:${bw}px;height:${d.n ? Math.max(3, Math.round(d.n / mx * H)) : 2}px;border-radius:${bw > 4 ? 3 : 1}px ${bw > 4 ? 3 : 1}px 0 0;background:${hi && d.t === hi.t ? 'linear-gradient(180deg,#fcd34d,#f59e0b)' : d.n ? 'rgba(245,158,11,.55)' : '#1e293b'}"></div>`).join('');
+            const avg = days.length ? D.net / days.length : 0;
+            return rpPanel(rpPanelHead('Doanh thu theo ngày', days.length + ' ngày · cao nhất ' + rpFmt(mx) + ' đ') +
+                `<div style="display:flex;align-items:flex-end;gap:${gap}px;height:${H}px;margin-top:8px;border-bottom:1px solid #334155">${bars}</div><div style="display:flex;justify-content:space-between;font-size:8px;color:#64748b;margin-top:3px"><span>${dl(days[0].t)}</span><span>${dl(days[days.length - 1].t)}</span></div>`) +
+                rpKpis([{ l: '🏆 Ngày cao nhất', v: hi ? rpFmt(hi.n) : '0', s: hi ? dl(hi.t) + ' · ' + hi.c + ' đơn' : 'Chưa có đơn', c: '#fcd34d' }, { l: '🔻 Ngày thấp nhất', v: lo ? rpFmt(lo.n) : '0', s: lo ? dl(lo.t) + ' · ' + lo.c + ' đơn' : 'Chưa có đơn', c: '#fda4af' }, { l: '📊 TB mỗi ngày', v: rpFmt(Math.round(avg)), s: (days.length - has.length) + ' ngày 0 đơn' }]);
+        }
 
         function rpInventoryBlocks() {
             const blocks = [];
@@ -6789,7 +6854,7 @@
         let reportMode = 'day', reportToken = 0;
         const rpFmt = n => Number(n || 0).toLocaleString('vi-VN');
         function parseDayKey(k) { const m = String(k).match(/^(\d+)\/(\d+)\/(\d+)$/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; }
-        const rpTitleHtml = t => `<div style="font-weight:800;font-size:11px;color:#fbbf24;text-transform:uppercase;margin:8px 0 6px;letter-spacing:.3px">${t}</div>`;
+        const rpTitleHtml = t => `<div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:#fff;margin:10px 0 6px;letter-spacing:.1px"><span style="flex-shrink:0;display:inline-block;width:3px;height:13px;border-radius:2px;background:linear-gradient(180deg,#fcd34d,#f59e0b)"></span><span>${t}</span></div>`;
         function billItemsOf(h) {
             if (h.items && h.items.length) return { items: h.items, approx: false };
             const body = String(h.note || '').replace(/^[^:]*\):\s*/, '').replace(/\s*\|\s*Tổng:.*$/, '');
@@ -6871,25 +6936,26 @@
             const visits = (db.stores || []).filter(visitedToday).length;
             const blocks = [];
 
-            blocks.push(`<div style="text-align:center;border-bottom:1px solid rgba(245,158,11,.4);padding-bottom:8px;margin-bottom:8px"><div style="font-weight:900;color:#fbbf24;font-size:14px;letter-spacing:1px">PHỤ KIỆN HOÀNG ĐẾ</div><div style="font-weight:700;color:#fde68a;font-size:10px;margin-top:2px">BÁO CÁO TỔNG KẾT KINH DOANH THỊ TRƯỜNG</div><div style="font-size:10px;color:#cbd5e1;margin-top:3px">Ngày báo cáo: <b style="color:#fff">${todayVN()}</b></div></div>`);
-            { // Bản 71: bảng chỉ số đầu báo cáo ngày (2 cột)
-                const box = (l, v, c) => `<div style="flex:1;background:rgba(0,0,0,.4);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:7px 8px;min-width:0"><div style="font-size:9.5px;color:#cbd5e1;font-weight:600">${l}</div><div style="font-size:12.5px;font-weight:900;color:${c || '#fff'};margin-top:3px;word-break:break-word">${v}</div></div>`;
-                const row = (...b) => `<div style="display:flex;gap:6px;margin-bottom:6px">${b.join('')}</div>`;
+            { // Bản 113: trang tổng quan kiểu mới (Net lớn, lưới chỉ số, CK–TM, Top 5)
                 const g = sales.reduce((a, h) => a + saleGross(h), 0), n = sales.reduce((a, h) => a + saleNet(h), 0);
                 const ck = sales.filter(saleIsCK), tm = sales.filter(h => !saleIsCK(h)), sum = l => l.reduce((a, h) => a + saleNet(h), 0);
                 const soldSet = new Set(sales.map(stKeyOfRec));
                 const visitSet = new Set(checkins.map(stKeyOfRec).concat((db.stores || []).filter(visitedToday).map(stKey)));
                 const t0 = parseDayKey(todayVN()), war = warrantyList().filter(w => w.kind !== 'out' && w.receivedTs >= t0 && w.receivedTs < t0 + 864e5 && rptMine(w));
                 const qty = sales.reduce((a, h) => a + saleItemsOf(h).reduce((x, i) => x + (Number(i.q) || 0), 0), 0);
-                blocks.push(row(box('Doanh thu Gross', rpFmt(g) + ' đ'), box('Doanh thu Net', rpFmt(n) + ' đ', '#fbbf24')));
-                blocks.push(row(box('Số bill đã bán', sales.length + ' bill'), box('Tổng chiết khấu', rpFmt(g - n) + ' đ', '#fda4af')));
-                blocks.push(row(box('Bill chuyển khoản', ck.length + ' bill • ' + rpFmt(sum(ck)) + ' đ', '#60a5fa'), box('Bill tiền mặt', tm.length + ' bill • ' + rpFmt(sum(tm)) + ' đ', '#34d399')));
-                blocks.push(row(box('Cửa hàng thêm mới', (db.stores || []).filter(addedToday).length, '#34d399'), box('Cửa hàng đã bán được hàng', soldSet.size, '#fbbf24')));
-                blocks.push(row(box('Cửa hàng đã ghé chưa bán hàng', [...visitSet].filter(x => !soldSet.has(x)).length, '#fda4af'), box('Tổng SL bảo hành', war.reduce((a, w) => a + (Number(w.qty) || 0), 0) + ' cái', '#c4b5fd')));
-                blocks.push(row(box('Tổng SL sản phẩm bán ra', qty + ' cái')));
+                let Q = null; try { Q = rpQuickData(); } catch (e) { }
+                const prev = rpNetBetween(t0 - 864e5, t0), dc = sales.filter(h => saleGross(h) - saleNet(h) > 0).length;
+                const wd = RP_WD[new Date(t0).getDay()];
+                blocks.push(rpHead('Báo cáo kinh doanh', `${wd} · ${todayVN()}`, 'TRONG NGÀY'));
+                blocks.push(rpHero('DOANH THU THỰC THU (NET)', rpFmt(n) + ' đ', ['Gross <b>' + rpFmt(g) + ' đ</b>', rpDelta(n, prev.n, 'so hôm qua'), '<b>' + sales.length + '</b> bill']));
+                blocks.push(rpKpis([
+                    { l: '🏦 Chuyển khoản', v: rpFmt(sum(ck)), s: ck.length + ' bill', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(sum(tm)), s: tm.length + ' bill', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(g - n), s: dc + ' bill', c: g - n ? '#fda4af' : '#fff' },
+                    { l: '🏪 Đã ghé', v: visits, s: 'cửa hàng' }, { l: '🆕 Thêm mới', v: (db.stores || []).filter(addedToday).length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '📦 Bán ra', v: qty, s: 'sản phẩm' }]));
+                blocks.push(rpKpis([{ l: '✅ Đã bán hàng', v: soldSet.size, s: 'cửa hàng', c: '#fcd34d' }, { l: '⏳ Ghé chưa bán', v: [...visitSet].filter(x => !soldSet.has(x)).length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: war.reduce((a, w) => a + (Number(w.qty) || 0), 0), s: 'cái', c: '#c4b5fd' }]));
+                if (Q) blocks.push(rpKpis([{ l: '✔ Đã nộp công ty', v: rpFmt(Q.paidSum) + ' đ', s: (Q.sales.length - Q.unpaidN) + ' đơn', c: '#6ee7b7' }, { l: '⏳ Còn phải nộp', v: rpFmt(Q.unpaidSum) + ' đ', s: Q.unpaidN + ' đơn', c: Q.unpaidN ? '#fda4af' : '#6ee7b7' }], 2));
+                blocks.push(rpPayBar(ck.length, sum(ck), tm.length, sum(tm)));
+                if (Q) blocks.push(rpTopBars(Q.ranked, 5));
             }
-            if (0) blocks.push(`<div style="display:flex;gap:6px;margin-bottom:6px"><div style="flex:1.3;background:rgba(0,0,0,.4);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:8px"><div style="font-size:10px;color:#cbd5e1;font-weight:600">Tổng doanh thu:</div><div style="font-size:14px;font-weight:900;color:#fbbf24;margin-top:3px">${revenue.toLocaleString('vi-VN')} đ</div></div><div style="flex:1;background:rgba(0,0,0,.4);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:8px"><div style="font-size:10px;color:#cbd5e1;font-weight:600">Số Bill đã bán:</div><div style="font-size:14px;font-weight:900;color:#fff;margin-top:3px">${sales.length} đơn</div></div></div>`);
-            blocks.push(`<div style="background:rgba(0,0,0,.4);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:8px;margin-bottom:6px"><div style="font-size:10px;color:#cbd5e1;font-weight:600">Số cửa hàng đã ghé thăm hôm nay:</div><div style="font-size:12px;font-weight:900;color:#34d399;margin-top:3px">${visits} cửa hàng</div></div>`);
 
             rpSection('📦 Sản phẩm đã nhập kho hôm nay', imports.map(i => rpLine(`🔹 ${escHtml(i.productName)}: <b>+${i.qty} cái</b> (Lúc ${escHtml(i.time)})`)), 'Không có nhập kho mới trong ngày.').forEach(b => blocks.push(b));
             rpSection(`📤 Đã xuất bán hôm nay: Tổng ${outQty} sản phẩm`, sales.map(h => rpLine(`🔹 Tại ${escHtml(h.storeName)}: ${escHtml(h.note)}`)), 'Chưa có sản phẩm nào được xuất bán.').forEach(b => blocks.push(b));
@@ -6912,16 +6978,16 @@
         function paginateReport(blocks) {
             const host = document.getElementById('report-pages');
             host.innerHTML = '';
-            const MAXH = RP_H - 28 - 26;
+            const MAXH = RP_H - 28 - 30;
             const pages = []; let inner = null;
             const newPage = () => {
                 const pg = document.createElement('div');
                 pg.className = 'rp-page';
-                pg.style.cssText = `width:${RP_W}px;height:${RP_H}px;flex-shrink:0;box-sizing:border-box;overflow:hidden;position:relative;padding:14px;color:#f1f5f9;border:2px solid rgba(245,158,11,.45);border-radius:16px;background:linear-gradient(160deg,#2a1a08 0%,#0f172a 45%,#0b1120 100%)`;
+                pg.style.cssText = `width:${RP_W}px;height:${RP_H}px;flex-shrink:0;box-sizing:border-box;overflow:hidden;position:relative;padding:14px;color:#f1f5f9;border:1px solid rgba(245,158,11,.4);border-radius:16px;background:linear-gradient(200deg,#2a1d07 0%,#0f1526 30%,#0b1120 55%,#070b14 100%)`;   // Bản 113 (html2canvas: chỉ dùng linear-gradient)
                 inner = document.createElement('div'); inner.style.display = 'flow-root';
                 pg.appendChild(inner);
                 const foot = document.createElement('div'); foot.className = 'rp-foot';
-                foot.style.cssText = 'position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:9px;color:#cbd5e1';
+                foot.style.cssText = 'position:absolute;left:14px;right:14px;bottom:7px;display:flex;justify-content:space-between;font-size:8.5px;color:#64748b;border-top:1px solid #1e293b;padding-top:5px';
                 pg.appendChild(foot); host.appendChild(pg); pages.push(pg);
             };
             newPage();
@@ -6931,7 +6997,8 @@
                 inner.appendChild(el);
                 if (inner.offsetHeight > MAXH && inner.children.length > 1) { inner.removeChild(el); newPage(); inner.appendChild(el); }
             });
-            pages.forEach((pg, i) => { pg.id = 'report-page-' + i; pg.querySelector('.rp-foot').innerText = `Phụ Kiện Hoàng Đế • Trang ${i + 1}/${pages.length}`; });
+            const hm = vnNowStr().split(' ')[0].slice(0, 5);
+            pages.forEach((pg, i) => { pg.id = 'report-page-' + i; pg.querySelector('.rp-foot').innerHTML = `<span>Phụ Kiện Hoàng Đế · Quản lý Thị trường</span><span>Trang ${i + 1}/${pages.length} · ${escHtml(hm)}</span>`; });
             return pages;
         }
 
@@ -9220,7 +9287,7 @@
                 zip.file('xl/media/' + mName, info.b64, { base64: true });
                 const rid = 'rId' + (dRels.length + 1); dRels.push(`<Relationship Id="${rid}" Type="${XB_T_IMG}" Target="../media/${mName}"/>`);
                 const E = 9525, cx = Math.round(im.w * E), cy = Math.round(im.h * E);
-                anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>${im.col}</xdr:col><xdr:colOff>${Math.round((im.xOff || 0) * E)}</xdr:colOff><xdr:row>${im.row}</xdr:row><xdr:rowOff>${4 * E}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Anh ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${XB_RNS}" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
+                anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>${im.col}</xdr:col><xdr:colOff>${Math.round((im.xOff || 0) * E)}</xdr:colOff><xdr:row>${im.row}</xdr:row><xdr:rowOff>${(im.yOff == null ? 4 : im.yOff) * E}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i + 2}" name="Anh ${i + 1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="${XB_RNS}" r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
             });
             if (!anchors.length) return null;
             zip.file(dPath, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${anchors.join('')}</xdr:wsDr>`);
@@ -9300,6 +9367,7 @@
               // Bản 75: tô cả dòng – 'on' = đã lấy hàng (xanh lá), 'off' = chưa chuyển đổi (đen mờ)
               T.rowSt = (mode, kind) => { const k = mode + kind; if (M[k] == null) { const b = K[kind] || K.t, fg = mode === 'on' ? XC.GREEN : 'FF3F3F46'; M[k] = x(Object.assign({}, b, { fill: mode === 'on' ? XC.GREENL : 'FFD4D4D8', font: Object.assign({}, b.font || {}, { color: kind === 'st' || kind === 'nb' || kind === 'tb' ? fg : (mode === 'on' ? XC.TEXT : 'FF52525B') }) })); } return M[k]; }; }
             T.mbody = v('mb', { font: { sz: 11 }, al: { h: 'center', wrap: 1 } }); T.mname = v('mn', { font: { b: 1, sz: 11, color: XC.NAVY }, al: { h: 'center', wrap: 1 } }); T.mnum = v('mnum', { font: { b: 1, sz: 11, color: XC.GREEN }, nf: XNF, al: { h: 'right' } });
+            T.phLbl = v('pl', { font: { b: 1, sz: 8.5, color: XC.BLUED }, al: { h: 'center', v: 'bottom' } });   // Bản 113
             return T;
         }
         // Định dạng ô theo tên cột (dùng cho sheet lịch sử: tạo mới và dòng cộng dồn)
@@ -9371,11 +9439,11 @@
             stores.sort((a, b) => rev(b) - rev(a));
             const [d, m, y] = dayKey.split('/');
             const areas = [...new Set(stores.map(s => s.district).filter(Boolean))].slice(0, 3).join(', ');
-            const heads = ['Stt', 'Tên Shop', 'Sđt', 'Khu vực', 'Quy mô', 'Ngành hàng', 'Quan hệ KH', 'Doanh số (đ)', 'Thanh toán', 'Ảnh shop', 'Ảnh hóa đơn', 'Lưu ý'], nc = heads.length;
+            const heads = ['Stt', 'Tên Shop', 'Sđt', 'Khu vực', 'Quy mô', 'Ngành hàng', 'Quan hệ KH', 'Doanh số (đ)', 'Thanh toán', 'Ảnh shop / Check in', 'Ảnh hóa đơn', 'Lưu ý'], nc = heads.length;   // Bản 113: từng dòng ghi rõ Ảnh check-in (tiệm cũ) / Ảnh shop (tiệm mới)
             const total = sales.reduce((a, h) => a + saleNet(h), 0), withO = stores.filter(s => rev(s) > 0).length;
             const rows = xbTitleRows(T, `THỊ TRƯỜNG NGÀY ${d}/${m}/${y}${areas ? '  •  ' + areas : ''}`, `${stores.length} cửa hàng • ${withO} có đơn • ${sales.length} đơn • Doanh số ${total.toLocaleString('vi-VN')} đ • xuất lúc ${vnNowStr()}`, nc);
             rows.push({ h: 30, cells: heads.map(v => ({ v, s: T.head })) });
-            const imgs = [];
+            const imgs = [], phHead = rows.length - 1, phKinds = new Set();
             for (let i = 0; i < stores.length; i++) {
                 const s = stores[i], ss = sales.filter(h => recAtStore(h, s)), r0 = rev(s), z = i % 2;
                 const bills = []; ss.forEach(h => { (Array.isArray(h.photos) ? h.photos : (h.photo ? [h.photo] : [])).forEach(p => { if (typeof p === 'string' && p.startsWith('data:image')) bills.push(p); }); });
@@ -9386,13 +9454,14 @@
                 rows.push({ h: 85, cells: [
                     { v: i + 1, s: T.mbody[z] }, { v: stName(s), s: T.mname[z] }, { v: s.phone || '', s: T.mbody[z] }, { v: s.district || '', s: T.mbody[z] }, { v: s.scale || '', s: T.mbody[z] }, { v: s.industry || '', s: T.mbody[z] },
                     { v: rl, s: /cũ/i.test(rl) ? T.good : /mới/i.test(rl) ? T.info : T.mbody[z] }, { v: r0 || '', s: r0 ? T.mnum[z] : T.mbody[z] }, { v: pays || '—', s: pays === 'Chuyển khoản' ? T.info : pays === 'Tiền mặt' ? T.good : pays ? T.warn : T.mute },
-                    { v: '', s: T.mbody[z] }, { v: '', s: T.mbody[z] }, { v: note, s: storeNoOwner(s) || !ss.length ? T.warn : T.mbody[z] }] });
+                    { v: '', s: T.phLbl[z] }, { v: '', s: T.mbody[z] }, { v: note, s: storeNoOwner(s) || !ss.length ? T.warn : T.mbody[z] }] });
                 // Bản 101: cửa hàng cũ → ảnh check-in của ngày đó (mới nhất); cửa hàng mới / không có ảnh check-in → ảnh cửa hàng
                 const ckPh = created(s) ? null : checks.filter(h => recAtStore(h, s) && typeof h.photo === 'string' && h.photo.startsWith('data:image')).sort((a, b) => recTs(b) - recTs(a))[0];
                 const shopPh = ckPh ? ckPh.photo : s.storePhoto;
-                if (typeof shopPh === 'string' && shopPh.startsWith('data:image')) imgs.push({ dataUrl: await shrinkDataUrl(shopPh, 360, 0.7), col: 9, row: r, w: 130, h: 104, xOff: 4 });
+                if (typeof shopPh === 'string' && shopPh.startsWith('data:image')) { const lb = ckPh ? 'Ảnh check-in' : 'Ảnh shop'; phKinds.add(lb); rows[r].cells[9].v = lb; imgs.push({ dataUrl: await shrinkDataUrl(shopPh, 360, 0.7), col: 9, row: r, w: 112, h: 90, xOff: 14, yOff: 2 }); }
                 for (let k = 0; k < Math.min(4, bills.length); k++) imgs.push({ dataUrl: await shrinkDataUrl(bills[k], 300, 0.7), col: 10, row: r, w: 78, h: 104, xOff: 4 + k * 82 });
             }
+            if (phKinds.size === 1) rows[phHead].cells[9].v = phKinds.has('Ảnh check-in') ? 'Ảnh Check in' : 'Ảnh shop';
             if (!stores.length) rows.push({ h: 24, cells: heads.map((_, c) => ({ v: c === 1 ? 'Ngày này chưa có cửa hàng nào' : '', s: T.mute })) });
             else rows.push({ h: 26, cells: heads.map((h, c) => ({ v: c === 1 ? 'TỔNG DOANH SỐ NGÀY' : c === 7 ? total : c === 8 ? sales.length + ' đơn' : '', s: c === 0 || c === 1 ? T.tot : c === 7 ? T.totN : T.totC })) });
             return { name: `Thị trường ${+d}-${+m}-${String(y).slice(2)}`, rows, imgs, widths: [6, 26, 14, 18, 10, 14, 13, 16, 15, 20, 50, 30], merges: [`A1:${xbCol(nc)}1`, `A2:${xbCol(nc)}2`], ncol: nc, freeze: 3, tab: XC.GOLD, fit: 1 };
