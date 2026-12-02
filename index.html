@@ -10397,7 +10397,12 @@
             mapState.order = pl.order.map(String).filter(id => mapById(id)); mapState.chOf = pl.chOf || {}; mapState.skipCh = new Set(pl.skipCh || []); mapState.start = pl.start || 'me'; mapAssignCh(false); mapComputeLegs(); return true;
         }
         function mapFromPt(cur) { if (cur && storeHasCoords(cur)) return { lat: Number(cur.lat), lng: Number(cur.lng) }; if (mapMeOk()) return { lat: currentLivePos.lat, lng: currentLivePos.lng };
+            const ids = new Set(mapState.order), today = todayVN(), ck = allCheckins().filter(h => dayKeyOf(h.time) === today && h.storeId != null).sort((a, b) => recTs(b) - recTs(a));
+            for (const h of ck) { const st = mapById(h.storeId); if (st && storeHasCoords(st)) return { lat: Number(st.lat), lng: Number(st.lng) }; }
             const V = mapRouteVisited(), last = mapState.order.map(mapById).filter(s => s && V(s) && storeHasCoords(s)).pop(); return last ? { lat: Number(last.lat), lng: Number(last.lng) } : null; }
+        function mapChNear(b, from) {   // tiệm chưa ghé gần nhất của chặng (Bản 108: đo tới tiệm gần nhất, không phải tiệm đầu)
+            let best = null, bd = Infinity; b.left.forEach(id => { const s = mapById(id); if (!s || !storeHasCoords(s) || !from) return; const d = calculateDistance(from.lat, from.lng, Number(s.lat), Number(s.lng)); if (d < bd) { bd = d; best = s; } });
+            return best ? { s: best, d: bd } : null; }
         function mapChBlocks() {   // các chặng theo thứ tự hiện tại: { no, ids, left[] }
             const C = mapState.chOf || {}, V = mapRouteVisited(), B = [];
             mapState.order.forEach(id => { const no = C[id] || 0; let b = B.find(x => x.no === no); if (!b) { b = { no, ids: [] }; B.push(b); } b.ids.push(id); });
@@ -10406,11 +10411,11 @@
         function mapReorderNearest(from) {   // xếp lại các chặng chưa xong (không bỏ qua): gần trước – xa sau; giữ số chặng
             const B = mapChBlocks(), done = B.filter(b => !b.left.length), todo = B.filter(b => b.left.length && !b.skip), sk = B.filter(b => b.left.length && b.skip), out = [];
             let p = from; const pos = id => { const s = mapById(id); return s && storeHasCoords(s) ? { lat: Number(s.lat), lng: Number(s.lng) } : null; };
-            while (todo.length) { let bi = 0, bd = Infinity; todo.forEach((b, i) => { const q = pos(b.left[0]); const d = p && q ? calculateDistance(p.lat, p.lng, q.lat, q.lng) : i; if (d < bd) { bd = d; bi = i; } });
+            while (todo.length) { let bi = 0, bd = Infinity; todo.forEach((b, i) => { const n = mapChNear(b, p); const d = n ? n.d : 1e12 + i; if (d < bd) { bd = d; bi = i; } });
                 const b = todo.splice(bi, 1)[0]; out.push(b); p = pos(b.ids[b.ids.length - 1]) || p; }
             mapState.order = done.concat(out, sk).flatMap(b => b.ids);
         }
-        function mapChDist(b, from) { const s = mapById(b.left[0]); return from && s && storeHasCoords(s) ? calculateDistance(from.lat, from.lng, Number(s.lat), Number(s.lng)) : null; }
+        function mapChDist(b, from) { const n = mapChNear(b, from); return n ? n.d : null; }
         function mapChUrl(b, from) { const pts = b.left.map(mapById).filter(s => s && storeHasCoords(s)).map(s => Number(s.lat) + ',' + Number(s.lng)); if (!pts.length) return '#';
             return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + pts[pts.length - 1] + (from ? '&origin=' + from.lat + ',' + from.lng : '') + (pts.length > 1 ? '&waypoints=' + pts.slice(0, -1).join('%7C') : ''); }
         function mapChNameOf(b) { const cnt = {}; b.ids.forEach(id => { const s = mapById(id); if (s) { const k = mapKhu(s); cnt[k] = (cnt[k] || 0) + 1; } }); const L = Object.keys(cnt).sort((a, c) => cnt[c] - cnt[a]); return L.slice(0, 2).join(', '); }
@@ -10423,10 +10428,10 @@
             m.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center p-3';
             m.innerHTML = `<div class="w-full max-w-md bg-theme-card text-theme-text border border-theme-border rounded-3xl p-4 space-y-3 max-h-[90vh] overflow-y-auto" style="padding-bottom:max(16px, env(safe-area-inset-bottom))">
                 <div class="font-bold text-sm text-emerald-400"><i class="fa-solid fa-flag-checkered mr-1"></i>${escHtml(title || 'Gợi ý chặng tiếp theo')}</div>
-                <div class="text-xs opacity-70">Các chặng còn lại – gần nhất xếp đầu (khoảng cách đường thẳng tới tiệm chưa ghé đầu tiên của chặng):</div>
+                <div class="text-xs opacity-70">Các chặng còn lại – gần nhất xếp đầu (đường thẳng từ ${mapMeOk() ? 'vị trí hiện tại' : 'tiệm check-in gần nhất'} tới tiệm chưa ghé gần nhất của chặng):</div>
                 ${B.map((b, i) => { const d = mapChDist(b, from); return `<div class="p-3 rounded-xl border ${i === 0 && !b.skip ? 'border-amber-500 bg-amber-500/10' : 'border-theme-border bg-theme-input'} space-y-2">
                     <div class="flex justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm">${i === 0 && !b.skip ? '👉 ' : ''}Chặng ${b.no} – ${escHtml(mapChNameOf(b))}${b.skip ? ' <span class="text-amber-400 text-xs">⏭ đã bỏ qua</span>' : ''}</div>
-                        <div class="text-xs opacity-70">${km(d)}${d != null ? ' · ' : ''}còn ${b.left.length}/${b.ids.length} tiệm · tiệm đầu: ${escHtml(stName(mapById(b.left[0]) || {}))}</div></div></div>
+                        <div class="text-xs opacity-70">${km(d)}${d != null ? ' · ' : ''}còn ${b.left.length}/${b.ids.length} tiệm · gần nhất: ${escHtml(((mapChNear(b, from) || {}).s ? stName(mapChNear(b, from).s) + ' (' + mapKhu(mapChNear(b, from).s) + ')' : stName(mapById(b.left[0]) || {})))}</div></div></div>
                     <div class="grid grid-cols-2 gap-2"><button onclick="mapPickCh(${b.no})" class="h-10 rounded-xl ${i === 0 && !b.skip ? 'bg-amber-500 text-slate-950' : 'border border-theme-border'} font-bold text-xs">Đi chặng này</button>
                         <a href="${mapChUrl(b, from)}" target="_blank" rel="noopener" onclick="mapPickCh(${b.no}, true)" class="h-10 rounded-xl bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1"><i class="fa-brands fa-google"></i>Maps chặng ${b.no}</a></div></div>`; }).join('')}
                 <button onclick="document.getElementById('ch-next-modal').remove()" class="w-full h-11 rounded-xl border border-theme-border font-bold text-sm">Đóng</button></div>`;
