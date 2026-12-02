@@ -1687,7 +1687,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 109<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 110<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4458,8 +4458,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 109;
+        const APP_VER = 110;
         const APP_NOTES = {
+            110: ['Check-out xong gợi ý TIỆM GẦN NHẤT chưa ghé trong tuyến hôm nay (không theo thứ tự danh sách nữa); Bỏ qua → tiệm gần nhất tiếp theo; hiện thêm 3 tiệm gần kế tiếp để chọn'],
             109: ['Chỉ đường (Maps chặng, gợi ý chặng) bắt đầu từ VỊ TRÍ HIỆN TẠI của điện thoại', 'Đặt hàng: nút Đặt hàng ở mỗi điểm bán – chọn sản phẩm hoặc ghi tay, số lượng, ngày hẹn trả, ghi chú; chuông báo đúng ngày hẹn (quá hạn báo đỏ); Trả hàng mở màn Bán hàng điền sẵn (hóa đơn + trừ tồn), không đủ tồn thì cảnh báo và chặn; danh sách Đơn đặt hàng trong menu Thêm'],
             108: ['Tuyến đường: xong 1 chặng hoặc bỏ qua chặng → tự đề xuất chặng gần nhất đi tiếp (bảng các chặng còn lại, khoảng cách, nút Đi chặng này / Maps); chặng đã đi hết tự thu gọn lên đầu (bấm Xem lại để mở); tiệm đã ghé gạch ngang, nút Maps chỉ dẫn tới tiệm chưa ghé; nút Bỏ qua chặng – chặng chuyển xuống cuối, giữ nguyên số chặng, chưa tính là đã đi'],
             107: ['Báo cáo (trong ngày / khoảng ngày): bảng tổng hợp bấm được từng ô – xem danh sách bill tiền mặt, chuyển khoản, chiết khấu, đã nộp / còn phải nộp, cửa hàng đã thêm / phát sinh đơn / chưa lấy hàng / chưa gặp chủ, bảo hành, sản phẩm bán ra; xem bill, xuất JPG / gửi Zalo'],
@@ -8596,8 +8597,12 @@
             const order = (plan && plan.order && plan.order.length ? plan.order : (mapState && mapState.order) || []).map(String);
             if (!order.length) return [];
             const today = todayVN(), done = new Set(allCheckins().filter(h => dayKeyOf(h.time) === today && h.storeId != null).map(h => String(h.storeId)));
-            const i = order.indexOf(String(cur.id)), seq = i >= 0 ? order.slice(i + 1).concat(order.slice(0, i)) : order;
-            return seq.filter(id => !done.has(id) && !NEXT_SKIP.has(id) && id !== String(cur.id)).map(id => db.stores.find(x => String(x.id) === id)).filter(x => x && storeHasCoords(x));
+            // Bản 110: xếp theo khoảng cách từ tiệm vừa check-out (gần nhất trước), không theo thứ tự danh sách
+            let V = null; try { V = mapRouteVisited(); } catch (e) { }
+            const L = order.filter(id => !done.has(id) && !NEXT_SKIP.has(id) && id !== String(cur.id)).map(id => db.stores.find(x => String(x.id) === id)).filter(x => x && storeHasCoords(x) && !(V && V(x)));
+            if (!storeHasCoords(cur)) return L;
+            const d = x => calculateDistance(Number(cur.lat), Number(cur.lng), Number(x.lat), Number(x.lng));
+            return L.map(x => ({ x, d: d(x) })).sort((a, b) => a.d - b.d).map(o => o.x);
         }
         function nextStopShow(cur, skipId) {
             if (skipId) NEXT_SKIP.add(String(skipId)); else NEXT_SKIP = new Set();
@@ -8609,9 +8614,10 @@
             const km = storeHasCoords(cur) ? calculateDistance(Number(cur.lat), Number(cur.lng), Number(n.lat), Number(n.lng)) : null;
             m.innerHTML = `<div class="w-full max-w-md bg-theme-card text-theme-text border border-theme-border rounded-3xl p-5 space-y-4" style="padding-bottom:max(20px, env(safe-area-inset-bottom))">
                 <div class="text-emerald-400 font-bold text-sm"><i class="fa-solid fa-circle-check mr-1"></i>Check-out thành công – đã lưu lượt ghé</div>
-                <div><div class="text-xs opacity-70">Điểm tiếp theo trong tuyến hôm nay · còn ${L.length} tiệm chưa ghé</div>
+                <div><div class="text-xs opacity-70">Tiệm GẦN NHẤT chưa ghé trong tuyến hôm nay · còn ${L.length} tiệm</div>
                     <div class="text-lg font-extrabold mt-1">${escHtml(stName(n))}</div>
                     <div class="text-xs opacity-70">${escHtml([n.address, n.ward, n.district].filter(Boolean).join(', '))}${km != null ? ' · cách ~' + (km < 1000 ? Math.round(km) + ' m' : (km / 1000).toFixed(1).replace('.', ',') + ' km') + ' (đường thẳng)' : ''}</div>${nextStopNote(n)}</div>
+                ${L.length > 1 && storeHasCoords(cur) ? `<div class="text-xs"><div class="opacity-70 mb-1">Tiệm gần kế tiếp:</div>${L.slice(1, 4).map(x => { const dd = calculateDistance(Number(cur.lat), Number(cur.lng), Number(x.lat), Number(x.lng)); return `<a href="${gmapsLink(x.lat, x.lng)}" target="_blank" rel="noopener" class="flex justify-between gap-2 px-3 py-2 mb-1 rounded-lg bg-theme-input border border-theme-border"><span class="min-w-0 truncate font-semibold">${escHtml(stName(x))}</span><span class="whitespace-nowrap opacity-75">${dd < 1000 ? Math.round(dd) + ' m' : (dd / 1000).toFixed(1).replace('.', ',') + ' km'} <i class="fa-solid fa-diamond-turn-right text-blue-400 ml-1"></i></span></a>`; }).join('')}</div>` : ''}
                 <a href="${gmapsLink(n.lat, n.lng)}" target="_blank" rel="noopener" onclick="setTimeout(() => document.getElementById('next-stop-modal')?.remove(), 300)" class="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-diamond-turn-right"></i>Mở Google Maps chỉ đường</a>
                 <div class="grid grid-cols-2 gap-2">
                     <button onclick="nextStopShow(db.stores.find(x => String(x.id) === '${escHtml(String(cur.id))}'), '${escHtml(String(n.id))}')" class="h-11 rounded-xl border border-theme-border font-bold text-sm">Bỏ qua tiệm này</button>
