@@ -856,6 +856,7 @@
         };
 
         let currentUsername = localStorage.getItem('hoangde_current_username_cloud') || null;
+        let storeView = (() => { try { return localStorage.getItem('hoangde_store_view') || 'near'; } catch (e) { return 'near'; } })();   // Bản 115
         let currentTab = 'stores', historySubTab = 'sales', selectedCity = 'all', selectedDistrict = 'all', selectedWard = 'all', selOnlySold = false;
         let warehouseSubTab = 'all'; 
         let authMode = 'login', currentLivePos = { lat: 20.4356, lng: 106.3275 };
@@ -1700,7 +1701,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 114<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 116<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -2025,6 +2026,10 @@
                 if (!aVisited && bVisited) return -1;
                 return a.calculatedDistance - b.calculatedDistance;
             });
+            // Bản 115: 3 cách xem
+            const RV = storeView === 'route' ? svRouteData() : null;
+            if (storeView === 'az') filteredStores.sort((a, b) => String(a.name || '').replace(/^#\d+\s*/, '').localeCompare(String(b.name || '').replace(/^#\d+\s*/, ''), 'vi'));
+            if (RV && RV.ok) { filteredStores = RV.stores; filteredStores.forEach(s => { s.calculatedDistance = calculateDistance(currentLivePos.lat, currentLivePos.lng, s.lat, s.lng); }); }
 
             const requiredMins = db.settings?.requiredMinutes || 5;
             const dupG = dupNameGroups();   // Bản 72
@@ -2075,14 +2080,16 @@
                         <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${onlyPush ? 'checked' : ''} onchange="onlyPush=this.checked; storeSearchInput(storeQ)" class="w-4 h-4 accent-amber-500"> ⭐ Chỉ cửa hàng đẩy mạnh sale (${(db.stores || []).filter(x => x.push).length})</label>
                         <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${selOnlySold ? 'checked' : ''} onchange="areaSet('sel','only',this.checked)" class="w-4 h-4 accent-emerald-500"> Chỉ cửa hàng đã bán hàng <span class="opacity-60 font-normal">(bỏ tích = hiện toàn bộ)</span></label>
                         ${isAdmin ? `<button type="button" onclick="openAddrFix()" class="w-full py-2 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-500 text-xs font-bold"><i class="fa-solid fa-broom mr-1"></i>Chuẩn hóa địa chỉ (Tỉnh – Huyện – Xã)${(() => { const n = addrSuggest().length; return n ? ' • ' + n + ' tiệm cần sửa' : ' • đã gọn'; })()}</button>` : ''}
+                        ${svButtonsHtml()}
                         <div class="flex items-center justify-between text-[11px] opacity-70">
                             <span>Hiển thị <b id="store-count">${filteredStores.filter(storeMatch).length}</b> / ${db.stores.length} điểm bán</span>
                             ${(selectedCity !== 'all' || selectedDistrict !== 'all' || selectedWard !== 'all' || selOnlySold || storeQ) ? `<button type="button" onclick="resetStoreFilters()" class="text-amber-500 font-bold"><i class="fa-solid fa-xmark mr-1"></i>Xóa lọc</button>` : ''}
                         </div>
                     </div>
 
+                    ${svModeBarHtml(RV)}
                     <div class="space-y-4">
-                        ${filteredStores.length === 0 ? `<div class="bg-theme-card border border-theme-border p-10 text-center rounded-2xl opacity-75 text-sm">Không tìm thấy điểm bán nào trên hệ thống.</div>` : ''}
+                        ${filteredStores.length === 0 && !(RV && !RV.ok) ? `<div class="bg-theme-card border border-theme-border p-10 text-center rounded-2xl opacity-75 text-sm">Không tìm thấy điểm bán nào trên hệ thống.</div>` : ''}
                         ${filteredStores.map((s, index) => {
                             const distance = s.calculatedDistance;
                             const canCheckin = isPcMode() || (storeHasCoords(s) && Math.max(0, distance - Math.min(currentGpsAccuracy || 0, 30)) <= (db.settings?.checkinRadius || 50));
@@ -2099,7 +2106,7 @@
                             const remainingSeconds = Math.max(0, requiredSeconds - rawElapsedSec);
                             const canCheckout = remainingSeconds === 0;
 
-                            return `
+                            return (RV && RV.ok ? svChHead(RV, s, index) : '') + `
                                 <div data-scard data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="${storeMatch(s) ? '' : 'hidden'} bg-theme-card border border-theme-border rounded-[20px] shadow-sm hover:border-amber-500/50 transition overflow-hidden ${isTodayVisited ? 'opacity-90' : ''}">
                                     <!-- Bản 114: thẻ điểm bán kiểu mới -->
                                     <div class="flex gap-3 p-3.5 pb-2">
@@ -2165,6 +2172,7 @@
                                 </div>
                             `;
                         }).join('')}
+                        ${RV && RV.ok ? svHomeLine(RV) : ''}
                         <div id="store-empty" class="${filteredStores.length && !filteredStores.some(storeMatch) ? '' : 'hidden'} bg-theme-card border border-theme-border p-10 text-center rounded-2xl opacity-75 text-sm">Không có điểm bán nào khớp từ khóa.</div>
                     </div>
                 </div>
@@ -4472,8 +4480,10 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 114;
+        const APP_VER = 116;
         const APP_NOTES = {
+            116: ['Lịch ghé thăm: lộ trình chuẩn chia theo ngày (mỗi ngày Công ty → khu vực → về Công ty, tối đa số tiệm/ngày trong Cài đặt), giữ cố định cho các vòng sau, tiệm mới tự xếp vào ngày gần nhất', 'Xem các ngày đã đi trong vòng (tiệm, km, đơn, doanh thu) và nút Tiếp tục ghé thăm theo lịch trình → nạp vào lộ trình hôm nay ở tab Điểm bán'],
+            115: ['Điểm bán: 3 cách xem – Theo lộ trình hôm nay (xếp đúng thứ tự đi, chia chặng, tiệm tiếp theo, nút Maps) · Gần tôi · Tên A–Z', 'Nút Trả hàng hẹn: các tiệm có đơn đặt chờ trả (đến hạn lên đầu), Chỉ đường, Trả hàng, thêm tiệm đến hạn vào lộ trình hôm nay', 'Cài đặt: Vị trí công ty (lấy GPS hiện tại) và Số tiệm mỗi ngày (mặc định 30)'],
             114: ['Sửa lỗi ảnh báo cáo bị mất nửa chữ trên iPhone', 'Thẻ điểm bán kiểu mới: ảnh shop to, thông tin gọn theo dòng, 3 ô Mua gần nhất · Đơn lớn nhất (số tiền + ngày) · Đã ghé, nút Check-in & Bán hàng lớn, 5 nút nhỏ có biểu tượng'],
             113: ['Giao diện báo cáo mới (nền tối – vàng gold): ô Doanh thu Net lớn, so sánh hôm qua / kỳ trước, lưới chỉ số, thanh tỷ lệ CK–TM, Top 5 sản phẩm', 'Báo cáo khoảng ngày: biểu đồ doanh thu theo ngày, ngày cao nhất / thấp nhất / trung bình', 'Bảng tổng hợp trong app đổi sang cùng phong cách, vẫn bấm xem chi tiết từng ô', 'Excel Thị trường: tiệm cũ ghi Ảnh check-in, tiệm mới ghi Ảnh shop'],
             112: ['⭐ Đẩy mạnh sale: tích ở điểm bán → tạo ảnh hồ sơ cửa hàng (ảnh + thông tin + doanh số + nhóm hàng + ghi chú) và gửi Zalo kèm ảnh cửa hàng; lọc Chỉ cửa hàng đẩy mạnh', 'Check-in "Đang đóng cửa": vẫn chụp ảnh và lưu check-in (báo cáo ghi ĐÓNG CỬA) nhưng tiệm vẫn tính chưa ghé, tự bỏ khỏi tuyến & gợi ý hôm nay, tự thêm ghi chú Đóng cửa'],
@@ -5944,6 +5954,16 @@
                                     <select id="set-cluster-origin" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm">${(db.stores || []).filter(mapHasCoord).slice().sort((a, b) => (Number(a.no) || 1e9) - (Number(b.no) || 1e9)).map(x => `<option value="${escHtml(String(x.id))}" ${String(x.id) === cluOriginId() ? 'selected' : ''}>${escHtml(stName(x))}</option>`).join('')}</select>
                                     <div class="text-[11px] opacity-60 mt-1">Cụm chứa tiệm này là cụm 1; các cụm khác đánh số theo thứ tự tuyến đường ngắn nhất.</div>
                                 </div>
+                                <div>   <!-- Bản 115 -->
+                                    <label class="block text-xs font-semibold uppercase mb-1">Vị trí công ty (điểm về cuối ngày)</label>
+                                    <div class="flex items-center gap-2"><div id="home-base-txt" class="flex-1 px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-xs">${homeBaseText()}</div><button type="button" onclick="homeBaseSet()" class="shrink-0 px-3 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold"><i class="fa-solid fa-location-crosshairs mr-1"></i>Lấy GPS hiện tại</button></div>
+                                    <div class="text-[11px] opacity-60 mt-1">Đứng ở công ty rồi bấm nút. Dùng để tính quãng đường về công ty cuối ngày.</div>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold uppercase mb-1">Số tiệm mỗi ngày</label>
+                                    <input type="number" id="set-day-stores" value="${s.dayStores || 30}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 30">
+                                    <div class="text-[11px] opacity-60 mt-1">Dùng để chia lịch ghé thăm theo ngày.</div>
+                                </div>
                             </div>
                             <button onclick="handleSaveCheckinSettings()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow">Lưu Cấu Hình Check-in</button>
                         </div>
@@ -6032,6 +6052,7 @@
             if (!(cx >= ck)) { alert('Bán kính tối đa khi gộp phải ≥ bán kính gom cụm.'); return; }
             db.settings.clusterMaxKm = cx; db.settings.clusterOrigin = document.getElementById('set-cluster-origin').value || ''; CLU_CACHE = null;
             db.settings.clusterKm = ck;
+            { const ds = parseInt(document.getElementById('set-day-stores').value) || 30; if (ds < 5 || ds > 80) { alert('Số tiệm mỗi ngày phải từ 5 đến 80.'); return; } db.settings.dayStores = ds; }   // Bản 115
             saveData();
             alert('Đã lưu cấu hình check-in thành công!');
             render();
@@ -8102,6 +8123,202 @@
         // ===== Bản 109: ĐẶT HÀNG (preorders) =====
         const preAll = () => db.preorders || (db.preorders = []);
         const preMine = o => { const u = getCurrentUser(); return !!u && (u.role === 'admin' || o.by === u.username); };
+        // ===== Bản 115: Điểm bán – cách xem theo lộ trình, Trả hàng hẹn, vị trí công ty =====
+        function homeBase() { const h = db.settings && db.settings.homeBase; return h && isFinite(Number(h.lat)) && isFinite(Number(h.lng)) ? { lat: Number(h.lat), lng: Number(h.lng), at: h.at } : null; }
+        function homeBaseText() { const h = homeBase(); return h ? `<b class="text-emerald-500">Đã lưu</b> · ${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}${h.at ? ' · ' + escHtml(String(h.at).split(' ').slice(-1)[0]) : ''}` : '<span class="opacity-60">Chưa đặt</span>'; }
+        function homeBaseSet() {
+            const save = (lat, lng, acc) => { if (!confirm(`Lưu vị trí công ty tại đây?\n${lat.toFixed(5)}, ${lng.toFixed(5)}${acc ? '\nSai số GPS ~' + Math.round(acc) + ' m' : ''}`)) return; db.settings = db.settings || {}; db.settings.homeBase = { lat, lng, at: vnNowStr() }; saveData(); const t = document.getElementById('home-base-txt'); if (t) t.innerHTML = homeBaseText(); };
+            if (!navigator.geolocation) { if (mapMeOk()) save(currentLivePos.lat, currentLivePos.lng, currentGpsAccuracy); else alert('Thiết bị không lấy được GPS.'); return; }
+            const t = document.getElementById('home-base-txt'); if (t) t.innerHTML = '<span class="opacity-70">Đang lấy GPS...</span>';
+            navigator.geolocation.getCurrentPosition(p => save(p.coords.latitude, p.coords.longitude, p.coords.accuracy), () => { if (t) t.innerHTML = homeBaseText(); if (mapMeOk()) save(currentLivePos.lat, currentLivePos.lng, currentGpsAccuracy); else alert('Không lấy được GPS. Hãy bật định vị rồi thử lại.'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        }
+        function svSet(v) { storeView = v; try { localStorage.setItem('hoangde_store_view', v); } catch (e) { } render(); }
+        function svRouteData() {
+            let ok = false; try { ok = mapEnsurePlan(); } catch (e) { ok = false; }
+            if (!ok) return { ok: false };
+            const V = mapRouteVisited(), B = mapChBlocks(), from = mapFromPt(null);
+            const stores = mapState.order.map(mapById).filter(Boolean);
+            const cur = B.find(b => b.left.length && !b.skip) || B.find(b => b.left.length) || null;
+            const next = cur ? mapChNear(cur, from) : null;
+            const done = stores.filter(V).length;
+            return { ok: true, B, cur, next, from, stores, done, V, first: {} };
+        }
+        function svModeBarHtml(RV) {
+            const chip = (v, l) => `<button type="button" onclick="svSet('${v}')" class="px-3 h-9 rounded-xl text-xs font-bold border ${storeView === v ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-card border-theme-border opacity-80'}">${l}</button>`;
+            let card = '';
+            if (storeView === 'route') {
+                if (!RV || !RV.ok) card = `<div class="mt-2 p-4 rounded-2xl bg-theme-card border border-dashed border-amber-500/50 text-center space-y-2"><div class="text-sm font-bold">Chưa có lộ trình hôm nay</div><div class="text-xs opacity-70">Sang Bản đồ → chọn tiệm → Sắp xếp tuyến đường hợp lý. Lộ trình sẽ hiện ở đây theo đúng thứ tự đi.</div><button type="button" onclick="currentTab='map'; render();" class="px-4 h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Mở Bản đồ sắp xếp tuyến</button></div>`;
+                else {
+                    const b = RV.cur, tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0;
+                    const km = d => d == null ? '' : d < 1000 ? Math.round(d) + ' m' : kmText(d);
+                    card = `<div class="mt-2 p-3.5 rounded-2xl bg-theme-card border border-amber-500/60 space-y-2">
+                        <div class="flex justify-between items-center gap-2 text-xs"><b class="text-sm">Lộ trình hôm nay</b><span class="opacity-70">Đã ghé ${RV.done}/${tot} tiệm · ${RV.B.length} chặng</span></div>
+                        <div class="h-2 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div></div>
+                        ${b ? `<div class="flex justify-between items-center gap-2 text-xs"><div class="min-w-0"><div class="font-bold">Chặng ${b.no} · ${escHtml(mapChNameOf(b))} <span class="opacity-60 font-normal">· còn ${b.left.length}/${b.ids.length}</span></div>${RV.next ? `<div class="opacity-80 mt-0.5 truncate">👉 Tiếp theo: <b>${escHtml(stName(RV.next.s))}</b> · ${km(RV.next.d)}</div>` : ''}</div>
+                            <div class="flex gap-1.5 shrink-0">${RV.next ? `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(RV.next.s.lat)},${Number(RV.next.s.lng)}" target="_blank" rel="noopener" class="px-2.5 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center"><i class="fa-solid fa-diamond-turn-right mr-1"></i>Tiệm</a>` : ''}<a href="${mapChUrl(b, RV.from)}" target="_blank" rel="noopener" class="px-2.5 h-9 rounded-xl bg-theme-input border border-theme-border font-bold flex items-center"><i class="fa-brands fa-google mr-1"></i>Chặng</a></div></div>
+                            <div class="grid grid-cols-2 gap-2"><button type="button" onclick="chNextModal(null, 'Các chặng còn lại')" class="h-9 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Đổi chặng gần hơn</button><button type="button" onclick="currentTab='map'; render();" class="h-9 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Xem trên Bản đồ</button></div>` : '<div class="text-xs font-bold text-emerald-500"><i class="fa-solid fa-flag-checkered mr-1"></i>Đã đi hết lộ trình hôm nay!</div>'}
+                    </div>`;
+                }
+            }
+            return `<div><div class="flex gap-2 overflow-x-auto hide-scrollbar">${chip('route', '<i class="fa-solid fa-route mr-1"></i>Theo lộ trình hôm nay')}${chip('near', 'Gần tôi')}${chip('az', 'Tên A–Z')}</div>${card}</div>`;
+        }
+        function svChHead(RV, s, i) {
+            const no = (mapState.chOf || {})[String(s.id)] || 0; if (RV.first[no]) return ''; RV.first[no] = 1;
+            const b = RV.B.find(x => x.no === no); if (!b) return '';
+            const full = !b.left.length;
+            return `<div class="flex items-center gap-2 pt-1 text-xs font-bold ${full ? 'text-emerald-500' : b === RV.cur ? 'text-amber-500' : 'opacity-75'}"><span class="w-1 h-4 rounded-full ${full ? 'bg-emerald-500' : 'bg-amber-500'}"></span>Chặng ${b.no} · ${escHtml(mapChNameOf(b))} <span class="font-normal opacity-70">· ${b.ids.length - b.left.length}/${b.ids.length} tiệm${b.skip ? ' · ⏭ đã bỏ qua' : ''}${full ? ' · ✓ xong' : ''}</span></div>`;
+        }
+        function svHomeLine(RV) {
+            const h = homeBase(), last = RV.stores.filter(storeHasCoords).slice(-1)[0];
+            if (!h) return `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border text-center text-xs opacity-75"><i class="fa-solid fa-house mr-1"></i>Cuối ngày về công ty – <button type="button" onclick="currentTab='settings'; render();" class="text-amber-500 font-bold underline">đặt vị trí công ty trong Cài đặt</button></div>`;
+            const d = last ? calculateDistance(Number(last.lat), Number(last.lng), h.lat, h.lng) : null;
+            return `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border flex items-center justify-between gap-2 text-xs"><span><i class="fa-solid fa-house mr-1 text-amber-500"></i>Cuối ngày: về công ty${d != null ? ' · ~' + kmText(d) + ' (đường thẳng)' : ''}</span><a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${h.lat},${h.lng}" target="_blank" rel="noopener" class="shrink-0 whitespace-nowrap px-3 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center"><i class="fa-solid fa-diamond-turn-right mr-1"></i>Về công ty</a></div>`;
+        }
+        function svButtonsHtml() {
+            const L = preOpenList(), due = preDueList().length;
+            return vpButtonHtml() + `<button type="button" onclick="retOpen()" class="w-full py-2.5 px-3 rounded-xl bg-violet-600/15 border border-violet-500/40 text-violet-400 text-xs font-bold flex items-center justify-between"><span><i class="fa-solid fa-box mr-1"></i>Trả hàng hẹn</span><span class="flex gap-1">${due ? `<span class="px-2 rounded-full bg-rose-500 text-white">${due} đến hạn</span>` : ''}<span class="px-2 rounded-full bg-violet-600 text-white">${L.length}</span></span></button>`;
+        }
+        // ===== Bản 116: Lịch ghé thăm – lộ trình chuẩn chia theo ngày (lưu trong settings.visitPlan) =====
+        const vpN = () => Math.max(5, Math.min(80, Number(db.settings && db.settings.dayStores) || 30));
+        const vpPt = s => ({ lat: Number(s.lat), lng: Number(s.lng) });
+        function vpHomePt() { const h = homeBase(); if (h) return h; const o = mapById(cluOriginId()); return o && storeHasCoords(o) ? vpPt(o) : null; }
+        function vpLoop(ids, from, round) {   // xếp vòng: điểm xuất phát → các tiệm → (về điểm xuất phát)
+            const st = ids.map(mapById).filter(s => s && storeHasCoords(s)); if (st.length < 2 || !from) return st.map(s => String(s.id));
+            const nodes = [from].concat(st.map(vpPt)), seq = mapRouteSeq(nodes, round !== false);
+            return seq.filter(k => k > 0).map(k => String(st[k - 1].id));
+        }
+        function vpBuild() {
+            const N = vpN(), home = vpHomePt(), CL = clusterAll(), days = []; let cur = [];
+            let prev = home || (CL[0] ? { lat: CL[0].lat, lng: CL[0].lng } : null);
+            CL.forEach(c => {
+                const ids = vpLoop(c.ids, prev, false); if (!ids.length) return;
+                const last = mapById(ids[ids.length - 1]); if (last) prev = vpPt(last);
+                if (cur.length && cur.length + ids.length > N) {
+                    if (cur.length < N * 0.6) { const k = N - cur.length; cur = cur.concat(ids.slice(0, k)); days.push(cur); cur = ids.slice(k); }
+                    else { days.push(cur); cur = ids.slice(); }
+                } else cur = cur.concat(ids);
+                while (cur.length > N) { days.push(cur.slice(0, N)); cur = cur.slice(N); }
+            });
+            if (cur.length) days.push(cur);
+            const D = days.map(d => home ? vpLoop(d, home, true) : d);
+            db.settings = db.settings || {}; db.settings.visitPlan = { ts: Date.now(), at: vnNowStr(), n: N, days: D }; saveData();
+            return db.settings.visitPlan;
+        }
+        function vpPlan() {   // lấy lịch + tự thêm tiệm mới / bỏ tiệm đã xóa
+            const P = db.settings && db.settings.visitPlan; if (!P || !Array.isArray(P.days) || !P.days.length) return null;
+            const all = (db.stores || []).filter(storeHasCoords), have = new Set(all.map(s => String(s.id)));
+            let ch = false; P.days = P.days.map(d => { const x = d.map(String).filter(id => have.has(id)); if (x.length !== d.length) ch = true; return x; }).filter(d => d.length);
+            const inP = new Set(P.days.flat());
+            all.filter(s => !inP.has(String(s.id))).forEach(s => {   // tiệm mới: vào ngày có tiệm gần nhất, chèn chỗ ít vòng nhất
+                const p = vpPt(s); let bi = 0, bd = Infinity; P.days.forEach((d, i) => d.forEach(id => { const q = mapById(id); if (q) { const x = calculateDistance(p.lat, p.lng, Number(q.lat), Number(q.lng)); if (x < bd) { bd = x; bi = i; } } }));
+                const d = P.days[bi], P2 = id => vpPt(mapById(id)), dist = (a, b) => calculateDistance(a.lat, a.lng, b.lat, b.lng); let best = d.length, bc = Infinity;
+                for (let i = 0; i <= d.length; i++) { const a = i > 0 ? P2(d[i - 1]) : null, b = i < d.length ? P2(d[i]) : null; const c = (a ? dist(a, p) : 0) + (b ? dist(p, b) : 0) - (a && b ? dist(a, b) : 0); if (c < bc) { bc = c; best = i; } }
+                d.splice(best, 0, String(s.id)); ch = true; });
+            if (ch) saveData();
+            return P;
+        }
+        function vpName(ids) { const cnt = {}; ids.forEach(id => { const s = mapById(id); if (s) { const k = mapKhu(s); cnt[k] = (cnt[k] || 0) + 1; } }); return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 2).join(', ') || '--'; }
+        function vpKm(ids) { const h = vpHomePt(), pts = ids.map(mapById).filter(s => s && storeHasCoords(s)).map(vpPt); if (h) { pts.unshift(h); pts.push(h); } return pts.slice(1).reduce((a, p, i) => a + calculateDistance(pts[i].lat, pts[i].lng, p.lat, p.lng), 0) * 1.25; }
+        function vpStat() {
+            const P = vpPlan(); if (!P) return null;
+            const V = trkVisitedSince(trkUserSel()), days = P.days.map((ids, i) => { const done = ids.filter(id => V.has(id)).length; return { no: i + 1, ids, done, left: ids.filter(id => !V.has(id) && !closedToday(mapById(id))) }; });
+            const tot = days.reduce((a, d) => a + d.ids.length, 0), done = days.reduce((a, d) => a + d.done, 0), next = days.find(d => d.left.length);
+            return { P, V, days, tot, done, next };
+        }
+        function vpButtonHtml() {
+            const S = vpStat();
+            return `<button type="button" onclick="vpOpen()" class="w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-between text-slate-950" style="background:linear-gradient(135deg,#f59e0b,#d97706)"><span><i class="fa-solid fa-route mr-1"></i>Lịch ghé thăm${S && S.next ? ' · Ngày ' + S.next.no + '/' + S.days.length : ''}</span><span>${S ? S.done + '/' + S.tot + ' tiệm ›' : 'Tạo lịch ›'}</span></button>`;
+        }
+        function vpHistory(V) {
+            const u = trkUserSel(), since = trkSinceTs(), out = [], mine = h => !h.closed && (u === 'all' || h.username === u);
+            for (let t = new Date(new Date(since).toDateString()).getTime(); t <= Date.now(); t += 864e5) {
+                const d = dKeyTs(t), ck = allCheckins().filter(h => mine(h) && dayKeyOf(h.time) === d && recTs(h) >= since), ids = new Set(ck.map(h => h.storeId != null ? String(h.storeId) : '').filter(Boolean));
+                (db.stores || []).forEach(s => { const id = Number(s.id); if (id > 1.5e12 && id >= since && dKeyTs(id) === d && (u === 'all' || !s.createdBy || s.createdBy === u)) ids.add(String(s.id)); });
+                if (!ids.size) continue;
+                const sales = allSales().filter(h => dayKeyOf(h.time) === d && (u === 'all' || h.username === u)), pts = trkPoints(d, u).filter(p => p.ts >= since);
+                out.push({ d, n: ids.size, name: vpName([...ids]), km: pts.length > 1 ? trkLineKm(pts) : 0, orders: sales.length, net: sales.reduce((a, h) => a + saleNet(h), 0) });
+            }
+            return out;
+        }
+        function vpOpen() {
+            let S = vpStat();
+            let m = document.getElementById('vp-modal'); if (!m) { m = document.createElement('div'); m.id = 'vp-modal'; document.body.appendChild(m); }
+            m.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4';
+            const close = `<button onclick="document.getElementById('vp-modal').remove()" class="px-3 py-1 rounded-lg bg-theme-input text-xs font-bold">Đóng</button>`;
+            if (!S) {
+                m.innerHTML = `<div class="w-full sm:max-w-lg bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-5 space-y-3"><div class="flex justify-between items-center"><b class="text-sm"><i class="fa-solid fa-route text-amber-500 mr-1"></i>Lịch ghé thăm</b>${close}</div>
+                    <div class="text-xs opacity-80 leading-relaxed">App sẽ lấy các cụm theo thứ tự hiện tại (cụm 1 bắt đầu từ ${escHtml(stName(mapById(cluOriginId()) || {}) || 'điểm gốc')}), ghép thành từng <b>ngày đi tối đa ${vpN()} tiệm</b>. Mỗi ngày: <b>Công ty → khu vực → về Công ty</b>. Lịch được giữ cố định cho các vòng sau; tiệm mới tự xếp vào ngày gần nhất.</div>
+                    ${homeBase() ? '' : `<div class="text-xs p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400">Chưa đặt vị trí công ty – app tạm lấy tiệm gốc cụm 1 làm điểm xuất phát. <button onclick="currentTab='settings'; document.getElementById('vp-modal').remove(); render();" class="underline font-bold">Đặt trong Cài đặt</button></div>`}
+                    <button onclick="vpBuild(); vpOpen(); render();" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Tạo lịch ghé thăm</button></div>`;
+                return;
+            }
+            const H = vpHistory(S.V), pc = S.tot ? Math.round(S.done / S.tot * 100) : 0, km = x => x ? '~' + kmText(x) : '';
+            const dayRow = d => { const full = d.done >= d.ids.length, isN = S.next && d.no === S.next.no;
+                return `<div class="flex items-center gap-3 py-2.5 border-b border-theme-border"><span class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 ${full ? 'bg-emerald-500 text-emerald-950' : isN ? 'bg-amber-500 text-slate-950' : d.done ? 'bg-amber-500/30 text-amber-500' : 'bg-theme-input opacity-70'}">${d.no}</span>
+                    <div class="flex-1 min-w-0"><div class="font-bold text-[13px] truncate">${escHtml(vpName(d.ids))}</div><div class="text-[11px] opacity-70">${d.done}/${d.ids.length} tiệm · ${km(vpKm(d.ids))}${full ? ' · <span class="text-emerald-500 font-bold">xong</span>' : d.done ? ' · <span class="text-rose-400">còn ' + (d.ids.length - d.done) + '</span>' : ''}</div></div>
+                    ${isN ? `<button onclick="vpGo(${d.no})" class="shrink-0 px-3 h-9 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Tiếp tục ›</button>` : !full ? `<button onclick="vpGo(${d.no})" class="shrink-0 px-2.5 h-9 rounded-xl border border-theme-border text-[11px] font-bold opacity-80">Đi ngày này</button>` : ''}</div>`; };
+            m.innerHTML = `<div class="w-full sm:max-w-lg bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col">
+                <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><div><b class="text-sm"><i class="fa-solid fa-route text-amber-500 mr-1"></i>Lịch ghé thăm</b><div class="text-xs opacity-70">${S.days.length} ngày · tối đa ${S.P.n || vpN()} tiệm/ngày · tạo lúc ${escHtml(String(S.P.at || '').split(' ').slice(-1)[0])}</div></div>${close}</div>
+                <div class="p-4 overflow-y-auto space-y-3 text-xs">
+                    <div class="p-3 rounded-2xl bg-theme-input border border-theme-border"><div class="flex justify-between"><b>Vòng từ ${escHtml(dKeyTs(trkSinceTs()))} → nay</b><span class="opacity-75">${S.done}/${S.tot} tiệm</span></div>
+                        <div class="h-2 rounded-full bg-theme-card overflow-hidden mt-2"><div class="h-full rounded-full" style="width:${pc}%;background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div></div>
+                        <div class="opacity-70 mt-1.5">Mỗi ngày: ${homeBase() ? 'Công ty' : 'Điểm gốc cụm 1'} → khu vực → về ${homeBase() ? 'Công ty' : 'điểm gốc'}</div></div>
+                    ${S.next ? `<button onclick="vpGo(${S.next.no})" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm"><i class="fa-solid fa-play mr-1"></i>Tiếp tục ghé thăm theo lịch trình · Ngày ${S.next.no}</button>` : '<div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 font-bold text-center">🎉 Đã đi hết vòng! Bấm “Bắt đầu vòng mới” để đi lại từ Ngày 1.</div>'}
+                    <details ${H.length ? 'open' : ''} class="rounded-2xl border border-theme-border p-3"><summary class="font-bold text-sm cursor-pointer">Các ngày đã đi (${H.length})</summary>
+                        ${H.length ? H.map(h => `<div class="flex justify-between gap-2 py-2 border-b border-theme-border last:border-0"><div class="min-w-0"><b>${escHtml(h.d)}</b> · ${escHtml(h.name)}<div class="opacity-70">${h.n} tiệm${h.km ? ' · ' + kmText(h.km) : ''} · ${h.orders} đơn</div></div><b class="text-amber-500 whitespace-nowrap">${rpFmt(h.net)} đ</b></div>`).join('') : '<div class="opacity-60 pt-2">Chưa có ngày nào trong vòng này.</div>'}</details>
+                    <div class="rounded-2xl border border-theme-border px-3"><div class="font-bold text-sm pt-3">Lịch trình (${S.days.length} ngày)</div>${S.days.map(dayRow).join('')}<div class="h-2"></div></div>
+                    <div class="grid grid-cols-2 gap-2"><button onclick="if(confirm('Sắp xếp lại toàn bộ lịch ghé thăm theo các cụm hiện tại?\\nThứ tự ngày sẽ thay đổi.')){vpBuild(); vpOpen(); render();}" class="h-10 rounded-xl border border-theme-border font-bold">Sắp xếp lại lịch</button><button onclick="document.getElementById('vp-modal').remove(); trkReset();" class="h-10 rounded-xl border border-theme-border font-bold">Bắt đầu vòng mới</button></div>
+                </div></div>`;
+        }
+        function vpGo(no) {
+            const S = vpStat(); if (!S) return; const N = S.P.n || vpN(), i0 = S.days.findIndex(d => d.no === no); if (i0 < 0) return;
+            let ids = S.days[i0].left.slice();
+            for (let i = i0 + 1; i < S.days.length && ids.length < N * 0.5; i++) ids = ids.concat(S.days[i].left.slice(0, N - ids.length));
+            if (!ids.length) { alert('Ngày ' + no + ' đã đi hết.'); return; }
+            let had = false; try { had = !!(mapState.order && mapState.order.length) || mapEnsurePlan(); } catch (e) { }
+            if (had && !confirm('Thay lộ trình hôm nay bằng Ngày ' + no + ' (' + ids.length + ' tiệm)?')) return;
+            const from = homeBase() || (mapMeOk() ? { lat: currentLivePos.lat, lng: currentLivePos.lng } : vpHomePt());
+            const ord = vpLoop(ids, from, !!homeBase());
+            mapState.sel = new Set(ord); mapState.order = ord; mapState.chOf = {}; mapState.skipCh = new Set(); mapState.start = 'me'; mapState.road = null;
+            mapAssignCh(true); mapComputeLegs(); routeDaySave();
+            const m = document.getElementById('vp-modal'); if (m) m.remove();
+            storeView = 'route'; try { localStorage.setItem('hoangde_store_view', 'route'); } catch (e) { }
+            currentTab = 'stores'; render(); window.scrollTo({ top: 0 });
+        }
+        function retOpen() {
+            const today = invTodayIso(), me = mapMeOk() ? currentLivePos : null;
+            const L = preOpenList().slice().sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+            const dd = o => { if (!o.due) return { t: 'Chưa hẹn ngày', c: 'bg-theme-input' }; const n = Math.round((isoToTs(today) - isoToTs(o.due)) / 864e5); return n > 0 ? { t: 'Quá ' + n + ' ngày', c: 'bg-rose-500 text-white' } : n === 0 ? { t: 'Hôm nay', c: 'bg-rose-500 text-white' } : { t: preDueVN(o.due).slice(0, 5), c: 'bg-amber-500 text-slate-950' }; };
+            const card = o => { const s = mapById(String(o.storeId)) || (db.stores || []).find(x => String(x.id) === String(o.storeId)), D = dd(o), late = o.due && o.due <= today;
+                const d = s && me && storeHasCoords(s) ? calculateDistance(me.lat, me.lng, Number(s.lat), Number(s.lng)) : null;
+                return `<div class="p-3 rounded-2xl border ${late ? 'border-rose-500/60' : 'border-theme-border'} bg-theme-input/40 space-y-2"><div class="flex justify-between items-start gap-2"><b class="text-sm break-words">${escHtml(s ? stName(s) : (o.storeName || '--'))}</b><span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${D.c}">${D.t}</span></div>
+                    <div class="text-xs opacity-80">${escHtml((o.items || []).map(i => i.name + ' x' + i.q).join(' · '))}${d != null ? ' · cách ' + (d < 1000 ? Math.round(d) + ' m' : kmText(d)) : ''}${o.note ? '<br>📝 ' + escHtml(o.note) : ''}</div>
+                    <div class="grid grid-cols-2 gap-2">${s && storeHasCoords(s) ? `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(s.lat)},${Number(s.lng)}" target="_blank" rel="noopener" class="h-10 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center"><i class="fa-solid fa-diamond-turn-right mr-1"></i>Chỉ đường</a>` : '<span class="h-10 rounded-xl bg-theme-input text-xs opacity-60 flex items-center justify-center">Chưa có GPS</span>'}<button type="button" onclick="document.getElementById('ret-modal').remove(); preReturn('${escHtml(String(o.id))}')" class="h-10 rounded-xl bg-violet-600 text-white text-xs font-bold"><i class="fa-solid fa-box mr-1"></i>Trả hàng</button></div></div>`; };
+            const nDue = L.filter(o => o.due && o.due <= today).length;
+            let m = document.getElementById('ret-modal'); if (!m) { m = document.createElement('div'); m.id = 'ret-modal'; document.body.appendChild(m); }
+            m.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4';
+            m.innerHTML = `<div class="w-full sm:max-w-lg bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col">
+                <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><div><b class="text-sm"><i class="fa-solid fa-box text-violet-400 mr-1"></i>Trả hàng hẹn</b><div class="text-xs opacity-70">${L.length} đơn chờ trả · ${nDue} đến hạn</div></div><button onclick="document.getElementById('ret-modal').remove()" class="px-3 py-1 rounded-lg bg-theme-input text-xs font-bold">Đóng</button></div>
+                <div class="p-4 space-y-2.5 overflow-y-auto">${nDue ? `<button type="button" onclick="retAddToRoute()" class="w-full h-11 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-route mr-1"></i>Thêm ${nDue} tiệm đến hạn vào lộ trình hôm nay</button>` : ''}${L.map(card).join('') || '<div class="p-6 text-center text-sm opacity-70">Không có đơn nào chờ trả.</div>'}</div></div>`;
+        }
+        function retAddToRoute() {
+            const today = invTodayIso(), ids = [...new Set(preOpenList().filter(o => o.due && o.due <= today).map(o => String(o.storeId)))].filter(id => { const s = mapById(id); return s && storeHasCoords(s); });
+            if (!ids.length) { alert('Các tiệm đến hạn chưa có GPS.'); return; }
+            let had = false; try { had = mapEnsurePlan(); } catch (e) { }
+            if (!had) { mapState.order = []; mapState.chOf = {}; mapState.skipCh = new Set(); }
+            const P = id => { const s = mapById(id); return { lat: Number(s.lat), lng: Number(s.lng) }; }, dist = (a, b) => calculateDistance(a.lat, a.lng, b.lat, b.lng);
+            const V = mapRouteVisited(); let added = 0;
+            ids.forEach(id => { if (mapState.order.includes(id)) return;
+                const O = mapState.order, firstOpen = O.findIndex(x => !V(mapById(x))), lo = firstOpen < 0 ? O.length : firstOpen, p = P(id);
+                let best = O.length, bc = Infinity;
+                for (let i = lo; i <= O.length; i++) { const a = i > 0 ? P(O[i - 1]) : null, b = i < O.length ? P(O[i]) : null;
+                    const c = (a ? dist(a, p) : 0) + (b ? dist(p, b) : 0) - (a && b ? dist(a, b) : 0); if (c < bc) { bc = c; best = i; } }
+                O.splice(best, 0, id); const nb = O[best - 1] || O[best + 1]; if (nb && mapState.chOf[nb]) mapState.chOf[id] = mapState.chOf[nb]; added++; });
+            mapAssignCh(false); mapComputeLegs(); routeDaySave();
+            const m = document.getElementById('ret-modal'); if (m) m.remove();
+            storeView = 'route'; try { localStorage.setItem('hoangde_store_view', 'route'); } catch (e) { }
+            render(); alert(added ? 'Đã thêm ' + added + ' tiệm đến hạn vào lộ trình hôm nay (chèn vào chỗ ít vòng nhất).' : 'Các tiệm đến hạn đã có sẵn trong lộ trình.');
+        }
         const preOpenList = () => (db.preorders || []).filter(o => o.status === 'open' && preMine(o));
         const preDueList = () => preOpenList().filter(o => o.due && o.due <= invTodayIso());
         const preItemsText = o => (o.items || []).map(i => i.name + ' × ' + i.q).join(', ');
