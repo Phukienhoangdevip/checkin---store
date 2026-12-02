@@ -1700,7 +1700,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 113<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 114<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -2100,34 +2100,35 @@
                             const canCheckout = remainingSeconds === 0;
 
                             return `
-                                <div data-scard data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="${storeMatch(s) ? '' : 'hidden'} bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl shadow-sm hover:border-amber-500/50 transition space-y-3 ${isTodayVisited ? 'opacity-75 bg-slate-900/40' : ''}">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-start space-x-3">
-                                            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${isTodayVisited ? 'bg-slate-700 text-slate-300' : 'bg-amber-500 text-slate-950'} flex items-center justify-center font-black text-xs sm:text-sm shadow flex-shrink-0 mt-0.5">
-                                                #${index + 1}
-                                            </div>
-                                            <div>
-                                                <h3 class="font-bold text-sm sm:text-base">${escHtml(stName(s))}</h3>
-                                                <p class="text-xs opacity-75 mt-0.5">Chủ: <b class="opacity-100">${s.owner || 'N/A'}</b> | SĐT: <a href="tel:${s.phone}" class="text-blue-400 underline">${s.phone || 'N/A'}</a></p>
-                                                ${s.phone2 || s.zalo ? `<p class="text-xs opacity-75 mt-0.5">${s.phone2 ? `SĐT 2: <a href="tel:${escHtml(s.phone2)}" class="text-blue-400 underline">${escHtml(s.phone2)}</a>` : ''}${s.phone2 && s.zalo ? ' | ' : ''}${s.zalo ? `Zalo: <a href="https://zalo.me/${escHtml(String(s.zalo).replace(/\D/g, ''))}" target="_blank" rel="noopener" class="text-sky-400 underline font-semibold">${escHtml(s.zalo)}</a>` : ''}</p>` : ''}
-                                                <p class="text-xs opacity-75 mt-0.5"><i class="fa-solid fa-location-dot mr-1 text-amber-500"></i>${escHtml([s.address, s.ward, s.district, s.city].filter(Boolean).join(', '))} <span class="text-[10px] text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded font-mono">[${s.lat}, ${s.lng}]</span></p>
-                                                ${(s.scale || s.industry || s.relation) ? `<div class="flex flex-wrap gap-1 mt-1.5">${s.scale ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-semibold">Quy mô: ${s.scale}</span>` : ''}${s.industry ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 font-semibold">${s.industry}</span>` : ''}${s.relation ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">${s.relation}</span>` : ''}</div>` : ''}
-                                                ${closedToday(s) ? '<div class="text-[11px] mt-1 font-bold text-rose-300"><i class="fa-solid fa-lock mr-1"></i>Hôm nay đang đóng cửa – đã bỏ khỏi tuyến</div>' : ''}${s.push ? '<div class="text-[11px] mt-1 font-bold text-amber-400">⭐ Đang đẩy mạnh sale</div>' : ''}
-                                                ${storeExtraHtml(s)}
-                                                ${(s.interests && s.interests.length) ? `<div class="text-[11px] mt-1.5 text-sky-300"><i class="fa-solid fa-heart mr-1"></i>Quan tâm: ${s.interests.map(escHtml).join(', ')}</div>` : ''}
-                                                ${s.storePhoto ? `<div class="mt-2"><img src="${s.storePhoto}" class="w-24 h-14 object-cover rounded-lg border border-theme-border shadow-sm cursor-pointer hover:opacity-80 transition" onclick="openGlobalPhotoEdit('store_edit', ${s.id})" title="Nhấn để đổi ảnh shop" alt="Ảnh shop" /></div>` : ''}
-                                            </div>
+                                <div data-scard data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="${storeMatch(s) ? '' : 'hidden'} bg-theme-card border border-theme-border rounded-[20px] shadow-sm hover:border-amber-500/50 transition overflow-hidden ${isTodayVisited ? 'opacity-90' : ''}">
+                                    <!-- Bản 114: thẻ điểm bán kiểu mới -->
+                                    <div class="flex gap-3 p-3.5 pb-2">
+                                        <div class="relative w-[76px] h-[76px] shrink-0 mt-1 ml-1">
+                                            ${s.storePhoto ? `<img src="${s.storePhoto}" onclick="openGlobalPhotoEdit('store_edit', ${s.id})" title="Nhấn để đổi ảnh shop" alt="Ảnh shop" data-view-added="1" class="w-full h-full object-cover rounded-2xl border border-theme-border cursor-pointer" /><button type="button" onclick="event.stopPropagation();viewFullscreenPhoto(this.previousElementSibling.src)" title="Xem ảnh" class="absolute right-1 bottom-1 w-6 h-6 rounded-lg bg-black/60 text-white text-[10px] flex items-center justify-center"><i class="fa-solid fa-expand"></i></button>` : `<div class="w-full h-full rounded-2xl bg-theme-input border border-theme-border flex items-center justify-center opacity-70"><i class="fa-solid fa-store text-2xl opacity-50"></i></div>`}
+                                            <span class="absolute -left-1.5 -top-1.5 px-1.5 py-0.5 rounded-lg text-[11px] font-black shadow ${isTodayVisited ? 'bg-slate-600 text-slate-100' : 'bg-amber-500 text-slate-950'}">#${index + 1}</span>
                                         </div>
-                                        <div class="text-right flex flex-col items-end">
-                                            <span id="cd-badge-${s.id}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${isTodayVisited?'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30':isCheckedIn?'bg-blue-500/20 text-blue-400 border border-blue-500/30 animate-pulse':'bg-amber-500/20 text-amber-500 border border-amber-500/30'}">
-                                                ${isTodayVisited?'<i class="fa-solid fa-check mr-1"></i> Đã ghé thăm':isCheckedIn?`Đang làm việc (${elapsedMinutes}p)`:'Chưa ghé'}
-                                            </span>
-                                            ${isTodayVisited && s.visitTimeStr ? `<span class="text-[10px] opacity-60 mt-1">${s.visitTimeStr}</span>` : ''}
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <h3 class="font-extrabold text-[15px] sm:text-base leading-snug break-words min-w-0">${escHtml(stName(s))}</h3>
+                                                <div class="shrink-0 flex flex-col items-end">
+                                                    <span id="cd-badge-${s.id}" class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${isTodayVisited?'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40':isCheckedIn?'bg-blue-500/20 text-blue-400 border border-blue-500/30 animate-pulse':'bg-amber-500/15 text-amber-500 border border-amber-500/40'}">
+                                                        ${isTodayVisited?'<i class="fa-solid fa-check mr-1"></i> Đã ghé thăm':isCheckedIn?`Đang làm việc (${elapsedMinutes}p)`:'Chưa ghé'}
+                                                    </span>
+                                                    ${isTodayVisited && s.visitTimeStr ? `<span class="text-[10px] opacity-60 mt-1">${s.visitTimeStr}</span>` : ''}
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-wrap gap-1 mt-1.5">${s.scale ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/35 font-bold">${escHtml(s.scale)}</span>` : ''}${s.industry ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/35 font-bold">${escHtml(s.industry)}</span>` : ''}${s.relation ? `<span class="text-[10px] px-2 py-0.5 rounded-full ${/mới/i.test(s.relation) ? 'bg-violet-500/10 text-violet-400 border-violet-500/35' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/35'} border font-bold">${escHtml(relLabel(s.relation) || s.relation)}</span>` : ''}${s.push ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 border border-amber-500 font-bold">⭐ Đẩy mạnh</span>' : ''}${closedToday(s) ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40 font-bold"><i class="fa-solid fa-lock mr-1"></i>Đóng cửa hôm nay</span>' : ''}</div>
                                         </div>
                                     </div>
+                                    <div class="px-3.5 space-y-1.5 text-[12.5px]">
+                                        <div class="flex gap-2"><i class="fa-solid fa-user w-3.5 text-center text-[11px] mt-[3px] opacity-60"></i><span class="min-w-0 break-words"><b>${escHtml(s.owner || 'N/A')}</b> · <a href="tel:${escHtml(s.phone || '')}" class="text-blue-400 font-semibold">${escHtml(s.phone || 'N/A')}</a>${s.phone2 ? ` · <a href="tel:${escHtml(s.phone2)}" class="text-blue-400 font-semibold">${escHtml(s.phone2)}</a>` : ''}${s.zalo ? ` · <a href="https://zalo.me/${escHtml(String(s.zalo).replace(/\D/g, ''))}" target="_blank" rel="noopener" class="text-sky-400 font-bold">Zalo ${escHtml(s.zalo)}</a>` : ''}</span></div>
+                                        <div class="flex gap-2"><i class="fa-solid fa-location-dot w-3.5 text-center text-[11px] mt-[3px] text-amber-500"></i><span class="min-w-0 break-words opacity-90">${escHtml([s.address, s.ward, s.district, s.city].filter(Boolean).join(', ')) || '--'} <span class="font-mono text-[10px] opacity-50 whitespace-nowrap">· GPS ${s.lat == null ? '--' : Number(s.lat).toFixed(5)}, ${s.lng == null ? '--' : Number(s.lng).toFixed(5)}</span></span></div>
+                                        ${(s.interests && s.interests.length) ? `<div class="flex gap-2 text-sky-400"><i class="fa-solid fa-heart w-3.5 text-center text-[11px] mt-[3px]"></i><span class="min-w-0 break-words">Quan tâm: ${s.interests.map(escHtml).join(', ')}</span></div>` : ''}
+                                    </div>
+                                    ${storeExtraHtml(s)}
 
                                     ${isCheckedIn && !isTodayVisited ? `
-                                        <div class="bg-blue-950/60 border border-blue-800/60 p-3.5 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-blue-200">
+                                        <div class="mx-3.5 mt-2.5 bg-blue-950/60 border border-blue-800/60 p-3 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-blue-200">
                                             <div class="space-y-0.5">
                                                 <div class="font-bold flex items-center"><i class="fa-solid fa-stopwatch mr-1.5 text-blue-400"></i> Đang đếm ngược thời gian tại điểm bán (Yêu cầu tối thiểu ${requiredMins} phút)</div>
                                                 <div id="cd-text-${s.id}" class="opacity-75">${canCheckout ? 'Đã đủ thời gian! Bấm Checkout để kiểm tra GPS.' : `Còn lại: ${Math.floor(remainingSeconds/60)} phút ${remainingSeconds%60} giây`}</div>
@@ -2139,32 +2140,26 @@
                                     ` : ''}
 
                                     ${isTodayVisited && s.note ? `
-                                        <div class="text-xs bg-black/30 border border-theme-border p-3 rounded-xl space-y-2">
-                                            <div><b>Ghi chú:</b> ${s.note}</div>
+                                        <div class="mx-3.5 mt-2.5 text-xs bg-theme-input border border-theme-border p-2.5 rounded-xl space-y-2">
+                                            <div><b>Ghi chú check-in:</b> ${s.note}</div>
                                             ${s.photo ? `<div><img src="${s.photo}" class="w-28 h-16 object-cover rounded-lg border border-theme-border shadow-sm cursor-pointer hover:opacity-80 transition" onclick="openGlobalPhotoEdit('checkin_photo_item', ${s.id})" title="Nhấn để đổi ảnh checkin" /></div>` : ''}
                                         </div>
                                     ` : ''}
 
-                                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between pt-3 border-t border-theme-border gap-3">
-                                        <span class="text-xs font-semibold ${canCheckin?'text-emerald-400':'text-rose-400'}">
-                                            <i class="fa-solid fa-ruler mr-1"></i>Cách bạn: ~${Math.round(distance)}m (${canCheckin?'Đủ điều kiện':'Quá xa'})
-                                        </span>
-                                        <div class="grid grid-cols-2 sm:flex items-center gap-1.5 w-full sm:w-auto">
-                                            <button onclick="openSalesOrderModal(${s.id})" class="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg text-xs text-center shadow">
-                                                <i class="fa-solid fa-cart-shopping mr-1"></i> Bán hàng
-                                            </button>
-                                            <button type="button" onclick="pushToggle('${s.id}')" class="px-3 py-2 ${s.push ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input text-amber-400 border-amber-500/40'} border font-bold rounded-lg text-xs text-center">${s.push ? '⭐ Đẩy mạnh · Hồ sơ' : '☆ Đẩy mạnh sale'}</button>
-                                            <button type="button" onclick="preOpen(${s.id})" class="relative px-3 py-2 bg-amber-500/10 text-amber-400 border border-amber-500/40 font-semibold rounded-lg text-xs text-center"><i class="fa-solid fa-clipboard-list mr-1"></i> Đặt hàng${preBadge(s.id)}</button>
-                                            <button type="button" onclick="openWarranty(${s.id})" class="px-3 py-2 bg-violet-600/20 text-violet-300 border border-violet-500/30 font-semibold rounded-lg text-xs text-center"><i class="fa-solid fa-screwdriver-wrench mr-1"></i> Bảo hành${wOpenOf(s.id).length ? ` <span class="ml-1 px-1.5 rounded-full ${wOpenOf(s.id).some(w => wState(w) === 'over') ? 'bg-rose-600' : 'bg-violet-600'} text-white">${wOpenOf(s.id).length}</span>` : ''}</button>
-                                            <button type="button" onclick="openStoreRev(${s.id})" class="px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 font-semibold rounded-lg text-xs text-center"><i class="fa-solid fa-chart-line mr-1"></i> So doanh thu</button>
-                                            <a href="${googleMapUrl}" target="_blank" class="px-3 py-2 bg-theme-input hover:opacity-80 font-semibold rounded-lg text-xs text-center inline-flex items-center justify-center border border-theme-border">
-                                                <i class="fa-solid fa-diamond-turn-right mr-1 text-blue-400"></i> Chỉ đường
-                                            </a>
-                                            ${(!isTodayVisited && !isCheckedIn) ? `
-                                                <button onclick="openCheckinModal(${s.id})" class="col-span-2 sm:col-span-1 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-xs transition shadow ${canCheckin?'':'opacity-50'}">
-                                                    <i class="fa-solid fa-camera mr-1"></i> Check-in ảnh
-                                                </button>
-                                            ` : ''}
+                                    <div class="mx-3.5 mt-2.5 flex justify-between items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11.5px] font-bold border ${canCheckin ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/30' : 'text-rose-400 bg-rose-500/10 border-rose-500/30'}">
+                                        <span class="whitespace-nowrap"><i class="fa-solid fa-ruler mr-1"></i>Cách bạn ~${distance >= 1000 ? kmText(distance) : Math.round(distance) + ' m'}</span><span class="text-right">${canCheckin ? 'Đủ điều kiện check-in' : 'Quá xa để check-in'}</span>
+                                    </div>
+                                    <div class="p-3.5 pt-2.5 space-y-2">
+                                        <div class="grid ${(!isTodayVisited && !isCheckedIn) ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                                            ${(!isTodayVisited && !isCheckedIn) ? `<button onclick="openCheckinModal(${s.id})" class="h-11 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[13.5px] shadow transition ${canCheckin?'':'opacity-50'}"><i class="fa-solid fa-camera mr-1.5"></i>Check-in ảnh</button>` : ''}
+                                            <button onclick="openSalesOrderModal(${s.id})" class="h-11 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-[13.5px] shadow"><i class="fa-solid fa-cart-shopping mr-1.5"></i>Bán hàng</button>
+                                        </div>
+                                        <div class="grid grid-cols-5 gap-1.5 text-[10px] font-bold">
+                                            <button type="button" onclick="preOpen(${s.id})" class="relative h-[52px] rounded-xl bg-theme-input border border-theme-border flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-clipboard-list text-sm text-amber-500"></i>Đặt hàng${preBadge(s.id)}</button>
+                                            <button type="button" onclick="pushToggle('${s.id}')" class="h-[52px] rounded-xl border flex flex-col items-center justify-center gap-1 ${s.push ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}"><i class="${s.push ? 'fa-solid' : 'fa-regular'} fa-star text-sm ${s.push ? '' : 'text-amber-500'}"></i>${s.push ? 'Hồ sơ' : 'Đẩy mạnh'}</button>
+                                            <button type="button" onclick="openWarranty(${s.id})" class="relative h-[52px] rounded-xl bg-theme-input border border-theme-border flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-screwdriver-wrench text-sm text-violet-400"></i>Bảo hành${wOpenOf(s.id).length ? `<span class="absolute -top-1.5 -right-1 min-w-[18px] px-1 rounded-full ${wOpenOf(s.id).some(w => wState(w) === 'over') ? 'bg-rose-600' : 'bg-violet-600'} text-white text-[10px] leading-[18px]">${wOpenOf(s.id).length}</span>` : ''}</button>
+                                            <button type="button" onclick="openStoreRev(${s.id})" class="h-[52px] rounded-xl bg-theme-input border border-theme-border flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-chart-line text-sm text-emerald-500"></i>So DT</button>
+                                            <a href="${googleMapUrl}" target="_blank" class="h-[52px] rounded-xl bg-theme-input border border-theme-border flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-diamond-turn-right text-sm text-blue-400"></i>Chỉ đường</a>
                                         </div>
                                     </div>
                                 </div>
@@ -4477,8 +4472,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 113;
+        const APP_VER = 114;
         const APP_NOTES = {
+            114: ['Sửa lỗi ảnh báo cáo bị mất nửa chữ trên iPhone', 'Thẻ điểm bán kiểu mới: ảnh shop to, thông tin gọn theo dòng, 3 ô Mua gần nhất · Đơn lớn nhất (số tiền + ngày) · Đã ghé, nút Check-in & Bán hàng lớn, 5 nút nhỏ có biểu tượng'],
             113: ['Giao diện báo cáo mới (nền tối – vàng gold): ô Doanh thu Net lớn, so sánh hôm qua / kỳ trước, lưới chỉ số, thanh tỷ lệ CK–TM, Top 5 sản phẩm', 'Báo cáo khoảng ngày: biểu đồ doanh thu theo ngày, ngày cao nhất / thấp nhất / trung bình', 'Bảng tổng hợp trong app đổi sang cùng phong cách, vẫn bấm xem chi tiết từng ô', 'Excel Thị trường: tiệm cũ ghi Ảnh check-in, tiệm mới ghi Ảnh shop'],
             112: ['⭐ Đẩy mạnh sale: tích ở điểm bán → tạo ảnh hồ sơ cửa hàng (ảnh + thông tin + doanh số + nhóm hàng + ghi chú) và gửi Zalo kèm ảnh cửa hàng; lọc Chỉ cửa hàng đẩy mạnh', 'Check-in "Đang đóng cửa": vẫn chụp ảnh và lưu check-in (báo cáo ghi ĐÓNG CỬA) nhưng tiệm vẫn tính chưa ghé, tự bỏ khỏi tuyến & gợi ý hôm nay, tự thêm ghi chú Đóng cửa'],
             111: ['Khách hàng / Thêm điểm bán: thêm SĐT 2 và nút + SĐT Zalo; bỏ ô Xã / Phường (dữ liệu cũ giữ nguyên)', 'Ghi chú riêng cho điểm bán (Đóng cửa, Sắp khai trương, Chuyển địa điểm, Hẹn quay lại hoặc gõ tự do), lưu danh sách có ngày giờ, hiện trên thẻ điểm bán', 'Thẻ điểm bán hiện lần mua gần nhất (ngày · giá trị · nhóm hàng) và số lần đã ghé'],
@@ -6801,7 +6797,7 @@
         function rpKpis(items, cols) {
             cols = cols || 3;
             const tile = it => { const v = String(it.v), fs = cols >= 3 ? (v.length > 10 ? 11 : v.length > 8 ? 12.5 : 14) : (v.length > 14 ? 12.5 : 14);
-                return `<div style="padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);min-width:0"><div style="font-size:8.5px;color:#94a3b8;font-weight:600;white-space:nowrap;overflow:hidden">${it.l}</div><div style="font-size:${fs}px;font-weight:900;color:${it.c || '#fff'};margin-top:2px;white-space:nowrap">${v}</div><div style="font-size:8px;color:#64748b;margin-top:1px;white-space:nowrap;overflow:hidden">${it.s || '&nbsp;'}</div></div>`; };
+                return `<div style="padding:7px 8px;border-radius:10px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);min-width:0"><div style="font-size:8.5px;line-height:13px;color:#94a3b8;font-weight:600;white-space:nowrap">${it.l}</div><div style="font-size:${fs}px;line-height:${Math.round(fs * 1.35)}px;font-weight:900;color:${it.c || '#fff'};margin-top:2px;white-space:nowrap">${v}</div><div style="font-size:8px;line-height:12px;color:#64748b;margin-top:1px;white-space:nowrap">${it.s || '&nbsp;'}</div></div>`; };
             return `<div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:6px;margin-bottom:8px">${items.map(tile).join('')}</div>`;
         }
         const rpPanel = (h, mb) => `<div style="padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);margin-bottom:${mb == null ? 8 : mb}px">${h}</div>`;
@@ -7172,20 +7168,22 @@
         function stxIndex() {   // chỉ số mua gần nhất + số lần ghé theo cửa hàng (tính lại khi dữ liệu đổi)
             const S = allSales(), C = allCheckins(), key = S.length + '|' + C.length + '|' + (db.stores || []).length;
             if (STX && STX.key === key) return STX;
-            const last = {}, vis = {}, byName = {}; (db.stores || []).forEach(st => { byName[normTxt(st.name || '')] = String(st.id); });
+            const last = {}, vis = {}, byName = {}, max = {}, cnt = {}; (db.stores || []).forEach(st => { byName[normTxt(st.name || '')] = String(st.id); });
             const sid = h => h.storeId != null ? String(h.storeId) : byName[normTxt(h.storeName || '')];
-            S.forEach(h => { const k = sid(h); if (!k) return; const t = recTs(h); if (!last[k] || t > last[k].t) last[k] = { t, h }; });
+            S.forEach(h => { const k = sid(h); if (!k) return; const t = recTs(h), v = saleNet(h); if (!last[k] || t > last[k].t) last[k] = { t, h }; cnt[k] = (cnt[k] || 0) + 1; if (!max[k] || v > max[k].v) max[k] = { v, h }; });   // Bản 114: đơn lớn nhất
             C.forEach(h => { if (h.closed) return; const k = sid(h); if (k) vis[k] = (vis[k] || 0) + 1; });
-            STX = { key, last, vis }; return STX;
+            STX = { key, last, vis, max, cnt }; return STX;
         }
-        function storeExtraHtml(s) {
-            const X = stxIndex(), k = String(s.id), L = X.last[k], v = X.vis[k] || 0, notes = (s.notes || []).slice(-2).reverse();
-            let buy = '';
-            if (L) { const g = [...new Set(saleItemsOf(L.h).map(i => { const w = whGroupOf(i.name); return w === 'Khác' ? i.name : w; }))].slice(0, 3).join(', ');
-                buy = `<div class="text-[11px] mt-1 opacity-85"><i class="fa-solid fa-bag-shopping mr-1 text-amber-500"></i>Mua gần nhất ${escHtml(dayKeyOf(L.h.time))}: <b class="text-amber-500">${fmtVnd(saleNet(L.h))}</b>${g ? ' · ' + escHtml(g.toLowerCase()) : ''}</div>`; }
-            else buy = '<div class="text-[11px] mt-1 opacity-60"><i class="fa-solid fa-bag-shopping mr-1"></i>Chưa mua lần nào</div>';
-            return buy + `<div class="text-[11px] mt-0.5 opacity-75"><i class="fa-solid fa-person-walking mr-1 text-emerald-400"></i>Đã ghé ${v} lần</div>`
-                + `<div class="mt-1.5 flex flex-wrap items-center gap-1">${notes.map(n => `<span class="text-[10.5px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/30">📝 ${escHtml(n.t)}</span>`).join('')}<button type="button" onclick="noteOpen('${escHtml(k)}')" class="text-[10.5px] px-2 py-0.5 rounded-full border border-dashed border-theme-border font-semibold">${(s.notes || []).length ? 'Ghi chú (' + s.notes.length + ')' : '+ Ghi chú'}</button></div>`;
+        function storeExtraHtml(s) {   // Bản 114: 3 ô Mua gần nhất · Đơn lớn nhất · Đã ghé + ghi chú
+            const X = stxIndex(), k = String(s.id), L = X.last[k], M = X.max[k], v = X.vis[k] || 0, c = X.cnt[k] || 0, notes = (s.notes || []).slice(-2).reverse();
+            const dk = h => { const d = dayKeyOf(h.time) || ''; return d.replace(/^(\d+)\/(\d+)\/(\d+)$/, (_, a, b, y) => a.padStart(2, '0') + '/' + b.padStart(2, '0') + '/' + y); };
+            const g = L ? [...new Set(saleItemsOf(L.h).map(i => { const w = whGroupOf(i.name); return w === 'Khác' ? i.name : w; }))].slice(0, 3).join(', ').toLowerCase() : '';
+            const box = (l, v, sub, cls) => `<div class="min-w-0 p-2 rounded-xl bg-theme-input border border-theme-border"><div class="text-[9.5px] font-bold uppercase opacity-55 tracking-wide truncate">${l}</div><div class="text-[13px] font-extrabold whitespace-nowrap truncate ${cls || ''}">${v}</div><div class="text-[10px] opacity-65 truncate">${sub || '&nbsp;'}</div></div>`;
+            return `<div class="grid gap-1.5 mx-3.5 mt-2.5" style="grid-template-columns:1.2fr 1.1fr .8fr">`
+                + (L ? box('Mua gần nhất', fmtVnd(saleNet(L.h)), escHtml(dk(L.h)) + (g ? ' · ' + escHtml(g) : ''), 'text-amber-500') : box('Mua gần nhất', 'Chưa mua', '', 'opacity-50'))
+                + (M ? box('Đơn lớn nhất', fmtVnd(M.v), escHtml(dk(M.h))) : box('Đơn lớn nhất', '—', '', 'opacity-50'))
+                + box('Đã ghé', v + ' lần', c + ' đơn', 'text-emerald-500') + `</div>`
+                + `<div class="mx-3.5 mt-2 flex flex-wrap items-center gap-1">${notes.map(n => `<span class="text-[10.5px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/30">📝 ${escHtml(n.t)}</span>`).join('')}<button type="button" onclick="noteOpen('${escHtml(k)}')" class="text-[10.5px] px-2 py-0.5 rounded-full border border-dashed border-theme-border font-semibold">${(s.notes || []).length ? 'Ghi chú (' + s.notes.length + ')' : '+ Ghi chú'}</button></div>`;
         }
         const NOTE_QUICK = ['Đóng cửa', 'Sắp khai trương', 'Chuyển địa điểm', 'Hẹn quay lại', 'Chủ đi vắng'];
         function noteOpen(id) {
