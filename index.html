@@ -1701,7 +1701,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 117<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 118<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -2598,6 +2598,7 @@
                     ${revRangeBox(mine, allN, allC, firstStr)}
                 </div>
                 ${revChipsHtml()}
+                ${admin ? payBarHtml() : ''}
                 ${revTodayHtml(mine, admin, u)}
                 ${past.length ? `<details class="text-xs"><summary class="cursor-pointer font-semibold opacity-75 flex items-center gap-1.5"><i class="fa-solid fa-chevron-down text-[10px]"></i>Doanh thu 7 ngày gần nhất</summary>
                     <div class="mt-2 space-y-1">${past.map(([k, v]) => `<div class="flex justify-between gap-2 p-2 rounded-lg bg-theme-input"><span>${k} · ${v.c} đơn</span><span>Gross ${fmtVnd(v.g)} · <b class="text-amber-500">Net ${fmtVnd(v.n)}</b></span></div>`).join('')}</div></details>` : ''}
@@ -4480,8 +4481,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 117;
+        const APP_VER = 118;
         const APP_NOTES = {
+            118: ['Phải nộp (TM) cộng dồn cả tiền mặt các ngày trước chưa chốt nộp (tính từ mốc 02/12/2026 – ngày 01/12 đã chốt, đổi được trong Chốt nộp tiền)', 'Nút Chốt nộp tiền đưa ra ngoài: đầu bảng Báo cáo và ô Doanh thu ở tab Điểm bán'],
             117: ['Nộp công ty chỉ tính TIỀN MẶT – đơn chuyển khoản tính là đã vào TK công ty', 'Bấm số điện thoại ở điểm bán: Gọi / Gọi số 2 / Mở Zalo', 'Nút Về công ty (Bản đồ & cuối lộ trình): cảnh báo tiệm chưa ghé ở cụm đang đứng + cụm lân cận 5 km, ước tính km về & quay lại', 'Tiệm tạo mới tính là đã ghé hôm nay (không cần check-in) và +1 lần ghé', 'Thời gian check-in tối thiểu cho phép dưới 1 phút (0,5 = 30 giây; 0 = không chờ)'],
             116: ['Lịch ghé thăm: lộ trình chuẩn chia theo ngày (mỗi ngày Công ty → khu vực → về Công ty, tối đa số tiệm/ngày trong Cài đặt), giữ cố định cho các vòng sau, tiệm mới tự xếp vào ngày gần nhất', 'Xem các ngày đã đi trong vòng (tiệm, km, đơn, doanh thu) và nút Tiếp tục ghé thăm theo lịch trình → nạp vào lộ trình hôm nay ở tab Điểm bán'],
             115: ['Điểm bán: 3 cách xem – Theo lộ trình hôm nay (xếp đúng thứ tự đi, chia chặng, tiệm tiếp theo, nút Maps) · Gần tôi · Tên A–Z', 'Nút Trả hàng hẹn: các tiệm có đơn đặt chờ trả (đến hạn lên đầu), Chỉ đường, Trả hàng, thêm tiệm đến hạn vào lộ trình hôm nay', 'Cài đặt: Vị trí công ty (lấy GPS hiện tại) và Số tiệm mỗi ngày (mặc định 30)'],
@@ -5066,8 +5068,9 @@
             (db.stockLog || []).filter(l => l.ts >= a && l.ts < b && STOCK_ADJ_TYPES.includes(l.type)).forEach(l => { const p = db.productsMaster.find(x => String(x.id) === String(l.productId)), k = p ? p.name : l.productName; adj[k] = (adj[k] || 0) + (Number(l.delta) || 0); });
             const invNames2 = [...new Set(invNames.concat(Object.keys(ret)))].sort((x, y) => x.localeCompare(y, 'vi'));
             const inv = invNames2.map(n => { const o = { n, imp: imp[n] || 0, stock: stockOf(n), sold: sold[n] || 0, ret: ret[n] || 0, adj: adj[n] || 0 }; o.lech = o.stock - (o.imp - o.sold - o.ret + o.adj); return o; });
+            const OW = owedCash(b), OWc = OW.list.filter(h => parseDayKey(dayKeyOf(h.time)) < a);   // Bản 118: tiền mặt chưa nộp cộng dồn
             const pIdx = payoutIndex(), paidOf = h => payoutOf(h, pIdx), paidSum = sales.filter(h => !saleIsCK(h) && paidOf(h)).reduce((s, h) => s + saleNet(h), 0);   // Bản 71 · Bản 117: chỉ tiền mặt phải nộp, CK đã vào TK công ty
-            return { revOf: rv, paidOf, paidSum, paidN: sales.filter(h => !saleIsCK(h) && paidOf(h)).length, unpaidSum: sales.filter(h => !saleIsCK(h)).reduce((s, h) => s + saleNet(h), 0) - paidSum, unpaidN: sales.filter(h => !saleIsCK(h) && !paidOf(h)).length, a, b, label: rpFrom === rpTo ? isoToVN(rpFrom) : isoToVN(rpFrom) + ' → ' + isoToVN(rpTo), sales, checks, gross, net, disc: gross - net, ck, tm, ckSum: ck.reduce((s, h) => s + saleNet(h), 0), tmSum: tm.reduce((s, h) => s + saleNet(h), 0), added: (db.stores || []).filter(created), stores, withO, noO, rev, noOwner: stores.filter(s => storeNoOwner(s)), war, warQty: war.reduce((s, w) => s + (Number(w.qty) || 0), 0), ranked, unsold, never, slow, totalSold, inv };
+            return { revOf: rv, owedList: OW.list, owedSum: OW.sum, owedN: OW.list.length, carrySum: OWc.reduce((x, h) => x + saleNet(h), 0), carryN: OWc.length, paidOf, paidSum, paidN: sales.filter(h => !saleIsCK(h) && paidOf(h)).length, unpaidSum: sales.filter(h => !saleIsCK(h)).reduce((s, h) => s + saleNet(h), 0) - paidSum, unpaidN: sales.filter(h => !saleIsCK(h) && !paidOf(h)).length, a, b, label: rpFrom === rpTo ? isoToVN(rpFrom) : isoToVN(rpFrom) + ' → ' + isoToVN(rpTo), sales, checks, gross, net, disc: gross - net, ck, tm, ckSum: ck.reduce((s, h) => s + saleNet(h), 0), tmSum: tm.reduce((s, h) => s + saleNet(h), 0), added: (db.stores || []).filter(created), stores, withO, noO, rev, noOwner: stores.filter(s => storeNoOwner(s)), war, warQty: war.reduce((s, w) => s + (Number(w.qty) || 0), 0), ranked, unsold, never, slow, totalSold, inv };
         }
         // ===== Bản 87: bấm 1 sản phẩm trong bảng Nhập–Bán–Trả–Tồn → lịch sử bán cho từng cửa hàng =====
         let RP_INV_NAMES = [], rpHist = { i: -1, all: false, pick: false, sel: new Set(), list: [] };
@@ -5189,6 +5192,7 @@
                     <div class="relative text-[26px] font-black leading-tight tracking-tight">${f(D.net)} đ</div>
                     <div class="relative flex flex-wrap gap-x-3 text-[11px] font-bold mt-0.5"><span>Gross ${f(D.gross)} đ</span>${dl ? `<span>${dl}</span>` : ''}<span>${D.sales.length} đơn</span></div>
                 </button>
+                ${isAdminU() ? `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl" style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.35)"><div class="min-w-0"><div class="text-[10.5px]" style="color:#94a3b8">💵 Tiền mặt phải nộp công ty</div><div class="font-extrabold text-[15px]" style="color:${D.owedN ? '#fda4af' : '#6ee7b7'}">${f(D.owedSum)} đ <span class="text-[10.5px] font-semibold" style="color:#94a3b8">· ${D.owedN} đơn${D.carryN ? ' · gồm ' + f(D.carrySum) + ' đ ngày trước' : ''}</span></div></div><button type="button" onclick="openPayout(true)" class="shrink-0 px-3 h-10 rounded-xl text-xs font-bold" style="background:#f59e0b;color:#111827"><i class="fa-solid fa-sack-dollar mr-1"></i>Chốt nộp tiền</button></div>` : ''}
                 <div class="px-0.5"><div class="flex h-2 rounded-full overflow-hidden" style="background:#1e293b"><div style="width:${tot ? pc : 0}%;background:#38bdf8"></div><div style="width:${tot ? 100 - pc : 0}%;background:#34d399"></div></div>
                     <div class="flex justify-between text-[10px] font-bold mt-1"><span style="color:#38bdf8">● CK ${tot ? pc : 0}%</span><span style="color:#34d399">● TM ${tot ? 100 - pc : 0}%</span></div></div>
                 <div class="grid grid-cols-2 gap-2">
@@ -5198,12 +5202,12 @@
                 ${B('added', '🆕 Cửa hàng đã thêm', D.added.length, '#6ee7b7')}${B('withO', '✅ Phát sinh đơn', D.withO.length, '#fcd34d')}
                 ${B('noO', '⏳ Chưa lấy hàng', D.noO.length, '#fda4af')}${B('noOwner', '👤 Chưa gặp chủ', D.noOwner.length, '#fda4af')}
                 ${B('war', '🛠 Bảo hành', D.warQty + ' cái', '#c4b5fd')}${B('ck', '🏦 CK vào TK công ty', f(D.ckSum) + ' đ', '#7dd3fc', D.ck.length + ' đơn')}
-                ${B('paid', '✔ Đã nộp (tiền mặt)', f(D.paidSum) + ' đ', '#6ee7b7', D.paidN + ' đơn')}${B('unpaid', '⏳ Còn phải nộp (TM)', f(D.unpaidSum) + ' đ', D.unpaidN ? '#fda4af' : '#6ee7b7', D.unpaidN + ' đơn')}
+                ${B('paid', '✔ Đã nộp (tiền mặt)', f(D.paidSum) + ' đ', '#6ee7b7', D.paidN + ' đơn')}${B('unpaid', '⏳ Phải nộp (TM)', f(D.owedSum) + ' đ', D.owedN ? '#fda4af' : '#6ee7b7', D.carryN ? 'gồm ' + f(D.carrySum) + ' đ ngày trước' : D.owedN + ' đơn')}
                 </div></div>`;
         }
         function rpDet(k) {
-            const D = RPQ || rpQuickData(), f = rpFmt, T = { all: 'Tất cả đơn', net: 'Tất cả đơn (Net)', ck: '🏦 Đơn chuyển khoản', tm: '💵 Đơn tiền mặt', disc: 'Đơn có chiết khấu', paid: 'Đơn tiền mặt đã nộp công ty', unpaid: 'Đơn tiền mặt còn phải nộp', added: 'Cửa hàng đã thêm', withO: 'Cửa hàng phát sinh đơn', noO: 'Cửa hàng chưa lấy hàng', noOwner: 'Cửa hàng chưa gặp chủ', war: 'Bảo hành', sold: 'Sản phẩm bán ra' };
-            const bills = { all: D.sales, net: D.sales, ck: D.ck, tm: D.tm, disc: D.sales.filter(h => saleGross(h) - saleNet(h) > 0), paid: D.sales.filter(h => !saleIsCK(h) && D.paidOf(h)), unpaid: D.sales.filter(h => !saleIsCK(h) && !D.paidOf(h)) }[k];
+            const D = RPQ || rpQuickData(), f = rpFmt, T = { all: 'Tất cả đơn', net: 'Tất cả đơn (Net)', ck: '🏦 Đơn chuyển khoản', tm: '💵 Đơn tiền mặt', disc: 'Đơn có chiết khấu', paid: 'Đơn tiền mặt đã nộp công ty', unpaid: 'Tiền mặt phải nộp (cộng dồn các ngày chưa chốt)', added: 'Cửa hàng đã thêm', withO: 'Cửa hàng phát sinh đơn', noO: 'Cửa hàng chưa lấy hàng', noOwner: 'Cửa hàng chưa gặp chủ', war: 'Bảo hành', sold: 'Sản phẩm bán ra' };
+            const bills = { all: D.sales, net: D.sales, ck: D.ck, tm: D.tm, disc: D.sales.filter(h => saleGross(h) - saleNet(h) > 0), paid: D.sales.filter(h => !saleIsCK(h) && D.paidOf(h)), unpaid: D.owedList }[k];
             let head = '', body = '', tools = '';
             if (bills) {
                 const L = bills.slice().sort((a, b) => recTs(b) - recTs(a)), sum = L.reduce((a, h) => a + saleNet(h), 0);
@@ -5253,7 +5257,7 @@
                     { l: '🏦 Chuyển khoản', v: rpFmt(D.ckSum), s: D.ck.length + ' đơn', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(D.tmSum), s: D.tm.length + ' đơn', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(D.disc), s: dc + ' đơn', c: D.disc ? '#fda4af' : '#fff' },
                     { l: '🆕 Đã thêm', v: D.added.length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '✅ Phát sinh đơn', v: D.withO.length, s: 'cửa hàng', c: '#fcd34d' }, { l: '📦 Bán ra', v: D.totalSold, s: 'sản phẩm' },
                     { l: '⏳ Chưa lấy hàng', v: D.noO.length, s: 'cửa hàng', c: '#fda4af' }, { l: '👤 Chưa gặp chủ', v: D.noOwner.length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: D.warQty, s: 'cái', c: '#c4b5fd' }]));
-                blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(D.unpaidSum), s: D.unpaidN + ' đơn TM', c: D.unpaidN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(D.paidSum), s: D.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(D.ckSum), s: D.ck.length + ' đơn', c: '#7dd3fc' }]));
+                blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(D.owedSum), s: D.carryN ? 'gồm ' + rpFmt(D.carrySum) + ' trước' : D.owedN + ' đơn TM', c: D.owedN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(D.paidSum), s: D.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(D.ckSum), s: D.ck.length + ' đơn', c: '#7dd3fc' }]));
                 blocks.push(rpPayBar(D.ck.length, D.ckSum, D.tm.length, D.tmSum));
                 blocks.push(RP_BREAK);
                 const ch = rpDayChart(D); if (ch) blocks.push(rpTitleHtml('📈 Xu hướng doanh thu') + ch);
@@ -5284,7 +5288,7 @@
                 L.forEach(h => { const d = dayKeyOf(h.time); if (d !== day) { day = d; const g = L.filter(x => dayKeyOf(x.time) === d); out.push(rpLine(`<b style="color:#fbbf24">📅 ${escHtml(d)}: ${g.length} đơn • ${rpFmt(g.reduce((a, x) => a + saleNet(x), 0))} đ</b>`)); }
                     const po = D.paidOf(h);
                     out.push(rpLine(`• ${escHtml(String(h.time).split(' ')[0].slice(0, 5))} ${escHtml(h.storeName)} <span style="opacity:.75">(${escHtml(users.get(h.username) || h.username || '')})</span> • ${saleIsCK(h) ? '<span style="color:#60a5fa">CK</span>' : '<span style="color:#34d399">TM</span>'} <b>${rpFmt(saleNet(h))} đ</b><br><span style="font-weight:700;color:${po || saleIsCK(h) ? (saleIsCK(h) && !po ? '#7dd3fc' : '#34d399') : '#fda4af'}">${po ? escHtml(payoutText(po)) : saleIsCK(h) ? '🏦 CK đã vào TK công ty' : '⏳ Chưa nộp công ty'}</span>`)); });
-                rpSection(`🧾 Đơn hàng & nộp công ty (${D.sales.length} đơn • đã nộp ${rpFmt(D.paidSum)} đ • còn ${rpFmt(D.unpaidSum)} đ)`, out, 'Không có đơn trong kỳ.').forEach(b => blocks.push(b));
+                rpSection(`🧾 Đơn hàng & nộp công ty (${D.sales.length} đơn • đã nộp ${rpFmt(D.paidSum)} đ • phải nộp cộng dồn ${rpFmt(D.owedSum)} đ)`, out, 'Không có đơn trong kỳ.').forEach(b => blocks.push(b));
             }
             return blocks;
         }
@@ -5402,10 +5406,23 @@
         function payoutOf(h, idx) { const a = idx.get('s:' + recSig('sales', h)); if (a) return { p: a.p, diff: 0 }; const b = idx.get('k:' + saleKeyOf(h)); return b ? { p: b.p, diff: saleNet(h) - (Number(b.x.n) || 0) } : null; }
         const payoutText = po => '✓ Đã thanh toán về công ty ' + String(po.p.at || '').split(' ')[1] + (po.p.receiver ? ' – người nhận: ' + po.p.receiver : '') + (po.diff ? ' • đơn sửa sau khi nộp, chênh ' + (po.diff > 0 ? '+' : '') + rpFmt(po.diff) + ' đ' : '');
         let poFrom = '', poTo = '', poSkip = new Set(), poAmt = null;
-        function openPayout() {
+        // ===== Bản 118: tiền mặt phải nộp cộng dồn =====
+        function payStartIso() { const v = db.settings && db.settings.payStart; return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '2026-12-02'; }   // 01/12 đã chốt nộp
+        function isoOfDayKey(k) { const m = String(k || '').match(/^(\d+)\/(\d+)\/(\d+)$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : invTodayIso(); }
+        function owedCash(untilTs) {   // đơn TIỀN MẶT chưa chốt nộp, từ mốc đến trước untilTs
+            const a = isoToTs(payStartIso()), idx = payoutIndex();
+            const list = allSales().filter(h => { if (saleIsCK(h) || !rptMine(h) || payoutOf(h, idx)) return false; const k = dayKeyOf(h.time); if (!k) return false; const x = parseDayKey(k); return x >= a && x < untilTs; }).sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0));
+            return { list, sum: list.reduce((t, h) => t + saleNet(h), 0) };
+        }
+        function payBarHtml() {
+            const O = owedCash(Date.now() + 864e5), t0 = parseDayKey(todayVN()), old = O.list.filter(h => parseDayKey(dayKeyOf(h.time)) < t0), os = old.reduce((t, h) => t + saleNet(h), 0);
+            return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${O.list.length ? 'bg-rose-500/10 border-rose-500/35' : 'bg-emerald-500/10 border-emerald-500/30'}"><div class="min-w-0"><div class="text-[11px] opacity-70">💵 Tiền mặt phải nộp công ty</div><div class="font-extrabold text-base ${O.list.length ? 'text-rose-400' : 'text-emerald-500'}">${fmtVnd(O.sum)}</div><div class="text-[11px] opacity-70">${O.list.length} đơn${old.length ? ' · gồm ' + fmtVnd(os) + ' các ngày trước' : ''}</div></div><button type="button" onclick="openPayout(true)" class="shrink-0 px-3 h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-sack-dollar mr-1"></i>Chốt nộp tiền</button></div>`;
+        }
+        function openPayout(fresh) {
             if (!isAdminU()) { alert('Chỉ admin được chốt nộp tiền công ty.'); return; }
-            if (!poTo) poTo = invTodayIso();
-            if (!poFrom) { const idx = payoutIndex(), un = allSales().filter(h => !payoutOf(h, idx)).map(h => recTs(h) || 0).filter(Boolean); const t = un.length ? Math.min(...un) : Date.now(); const q = vnParts(new Date(t)); poFrom = `${q.y}-${String(q.m).padStart(2, '0')}-${String(q.d).padStart(2, '0')}`; }
+            if (!poTo || fresh) poTo = invTodayIso();
+            if (fresh) { const L = owedCash(Date.now() + 864e5).list; poFrom = L.length ? isoOfDayKey(dayKeyOf(L[0].time)) : invTodayIso(); }
+            if (!poFrom) { const idx = payoutIndex(), un = allSales().filter(h => !saleIsCK(h) && !payoutOf(h, idx)).map(h => recTs(h) || 0).filter(Boolean); const t = un.length ? Math.min(...un) : Date.now(); const q = vnParts(new Date(t)); poFrom = `${q.y}-${String(q.m).padStart(2, '0')}-${String(q.d).padStart(2, '0')}`; }
             poSkip = new Set(); poAmt = null; let m = document.getElementById('payout-modal');
             if (!m) { m = document.createElement('div'); m.id = 'payout-modal'; m.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
             m.classList.remove('hidden'); payoutDraw();
@@ -5413,7 +5430,7 @@
         function payoutList() {
             if (poFrom > poTo) { const t = poFrom; poFrom = poTo; poTo = t; }
             const a = isoToTs(poFrom), b = isoToTs(poTo) + 864e5, idx = payoutIndex();
-            return allSales().filter(h => { const k = dayKeyOf(h.time); if (!k) return false; const x = parseDayKey(k); return x >= a && x < b && !saleIsCK(h) && !payoutOf(h, idx); }).sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0));
+            return allSales().filter(h => { const k = dayKeyOf(h.time); if (!k) return false; const x = parseDayKey(k); return x >= a && x >= isoToTs(payStartIso()) && x < b && !saleIsCK(h) && !payoutOf(h, idx); }).sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0));
         }
         function payoutDraw() {
             const m = document.getElementById('payout-modal'); if (!m) return;
@@ -5439,6 +5456,7 @@
                         <div class="p-2 rounded-xl bg-sky-500/10 border border-sky-500/30"><div class="opacity-80">Chuyển khoản</div><b class="text-sky-400 text-sm">${ck.length} bill • ${rpFmt(sum(ck))} đ</b></div>
                         <div class="col-span-2 p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-center"><div class="opacity-80">Tổng tiền mặt phải nộp (${pick.length}/${list.length} đơn chưa nộp đang chọn · đơn CK đã vào TK công ty)</div><b class="text-amber-500 text-base">${rpFmt(tot)} đ</b></div>
                     </div>
+                    <label class="block font-semibold opacity-80">Tính tiền mặt phải nộp từ ngày (mốc)<input type="date" value="${payStartIso()}" max="${invTodayIso()}" onchange="if(this.value){db.settings.payStart=this.value; saveData(); payoutDraw();}" class="${inp}"></label>
                     <div class="grid grid-cols-2 gap-2 font-semibold">
                         <label class="col-span-2">Người nhận (bắt buộc)<input id="po-receiver" list="po-rcv-list" value="${escHtml(rcv != null ? rcv : '')}" placeholder="VD: Kế toán công ty" class="${inp}"><datalist id="po-rcv-list">${rcvList.map(r => `<option value="${escHtml(r)}">`).join('')}</datalist></label>
                         <label>Số tiền thực nộp (đ)<input id="po-amount" type="number" inputmode="numeric" value="${poAmt != null && poAmt !== '' ? escHtml(poAmt) : tot}" oninput="poAmt=this.value" class="${inp}"></label>
@@ -5466,7 +5484,7 @@
             const u = getCurrentUser();
             payouts().push({ id: newRecId(), at: vnNowStr(), ts: Date.now(), by: u ? u.username : '', from: poFrom, to: poTo, receiver, note: (document.getElementById('po-note').value || '').trim(), amount, total, tm: sum(tm), ck: sum(ck), count: list.length,
                 sales: list.map(h => ({ k: saleKeyOf(h), s: recSig('sales', h), n: saleNet(h) })) });
-            saveData(); poSkip = new Set(); poAmt = null; payoutDraw();
+            saveData(); poSkip = new Set(); poAmt = null; payoutDraw(); try { if (document.getElementById('rp-quick')) { RPQ = null; rpQuickRender(); } if (currentTab === 'stores') render(); } catch (e) { }
         }
         function payoutDel(id) {
             const l = payouts(), i = l.findIndex(p => p.id === id); if (i < 0) return;
@@ -5484,7 +5502,7 @@
                 xlTitle(s1, 'BÁO CÁO TỔNG HỢP • ' + D.label, 2); xlHead(s1, ['Chỉ tiêu', 'Giá trị']);
                 [['Tổng doanh thu Gross (đ)', D.gross, 'FFFEF3C7'], ['Tổng doanh thu Net (đ)', D.net, 'FFFDE68A'], ['Tổng chiết khấu (đ)', D.disc, 'FFFFE4E6'], ['Tổng số đơn', D.sales.length], ['Số đơn chuyển khoản', D.ck.length, 'FFDBEAFE'], ['Tiền chuyển khoản (đ)', D.ckSum, 'FFDBEAFE'], ['Số đơn tiền mặt', D.tm.length, 'FFD1FAE5'], ['Tiền mặt (đ)', D.tmSum, 'FFD1FAE5'], ['Cửa hàng đã thêm', D.added.length], ['Cửa hàng đã phát sinh đơn', D.withO.length, 'FFD1FAE5'], ['Cửa hàng chưa lấy hàng', D.noO.length, 'FFFFE4E6'], ['Cửa hàng chưa gặp chủ', D.noOwner.length, 'FFFFE4E6'], ['Tổng số lượng bảo hành', D.warQty], ['Tổng SL sản phẩm bán ra', D.totalSold]]
                     .forEach(r => xlRow(s1, [r[0], r[1]], { num: [2], fill: r[2], bold: !!r[2] }));
-                xlRow(s1, ['CK đã vào TK công ty (đ) – ' + D.ck.length + ' đơn', D.ckSum], { num: [2], fill: 'FFE0F2FE', bold: true }); xlRow(s1, ['Tiền mặt đã nộp công ty (đ)', D.paidSum], { num: [2], fill: 'FFD1FAE5', bold: true }); xlRow(s1, ['Tiền mặt còn phải nộp (đ) – ' + D.unpaidN + ' đơn', D.unpaidSum], { num: [2], fill: D.unpaidN ? 'FFFFE4E6' : 'FFD1FAE5', bold: true });
+                xlRow(s1, ['CK đã vào TK công ty (đ) – ' + D.ck.length + ' đơn', D.ckSum], { num: [2], fill: 'FFE0F2FE', bold: true }); xlRow(s1, ['Tiền mặt đã nộp công ty (đ)', D.paidSum], { num: [2], fill: 'FFD1FAE5', bold: true }); xlRow(s1, ['Tiền mặt phải nộp cộng dồn (đ) – ' + D.owedN + ' đơn' + (D.carryN ? ' (gồm ' + D.carryN + ' đơn ngày trước)' : ''), D.owedSum], { num: [2], fill: D.unpaidN ? 'FFFFE4E6' : 'FFD1FAE5', bold: true });
                 const s2 = wb.addWorksheet('Cửa hàng'); [6, 30, 16, 36, 18, 18].forEach((w, i) => s2.getColumn(i + 1).width = w);
                 xlTitle(s2, 'DANH SÁCH CỬA HÀNG • ' + D.label, 6); xlHead(s2, ['STT', 'Cửa hàng', 'SĐT', 'Mục quan tâm', 'Đã phát sinh (đ)', 'Tình trạng']);
                 D.withO.forEach((s, i) => xlRow(s2, [i + 1, stName(s), s.phone || '', (s.interests || []).join(', '), D.revOf(s), storeNoOwner(s) ? 'Không gặp chủ' : 'Đã có đơn'], { num: [5], fill: 'FFD1FAE5' }));
@@ -6970,7 +6988,7 @@
                     { l: '🏦 Chuyển khoản', v: rpFmt(sum(ck)), s: ck.length + ' bill', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(sum(tm)), s: tm.length + ' bill', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(g - n), s: dc + ' bill', c: g - n ? '#fda4af' : '#fff' },
                     { l: '🏪 Đã ghé', v: visits, s: 'cửa hàng' }, { l: '🆕 Thêm mới', v: (db.stores || []).filter(addedToday).length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '📦 Bán ra', v: qty, s: 'sản phẩm' }]));
                 blocks.push(rpKpis([{ l: '✅ Đã bán hàng', v: soldSet.size, s: 'cửa hàng', c: '#fcd34d' }, { l: '⏳ Ghé chưa bán', v: [...visitSet].filter(x => !soldSet.has(x)).length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: war.reduce((a, w) => a + (Number(w.qty) || 0), 0), s: 'cái', c: '#c4b5fd' }]));
-                if (Q) blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(Q.unpaidSum), s: Q.unpaidN + ' đơn TM', c: Q.unpaidN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(Q.paidSum), s: Q.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(Q.ckSum), s: Q.ck.length + ' đơn', c: '#7dd3fc' }]));
+                if (Q) blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(Q.owedSum), s: Q.carryN ? 'gồm ' + rpFmt(Q.carrySum) + ' trước' : Q.owedN + ' đơn TM', c: Q.owedN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(Q.paidSum), s: Q.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(Q.ckSum), s: Q.ck.length + ' đơn', c: '#7dd3fc' }]));
                 blocks.push(rpPayBar(ck.length, sum(ck), tm.length, sum(tm)));
                 if (Q) blocks.push(rpTopBars(Q.ranked, 5));
             }
