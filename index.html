@@ -1701,7 +1701,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 116<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 117<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -2020,8 +2020,8 @@
             filteredStores.forEach(s => { s.calculatedDistance = calculateDistance(currentLivePos.lat, currentLivePos.lng, s.lat, s.lng); });
             
             filteredStores.sort((a, b) => {
-                const aVisited = (a.lastVisitDate === todayStr && a.visited === true);
-                const bVisited = (b.lastVisitDate === todayStr && b.visited === true);
+                const aVisited = visitedToday(a);
+                const bVisited = visitedToday(b);
                 if (aVisited && !bVisited) return 1;
                 if (!aVisited && bVisited) return -1;
                 return a.calculatedDistance - b.calculatedDistance;
@@ -2031,7 +2031,7 @@
             if (storeView === 'az') filteredStores.sort((a, b) => String(a.name || '').replace(/^#\d+\s*/, '').localeCompare(String(b.name || '').replace(/^#\d+\s*/, ''), 'vi'));
             if (RV && RV.ok) { filteredStores = RV.stores; filteredStores.forEach(s => { s.calculatedDistance = calculateDistance(currentLivePos.lat, currentLivePos.lng, s.lat, s.lng); }); }
 
-            const requiredMins = db.settings?.requiredMinutes || 5;
+            const requiredMins = reqMinsOf();
             const dupG = dupNameGroups();   // Bản 72
 
             return `
@@ -2095,14 +2095,14 @@
                             const canCheckin = isPcMode() || (storeHasCoords(s) && Math.max(0, distance - Math.min(currentGpsAccuracy || 0, 30)) <= (db.settings?.checkinRadius || 50));
                             const googleMapUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=driving`;
                             
-                            const isTodayVisited = s.lastVisitDate === todayStr && s.visited === true;
+                            const isTodayVisited = visitedToday(s), isNewToday = addedToday(s) && !(s.lastVisitDate === todayStr && s.visited === true);
                             const isCheckedIn = !!s.checkinTime && !isTodayVisited;
                             
                             let rawElapsedSec = isCheckedIn ? Math.floor((Date.now() - s.checkinTime) / 1000) : 0;
                             if (rawElapsedSec < 0 || rawElapsedSec > 86400) rawElapsedSec = 0;
                             
                             const elapsedMinutes = Math.floor(rawElapsedSec / 60);
-                            const requiredSeconds = requiredMins * 60;
+                            const requiredSeconds = Math.round(requiredMins * 60);
                             const remainingSeconds = Math.max(0, requiredSeconds - rawElapsedSec);
                             const canCheckout = remainingSeconds === 0;
 
@@ -2119,16 +2119,16 @@
                                                 <h3 class="font-extrabold text-[15px] sm:text-base leading-snug break-words min-w-0">${escHtml(stName(s))}</h3>
                                                 <div class="shrink-0 flex flex-col items-end">
                                                     <span id="cd-badge-${s.id}" class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${isTodayVisited?'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40':isCheckedIn?'bg-blue-500/20 text-blue-400 border border-blue-500/30 animate-pulse':'bg-amber-500/15 text-amber-500 border border-amber-500/40'}">
-                                                        ${isTodayVisited?'<i class="fa-solid fa-check mr-1"></i> Đã ghé thăm':isCheckedIn?`Đang làm việc (${elapsedMinutes}p)`:'Chưa ghé'}
+                                                        ${isTodayVisited?(isNewToday ? '<i class="fa-solid fa-check mr-1"></i> Tạo mới · đã ghé' : '<i class="fa-solid fa-check mr-1"></i> Đã ghé thăm'):isCheckedIn?`Đang làm việc (${elapsedMinutes}p)`:'Chưa ghé'}
                                                     </span>
-                                                    ${isTodayVisited && s.visitTimeStr ? `<span class="text-[10px] opacity-60 mt-1">${s.visitTimeStr}</span>` : ''}
+                                                    ${isTodayVisited && (s.visitTimeStr || isNewToday) ? `<span class="text-[10px] opacity-60 mt-1">${isNewToday ? new Date(Number(s.id)).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : s.visitTimeStr}</span>` : ''}
                                                 </div>
                                             </div>
                                             <div class="flex flex-wrap gap-1 mt-1.5">${s.scale ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/35 font-bold">${escHtml(s.scale)}</span>` : ''}${s.industry ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/35 font-bold">${escHtml(s.industry)}</span>` : ''}${s.relation ? `<span class="text-[10px] px-2 py-0.5 rounded-full ${/mới/i.test(s.relation) ? 'bg-violet-500/10 text-violet-400 border-violet-500/35' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/35'} border font-bold">${escHtml(relLabel(s.relation) || s.relation)}</span>` : ''}${s.push ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 border border-amber-500 font-bold">⭐ Đẩy mạnh</span>' : ''}${closedToday(s) ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40 font-bold"><i class="fa-solid fa-lock mr-1"></i>Đóng cửa hôm nay</span>' : ''}</div>
                                         </div>
                                     </div>
                                     <div class="px-3.5 space-y-1.5 text-[12.5px]">
-                                        <div class="flex gap-2"><i class="fa-solid fa-user w-3.5 text-center text-[11px] mt-[3px] opacity-60"></i><span class="min-w-0 break-words"><b>${escHtml(s.owner || 'N/A')}</b> · <a href="tel:${escHtml(s.phone || '')}" class="text-blue-400 font-semibold">${escHtml(s.phone || 'N/A')}</a>${s.phone2 ? ` · <a href="tel:${escHtml(s.phone2)}" class="text-blue-400 font-semibold">${escHtml(s.phone2)}</a>` : ''}${s.zalo ? ` · <a href="https://zalo.me/${escHtml(String(s.zalo).replace(/\D/g, ''))}" target="_blank" rel="noopener" class="text-sky-400 font-bold">Zalo ${escHtml(s.zalo)}</a>` : ''}</span></div>
+                                        <div class="flex gap-2"><i class="fa-solid fa-user w-3.5 text-center text-[11px] mt-[3px] opacity-60"></i><span class="min-w-0 break-words"><b>${escHtml(s.owner || 'N/A')}</b> · <button type="button" onclick="phoneSheet('${s.id}')" class="text-blue-400 font-semibold underline decoration-dotted">${escHtml(s.phone || 'N/A')}</button>${s.phone2 ? ` · <button type="button" onclick="phoneSheet('${s.id}')" class="text-blue-400 font-semibold underline decoration-dotted">${escHtml(s.phone2)}</button>` : ''}${s.zalo ? ` · <a href="https://zalo.me/${escHtml(String(s.zalo).replace(/\D/g, ''))}" target="_blank" rel="noopener" class="text-sky-400 font-bold">Zalo ${escHtml(s.zalo)}</a>` : ''}</span></div>
                                         <div class="flex gap-2"><i class="fa-solid fa-location-dot w-3.5 text-center text-[11px] mt-[3px] text-amber-500"></i><span class="min-w-0 break-words opacity-90">${escHtml([s.address, s.ward, s.district, s.city].filter(Boolean).join(', ')) || '--'} <span class="font-mono text-[10px] opacity-50 whitespace-nowrap">· GPS ${s.lat == null ? '--' : Number(s.lat).toFixed(5)}, ${s.lng == null ? '--' : Number(s.lng).toFixed(5)}</span></span></div>
                                         ${(s.interests && s.interests.length) ? `<div class="flex gap-2 text-sky-400"><i class="fa-solid fa-heart w-3.5 text-center text-[11px] mt-[3px]"></i><span class="min-w-0 break-words">Quan tâm: ${s.interests.map(escHtml).join(', ')}</span></div>` : ''}
                                     </div>
@@ -2137,7 +2137,7 @@
                                     ${isCheckedIn && !isTodayVisited ? `
                                         <div class="mx-3.5 mt-2.5 bg-blue-950/60 border border-blue-800/60 p-3 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-blue-200">
                                             <div class="space-y-0.5">
-                                                <div class="font-bold flex items-center"><i class="fa-solid fa-stopwatch mr-1.5 text-blue-400"></i> Đang đếm ngược thời gian tại điểm bán (Yêu cầu tối thiểu ${requiredMins} phút)</div>
+                                                <div class="font-bold flex items-center"><i class="fa-solid fa-stopwatch mr-1.5 text-blue-400"></i> Đang đếm ngược thời gian tại điểm bán (Yêu cầu tối thiểu ${minsTxt(requiredMins)})</div>
                                                 <div id="cd-text-${s.id}" class="opacity-75">${canCheckout ? 'Đã đủ thời gian! Bấm Checkout để kiểm tra GPS.' : `Còn lại: ${Math.floor(remainingSeconds/60)} phút ${remainingSeconds%60} giây`}</div>
                                             </div>
                                             <button id="cd-btn-${s.id}" onclick="doCheckout(${s.id})" ${canCheckout?'':'disabled'} class="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow transition ${canCheckout?'':'opacity-50 cursor-not-allowed'}">
@@ -4480,8 +4480,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 116;
+        const APP_VER = 117;
         const APP_NOTES = {
+            117: ['Nộp công ty chỉ tính TIỀN MẶT – đơn chuyển khoản tính là đã vào TK công ty', 'Bấm số điện thoại ở điểm bán: Gọi / Gọi số 2 / Mở Zalo', 'Nút Về công ty (Bản đồ & cuối lộ trình): cảnh báo tiệm chưa ghé ở cụm đang đứng + cụm lân cận 5 km, ước tính km về & quay lại', 'Tiệm tạo mới tính là đã ghé hôm nay (không cần check-in) và +1 lần ghé', 'Thời gian check-in tối thiểu cho phép dưới 1 phút (0,5 = 30 giây; 0 = không chờ)'],
             116: ['Lịch ghé thăm: lộ trình chuẩn chia theo ngày (mỗi ngày Công ty → khu vực → về Công ty, tối đa số tiệm/ngày trong Cài đặt), giữ cố định cho các vòng sau, tiệm mới tự xếp vào ngày gần nhất', 'Xem các ngày đã đi trong vòng (tiệm, km, đơn, doanh thu) và nút Tiếp tục ghé thăm theo lịch trình → nạp vào lộ trình hôm nay ở tab Điểm bán'],
             115: ['Điểm bán: 3 cách xem – Theo lộ trình hôm nay (xếp đúng thứ tự đi, chia chặng, tiệm tiếp theo, nút Maps) · Gần tôi · Tên A–Z', 'Nút Trả hàng hẹn: các tiệm có đơn đặt chờ trả (đến hạn lên đầu), Chỉ đường, Trả hàng, thêm tiệm đến hạn vào lộ trình hôm nay', 'Cài đặt: Vị trí công ty (lấy GPS hiện tại) và Số tiệm mỗi ngày (mặc định 30)'],
             114: ['Sửa lỗi ảnh báo cáo bị mất nửa chữ trên iPhone', 'Thẻ điểm bán kiểu mới: ảnh shop to, thông tin gọn theo dòng, 3 ô Mua gần nhất · Đơn lớn nhất (số tiền + ngày) · Đã ghé, nút Check-in & Bán hàng lớn, 5 nút nhỏ có biểu tượng'],
@@ -5065,8 +5066,8 @@
             (db.stockLog || []).filter(l => l.ts >= a && l.ts < b && STOCK_ADJ_TYPES.includes(l.type)).forEach(l => { const p = db.productsMaster.find(x => String(x.id) === String(l.productId)), k = p ? p.name : l.productName; adj[k] = (adj[k] || 0) + (Number(l.delta) || 0); });
             const invNames2 = [...new Set(invNames.concat(Object.keys(ret)))].sort((x, y) => x.localeCompare(y, 'vi'));
             const inv = invNames2.map(n => { const o = { n, imp: imp[n] || 0, stock: stockOf(n), sold: sold[n] || 0, ret: ret[n] || 0, adj: adj[n] || 0 }; o.lech = o.stock - (o.imp - o.sold - o.ret + o.adj); return o; });
-            const pIdx = payoutIndex(), paidOf = h => payoutOf(h, pIdx), paidSum = sales.filter(paidOf).reduce((s, h) => s + saleNet(h), 0);   // Bản 71
-            return { revOf: rv, paidOf, paidSum, unpaidSum: sales.reduce((s, h) => s + saleNet(h), 0) - paidSum, unpaidN: sales.filter(h => !paidOf(h)).length, a, b, label: rpFrom === rpTo ? isoToVN(rpFrom) : isoToVN(rpFrom) + ' → ' + isoToVN(rpTo), sales, checks, gross, net, disc: gross - net, ck, tm, ckSum: ck.reduce((s, h) => s + saleNet(h), 0), tmSum: tm.reduce((s, h) => s + saleNet(h), 0), added: (db.stores || []).filter(created), stores, withO, noO, rev, noOwner: stores.filter(s => storeNoOwner(s)), war, warQty: war.reduce((s, w) => s + (Number(w.qty) || 0), 0), ranked, unsold, never, slow, totalSold, inv };
+            const pIdx = payoutIndex(), paidOf = h => payoutOf(h, pIdx), paidSum = sales.filter(h => !saleIsCK(h) && paidOf(h)).reduce((s, h) => s + saleNet(h), 0);   // Bản 71 · Bản 117: chỉ tiền mặt phải nộp, CK đã vào TK công ty
+            return { revOf: rv, paidOf, paidSum, paidN: sales.filter(h => !saleIsCK(h) && paidOf(h)).length, unpaidSum: sales.filter(h => !saleIsCK(h)).reduce((s, h) => s + saleNet(h), 0) - paidSum, unpaidN: sales.filter(h => !saleIsCK(h) && !paidOf(h)).length, a, b, label: rpFrom === rpTo ? isoToVN(rpFrom) : isoToVN(rpFrom) + ' → ' + isoToVN(rpTo), sales, checks, gross, net, disc: gross - net, ck, tm, ckSum: ck.reduce((s, h) => s + saleNet(h), 0), tmSum: tm.reduce((s, h) => s + saleNet(h), 0), added: (db.stores || []).filter(created), stores, withO, noO, rev, noOwner: stores.filter(s => storeNoOwner(s)), war, warQty: war.reduce((s, w) => s + (Number(w.qty) || 0), 0), ranked, unsold, never, slow, totalSold, inv };
         }
         // ===== Bản 87: bấm 1 sản phẩm trong bảng Nhập–Bán–Trả–Tồn → lịch sử bán cho từng cửa hàng =====
         let RP_INV_NAMES = [], rpHist = { i: -1, all: false, pick: false, sel: new Set(), list: [] };
@@ -5196,13 +5197,13 @@
                 ${B('all', '🧾 Tổng số đơn', D.sales.length + ' đơn')}${B('sold', '📦 SL bán ra', D.totalSold + ' cái')}
                 ${B('added', '🆕 Cửa hàng đã thêm', D.added.length, '#6ee7b7')}${B('withO', '✅ Phát sinh đơn', D.withO.length, '#fcd34d')}
                 ${B('noO', '⏳ Chưa lấy hàng', D.noO.length, '#fda4af')}${B('noOwner', '👤 Chưa gặp chủ', D.noOwner.length, '#fda4af')}
-                ${B('war', '🛠 Bảo hành', D.warQty + ' cái', '#c4b5fd')}${B('paid', '✔ Đã nộp công ty', f(D.paidSum) + ' đ', '#6ee7b7')}
-                ${B('unpaid', '⏳ Còn phải nộp', f(D.unpaidSum) + ' đ', D.unpaidN ? '#fda4af' : '#6ee7b7', D.unpaidN + ' đơn', 1)}
+                ${B('war', '🛠 Bảo hành', D.warQty + ' cái', '#c4b5fd')}${B('ck', '🏦 CK vào TK công ty', f(D.ckSum) + ' đ', '#7dd3fc', D.ck.length + ' đơn')}
+                ${B('paid', '✔ Đã nộp (tiền mặt)', f(D.paidSum) + ' đ', '#6ee7b7', D.paidN + ' đơn')}${B('unpaid', '⏳ Còn phải nộp (TM)', f(D.unpaidSum) + ' đ', D.unpaidN ? '#fda4af' : '#6ee7b7', D.unpaidN + ' đơn')}
                 </div></div>`;
         }
         function rpDet(k) {
-            const D = RPQ || rpQuickData(), f = rpFmt, T = { all: 'Tất cả đơn', net: 'Tất cả đơn (Net)', ck: '🏦 Đơn chuyển khoản', tm: '💵 Đơn tiền mặt', disc: 'Đơn có chiết khấu', paid: 'Đơn đã nộp công ty', unpaid: 'Đơn còn phải nộp', added: 'Cửa hàng đã thêm', withO: 'Cửa hàng phát sinh đơn', noO: 'Cửa hàng chưa lấy hàng', noOwner: 'Cửa hàng chưa gặp chủ', war: 'Bảo hành', sold: 'Sản phẩm bán ra' };
-            const bills = { all: D.sales, net: D.sales, ck: D.ck, tm: D.tm, disc: D.sales.filter(h => saleGross(h) - saleNet(h) > 0), paid: D.sales.filter(h => D.paidOf(h)), unpaid: D.sales.filter(h => !D.paidOf(h)) }[k];
+            const D = RPQ || rpQuickData(), f = rpFmt, T = { all: 'Tất cả đơn', net: 'Tất cả đơn (Net)', ck: '🏦 Đơn chuyển khoản', tm: '💵 Đơn tiền mặt', disc: 'Đơn có chiết khấu', paid: 'Đơn tiền mặt đã nộp công ty', unpaid: 'Đơn tiền mặt còn phải nộp', added: 'Cửa hàng đã thêm', withO: 'Cửa hàng phát sinh đơn', noO: 'Cửa hàng chưa lấy hàng', noOwner: 'Cửa hàng chưa gặp chủ', war: 'Bảo hành', sold: 'Sản phẩm bán ra' };
+            const bills = { all: D.sales, net: D.sales, ck: D.ck, tm: D.tm, disc: D.sales.filter(h => saleGross(h) - saleNet(h) > 0), paid: D.sales.filter(h => !saleIsCK(h) && D.paidOf(h)), unpaid: D.sales.filter(h => !saleIsCK(h) && !D.paidOf(h)) }[k];
             let head = '', body = '', tools = '';
             if (bills) {
                 const L = bills.slice().sort((a, b) => recTs(b) - recTs(a)), sum = L.reduce((a, h) => a + saleNet(h), 0);
@@ -5212,7 +5213,7 @@
                 body = L.map(h => { const idx = (db.salesHistory || []).indexOf(h), aidx = idx < 0 ? (((db.historyArchive || {}).sales) || []).indexOf(h) : -1, ck = saleIsCK(h), dc = saleGross(h) - saleNet(h);
                     return `<div class="p-3 rounded-xl bg-theme-input border border-theme-border space-y-1">
                         <div class="flex justify-between gap-2"><b class="break-words">${escHtml(stLabelOfRec(h) || h.storeName || '--')}</b><b class="whitespace-nowrap text-amber-500">${f(saleNet(h))} đ</b></div>
-                        <div class="flex justify-between items-center gap-2"><span class="opacity-75">🕒 ${escHtml(h.time || '')} · ${ck ? '🏦 CK' : '💵 TM'}${dc > 0 ? ' · giảm ' + f(dc) + ' đ' : ''} · ${escHtml(h.saleName || h.username || '')}${D.paidOf(h) ? ' · <span class="text-emerald-400">đã nộp</span>' : ''}</span>
+                        <div class="flex justify-between items-center gap-2"><span class="opacity-75">🕒 ${escHtml(h.time || '')} · ${ck ? '🏦 CK' : '💵 TM'}${dc > 0 ? ' · giảm ' + f(dc) + ' đ' : ''} · ${escHtml(h.saleName || h.username || '')}${ck ? ' · <span class="text-sky-400">vào TK công ty</span>' : D.paidOf(h) ? ' · <span class="text-emerald-400">đã nộp</span>' : ''}</span>
                         ${idx >= 0 || aidx >= 0 ? `<button onclick="rpHistBill(${idx >= 0 ? idx : aidx}, ${idx < 0})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold whitespace-nowrap"><i class="fa-solid fa-receipt mr-1"></i>Xem bill</button>` : ''}</div></div>`; }).join('');
             } else if (['added', 'withO', 'noO', 'noOwner'].includes(k)) {
                 const L = D[k]; head = L.length + ' cửa hàng' + (k === 'withO' ? ' · ' + f(L.reduce((a, s) => a + (D.revOf(s) || 0), 0)) + ' đ' : '');
@@ -5252,7 +5253,7 @@
                     { l: '🏦 Chuyển khoản', v: rpFmt(D.ckSum), s: D.ck.length + ' đơn', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(D.tmSum), s: D.tm.length + ' đơn', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(D.disc), s: dc + ' đơn', c: D.disc ? '#fda4af' : '#fff' },
                     { l: '🆕 Đã thêm', v: D.added.length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '✅ Phát sinh đơn', v: D.withO.length, s: 'cửa hàng', c: '#fcd34d' }, { l: '📦 Bán ra', v: D.totalSold, s: 'sản phẩm' },
                     { l: '⏳ Chưa lấy hàng', v: D.noO.length, s: 'cửa hàng', c: '#fda4af' }, { l: '👤 Chưa gặp chủ', v: D.noOwner.length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: D.warQty, s: 'cái', c: '#c4b5fd' }]));
-                blocks.push(rpKpis([{ l: '✔ Đã nộp công ty', v: rpFmt(D.paidSum) + ' đ', s: (D.sales.length - D.unpaidN) + ' đơn', c: '#6ee7b7' }, { l: '⏳ Còn phải nộp', v: rpFmt(D.unpaidSum) + ' đ', s: D.unpaidN + ' đơn', c: D.unpaidN ? '#fda4af' : '#6ee7b7' }], 2));
+                blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(D.unpaidSum), s: D.unpaidN + ' đơn TM', c: D.unpaidN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(D.paidSum), s: D.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(D.ckSum), s: D.ck.length + ' đơn', c: '#7dd3fc' }]));
                 blocks.push(rpPayBar(D.ck.length, D.ckSum, D.tm.length, D.tmSum));
                 blocks.push(RP_BREAK);
                 const ch = rpDayChart(D); if (ch) blocks.push(rpTitleHtml('📈 Xu hướng doanh thu') + ch);
@@ -5282,7 +5283,7 @@
                 const users = new Map((db.users || []).map(u => [u.username, u.fullname || u.username])), L = D.sales.slice().sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0)), out = []; let day = '';
                 L.forEach(h => { const d = dayKeyOf(h.time); if (d !== day) { day = d; const g = L.filter(x => dayKeyOf(x.time) === d); out.push(rpLine(`<b style="color:#fbbf24">📅 ${escHtml(d)}: ${g.length} đơn • ${rpFmt(g.reduce((a, x) => a + saleNet(x), 0))} đ</b>`)); }
                     const po = D.paidOf(h);
-                    out.push(rpLine(`• ${escHtml(String(h.time).split(' ')[0].slice(0, 5))} ${escHtml(h.storeName)} <span style="opacity:.75">(${escHtml(users.get(h.username) || h.username || '')})</span> • ${saleIsCK(h) ? '<span style="color:#60a5fa">CK</span>' : '<span style="color:#34d399">TM</span>'} <b>${rpFmt(saleNet(h))} đ</b><br><span style="font-weight:700;color:${po ? '#34d399' : '#fda4af'}">${po ? escHtml(payoutText(po)) : '⏳ Chưa nộp công ty'}</span>`)); });
+                    out.push(rpLine(`• ${escHtml(String(h.time).split(' ')[0].slice(0, 5))} ${escHtml(h.storeName)} <span style="opacity:.75">(${escHtml(users.get(h.username) || h.username || '')})</span> • ${saleIsCK(h) ? '<span style="color:#60a5fa">CK</span>' : '<span style="color:#34d399">TM</span>'} <b>${rpFmt(saleNet(h))} đ</b><br><span style="font-weight:700;color:${po || saleIsCK(h) ? (saleIsCK(h) && !po ? '#7dd3fc' : '#34d399') : '#fda4af'}">${po ? escHtml(payoutText(po)) : saleIsCK(h) ? '🏦 CK đã vào TK công ty' : '⏳ Chưa nộp công ty'}</span>`)); });
                 rpSection(`🧾 Đơn hàng & nộp công ty (${D.sales.length} đơn • đã nộp ${rpFmt(D.paidSum)} đ • còn ${rpFmt(D.unpaidSum)} đ)`, out, 'Không có đơn trong kỳ.').forEach(b => blocks.push(b));
             }
             return blocks;
@@ -5412,7 +5413,7 @@
         function payoutList() {
             if (poFrom > poTo) { const t = poFrom; poFrom = poTo; poTo = t; }
             const a = isoToTs(poFrom), b = isoToTs(poTo) + 864e5, idx = payoutIndex();
-            return allSales().filter(h => { const k = dayKeyOf(h.time); if (!k) return false; const x = parseDayKey(k); return x >= a && x < b && !payoutOf(h, idx); }).sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0));
+            return allSales().filter(h => { const k = dayKeyOf(h.time); if (!k) return false; const x = parseDayKey(k); return x >= a && x < b && !saleIsCK(h) && !payoutOf(h, idx); }).sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0));
         }
         function payoutDraw() {
             const m = document.getElementById('payout-modal'); if (!m) return;
@@ -5436,7 +5437,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30"><div class="opacity-80">Tiền mặt</div><b class="text-emerald-400 text-sm">${tm.length} bill • ${rpFmt(sum(tm))} đ</b></div>
                         <div class="p-2 rounded-xl bg-sky-500/10 border border-sky-500/30"><div class="opacity-80">Chuyển khoản</div><b class="text-sky-400 text-sm">${ck.length} bill • ${rpFmt(sum(ck))} đ</b></div>
-                        <div class="col-span-2 p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-center"><div class="opacity-80">Tổng phải nộp (${pick.length}/${list.length} đơn chưa nộp đang chọn)</div><b class="text-amber-500 text-base">${rpFmt(tot)} đ</b></div>
+                        <div class="col-span-2 p-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-center"><div class="opacity-80">Tổng tiền mặt phải nộp (${pick.length}/${list.length} đơn chưa nộp đang chọn · đơn CK đã vào TK công ty)</div><b class="text-amber-500 text-base">${rpFmt(tot)} đ</b></div>
                     </div>
                     <div class="grid grid-cols-2 gap-2 font-semibold">
                         <label class="col-span-2">Người nhận (bắt buộc)<input id="po-receiver" list="po-rcv-list" value="${escHtml(rcv != null ? rcv : '')}" placeholder="VD: Kế toán công ty" class="${inp}"><datalist id="po-rcv-list">${rcvList.map(r => `<option value="${escHtml(r)}">`).join('')}</datalist></label>
@@ -5483,7 +5484,7 @@
                 xlTitle(s1, 'BÁO CÁO TỔNG HỢP • ' + D.label, 2); xlHead(s1, ['Chỉ tiêu', 'Giá trị']);
                 [['Tổng doanh thu Gross (đ)', D.gross, 'FFFEF3C7'], ['Tổng doanh thu Net (đ)', D.net, 'FFFDE68A'], ['Tổng chiết khấu (đ)', D.disc, 'FFFFE4E6'], ['Tổng số đơn', D.sales.length], ['Số đơn chuyển khoản', D.ck.length, 'FFDBEAFE'], ['Tiền chuyển khoản (đ)', D.ckSum, 'FFDBEAFE'], ['Số đơn tiền mặt', D.tm.length, 'FFD1FAE5'], ['Tiền mặt (đ)', D.tmSum, 'FFD1FAE5'], ['Cửa hàng đã thêm', D.added.length], ['Cửa hàng đã phát sinh đơn', D.withO.length, 'FFD1FAE5'], ['Cửa hàng chưa lấy hàng', D.noO.length, 'FFFFE4E6'], ['Cửa hàng chưa gặp chủ', D.noOwner.length, 'FFFFE4E6'], ['Tổng số lượng bảo hành', D.warQty], ['Tổng SL sản phẩm bán ra', D.totalSold]]
                     .forEach(r => xlRow(s1, [r[0], r[1]], { num: [2], fill: r[2], bold: !!r[2] }));
-                xlRow(s1, ['Đã nộp công ty (đ)', D.paidSum], { num: [2], fill: 'FFD1FAE5', bold: true }); xlRow(s1, ['Còn phải nộp (đ) – ' + D.unpaidN + ' đơn', D.unpaidSum], { num: [2], fill: D.unpaidN ? 'FFFFE4E6' : 'FFD1FAE5', bold: true });
+                xlRow(s1, ['CK đã vào TK công ty (đ) – ' + D.ck.length + ' đơn', D.ckSum], { num: [2], fill: 'FFE0F2FE', bold: true }); xlRow(s1, ['Tiền mặt đã nộp công ty (đ)', D.paidSum], { num: [2], fill: 'FFD1FAE5', bold: true }); xlRow(s1, ['Tiền mặt còn phải nộp (đ) – ' + D.unpaidN + ' đơn', D.unpaidSum], { num: [2], fill: D.unpaidN ? 'FFFFE4E6' : 'FFD1FAE5', bold: true });
                 const s2 = wb.addWorksheet('Cửa hàng'); [6, 30, 16, 36, 18, 18].forEach((w, i) => s2.getColumn(i + 1).width = w);
                 xlTitle(s2, 'DANH SÁCH CỬA HÀNG • ' + D.label, 6); xlHead(s2, ['STT', 'Cửa hàng', 'SĐT', 'Mục quan tâm', 'Đã phát sinh (đ)', 'Tình trạng']);
                 D.withO.forEach((s, i) => xlRow(s2, [i + 1, stName(s), s.phone || '', (s.interests || []).join(', '), D.revOf(s), storeNoOwner(s) ? 'Không gặp chủ' : 'Đã có đơn'], { num: [5], fill: 'FFD1FAE5' }));
@@ -5504,8 +5505,8 @@
                     const s5 = wb.addWorksheet('Đơn hàng & Nộp CT'); [6, 20, 30, 20, 14, 14, 12, 14, 26, 18, 22].forEach((w, i) => s5.getColumn(i + 1).width = w);
                     xlTitle(s5, 'ĐƠN HÀNG & NỘP TIỀN CÔNG TY • ' + D.label, 11); xlHead(s5, ['STT', 'Thời gian', 'Cửa hàng', 'Nhân viên', 'Thanh toán', 'Gross (đ)', 'Chiết khấu (đ)', 'Net (đ)', 'Nộp công ty', 'Ngày nộp', 'Người nhận']);
                     D.sales.slice().sort((x, y) => (recTs(x) || 0) - (recTs(y) || 0)).forEach((h, i) => { const po = D.paidOf(h);
-                        xlRow(s5, [i + 1, h.time, stLabelOfRec(h), users.get(h.username) || h.username || '', saleIsCK(h) ? 'Chuyển khoản' : 'Tiền mặt', saleGross(h), saleGross(h) - saleNet(h), saleNet(h), po ? 'Đã thanh toán về công ty' + (po.diff ? ' (sửa sau, chênh ' + po.diff + ')' : '') : 'Chưa nộp', po ? String(po.p.at || '') : '', po ? po.p.receiver || '' : ''], { num: [6, 7, 8], fill: po ? 'FFD1FAE5' : 'FFFFE4E6' }); });
-                    xlRow(s5, ['', 'TỔNG', D.sales.length + ' đơn', '', '', D.gross, D.disc, D.net, 'Đã nộp ' + D.paidSum.toLocaleString('vi-VN') + ' đ', 'Còn ' + D.unpaidSum.toLocaleString('vi-VN') + ' đ', ''], { bold: true, num: [6, 7, 8], fill: 'FFFDE68A' });
+                        xlRow(s5, [i + 1, h.time, stLabelOfRec(h), users.get(h.username) || h.username || '', saleIsCK(h) ? 'Chuyển khoản' : 'Tiền mặt', saleGross(h), saleGross(h) - saleNet(h), saleNet(h), po ? 'Đã thanh toán về công ty' + (po.diff ? ' (sửa sau, chênh ' + po.diff + ')' : '') : saleIsCK(h) ? 'CK đã vào TK công ty' : 'Chưa nộp (tiền mặt)', po ? String(po.p.at || '') : '', po ? po.p.receiver || '' : ''], { num: [6, 7, 8], fill: po ? 'FFD1FAE5' : saleIsCK(h) ? 'FFE0F2FE' : 'FFFFE4E6' }); });
+                    xlRow(s5, ['', 'TỔNG', D.sales.length + ' đơn', '', '', D.gross, D.disc, D.net, 'Đã nộp TM ' + D.paidSum.toLocaleString('vi-VN') + ' đ', 'Còn TM ' + D.unpaidSum.toLocaleString('vi-VN') + ' đ', 'CK vào TK ' + D.ckSum.toLocaleString('vi-VN') + ' đ'], { bold: true, num: [6, 7, 8], fill: 'FFFDE68A' });
                     const s6 = wb.addWorksheet('Phiếu nộp tiền'); [20, 12, 12, 9, 15, 15, 15, 15, 13, 22, 18, 24].forEach((w, i) => s6.getColumn(i + 1).width = w);
                     xlTitle(s6, 'CÁC LẦN NỘP TIỀN CÔNG TY (liên quan kỳ ' + D.label + ')', 12); xlHead(s6, ['Ngày nộp', 'Từ ngày', 'Đến ngày', 'Số đơn', 'Tiền mặt (đ)', 'Chuyển khoản (đ)', 'Tổng đơn (đ)', 'Thực nộp (đ)', 'Chênh lệch (đ)', 'Người nhận', 'Người chốt', 'Ghi chú']);
                     payouts().filter(p => !(p.to < rpFrom || p.from > rpTo)).sort((x, y) => (x.ts || 0) - (y.ts || 0)).forEach(p => xlRow(s6, [p.at, isoToVN(p.from), isoToVN(p.to), p.count, p.tm, p.ck, p.total, p.amount, (Number(p.amount) || 0) - (Number(p.total) || 0), p.receiver || '', users.get(p.by) || p.by || '', p.note || ''], { num: [4, 5, 6, 7, 8, 9] }));
@@ -5927,7 +5928,7 @@
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold uppercase mb-1">Thời gian tối thiểu tại cửa hàng (Phút)</label>
-                                    <input type="number" id="set-required-minutes" value="${s.requiredMinutes || 5}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 5">
+                                    <input type="number" step="0.1" min="0" inputmode="decimal" id="set-required-minutes" value="${reqMinsOf()}" class="w-full px-4 py-2.5 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="VD: 5">
                                     <div class="text-[11px] opacity-60 mt-1">Chưa đủ số phút này thì chưa check-out được.</div>
                                 </div>
                                 <div>
@@ -6034,13 +6035,13 @@
             u.fullname = v.slice(0, 60); saveData(); render(); alert('Đã đổi tên hiển thị thành: ' + u.fullname);
         }
         function handleSaveCheckinSettings() {
-            const mins = parseInt(document.getElementById('set-required-minutes').value);
+            const mins = parseFloat(String(document.getElementById('set-required-minutes').value).replace(',', '.'));   // Bản 117: cho phép số lẻ / 0
             const radius = parseInt(document.getElementById('set-checkin-radius').value);
 
-            if(isNaN(mins) || mins < 1) { alert('Số phút yêu cầu tối thiểu không hợp lệ!'); return; }
+            if(isNaN(mins) || mins < 0 || mins > 600) { alert('Số phút yêu cầu tối thiểu không hợp lệ! (0 – 600, VD 0.5 = 30 giây)'); return; }
             if(isNaN(radius) || radius < 10) { alert('Bán kính GPS không hợp lệ!'); return; }
             const maxM = parseInt(document.getElementById('set-max-minutes').value) || 0, over = (document.querySelector('input[name="set-over"]:checked') || {}).value || 'remind';
-            if (maxM < 0 || (maxM > 0 && maxM <= mins)) { alert('Thời gian tối đa phải lớn hơn thời gian tối thiểu (' + mins + ' phút), hoặc để 0 = không giới hạn.'); return; }
+            if (maxM < 0 || (maxM > 0 && maxM <= mins)) { alert('Thời gian tối đa phải lớn hơn thời gian tối thiểu (' + minsTxt(mins) + '), hoặc để 0 = không giới hạn.'); return; }
 
             if(!db.settings) db.settings = {};
             db.settings.requiredMinutes = mins;
@@ -6969,7 +6970,7 @@
                     { l: '🏦 Chuyển khoản', v: rpFmt(sum(ck)), s: ck.length + ' bill', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(sum(tm)), s: tm.length + ' bill', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(g - n), s: dc + ' bill', c: g - n ? '#fda4af' : '#fff' },
                     { l: '🏪 Đã ghé', v: visits, s: 'cửa hàng' }, { l: '🆕 Thêm mới', v: (db.stores || []).filter(addedToday).length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '📦 Bán ra', v: qty, s: 'sản phẩm' }]));
                 blocks.push(rpKpis([{ l: '✅ Đã bán hàng', v: soldSet.size, s: 'cửa hàng', c: '#fcd34d' }, { l: '⏳ Ghé chưa bán', v: [...visitSet].filter(x => !soldSet.has(x)).length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: war.reduce((a, w) => a + (Number(w.qty) || 0), 0), s: 'cái', c: '#c4b5fd' }]));
-                if (Q) blocks.push(rpKpis([{ l: '✔ Đã nộp công ty', v: rpFmt(Q.paidSum) + ' đ', s: (Q.sales.length - Q.unpaidN) + ' đơn', c: '#6ee7b7' }, { l: '⏳ Còn phải nộp', v: rpFmt(Q.unpaidSum) + ' đ', s: Q.unpaidN + ' đơn', c: Q.unpaidN ? '#fda4af' : '#6ee7b7' }], 2));
+                if (Q) blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(Q.unpaidSum), s: Q.unpaidN + ' đơn TM', c: Q.unpaidN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(Q.paidSum), s: Q.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(Q.ckSum), s: Q.ck.length + ' đơn', c: '#7dd3fc' }]));
                 blocks.push(rpPayBar(ck.length, sum(ck), tm.length, sum(tm)));
                 if (Q) blocks.push(rpTopBars(Q.ranked, 5));
             }
@@ -7193,6 +7194,7 @@
             const sid = h => h.storeId != null ? String(h.storeId) : byName[normTxt(h.storeName || '')];
             S.forEach(h => { const k = sid(h); if (!k) return; const t = recTs(h), v = saleNet(h); if (!last[k] || t > last[k].t) last[k] = { t, h }; cnt[k] = (cnt[k] || 0) + 1; if (!max[k] || v > max[k].v) max[k] = { v, h }; });   // Bản 114: đơn lớn nhất
             C.forEach(h => { if (h.closed) return; const k = sid(h); if (k) vis[k] = (vis[k] || 0) + 1; });
+            (db.stores || []).forEach(st => { if (Number(st.id) > 1.5e12) { const k = String(st.id); vis[k] = (vis[k] || 0) + 1; } });   // Bản 117: tạo mới = 1 lần ghé
             STX = { key, last, vis, max, cnt }; return STX;
         }
         function storeExtraHtml(s) {   // Bản 114: 3 ô Mua gần nhất · Đơn lớn nhất · Đã ghé + ghi chú
@@ -8124,6 +8126,50 @@
         const preAll = () => db.preorders || (db.preorders = []);
         const preMine = o => { const u = getCurrentUser(); return !!u && (u.role === 'admin' || o.by === u.username); };
         // ===== Bản 115: Điểm bán – cách xem theo lộ trình, Trả hàng hẹn, vị trí công ty =====
+        // ===== Bản 117 =====
+        function reqMinsOf() { const v = db.settings ? db.settings.requiredMinutes : null; const n = Number(v); return v === null || v === undefined || v === '' || !isFinite(n) || n < 0 ? 5 : n; }
+        function minsTxt(m) { m = Number(m) || 0; return m <= 0 ? '0 giây' : m < 1 ? Math.round(m * 60) + ' giây' : (Math.round(m * 10) / 10).toLocaleString('vi-VN') + ' phút'; }
+        function phoneSheet(id) {
+            const s = (db.stores || []).find(x => String(x.id) === String(id)); if (!s) return;
+            const dg = v => String(v || '').replace(/\D/g, ''), zl = dg(s.zalo) || dg(s.phone);
+            const row = (href, ic, t, sub, cls) => `<a href="${href}" ${href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''} onclick="setTimeout(()=>{const m=document.getElementById('ph-modal'); if(m) m.remove();},300)" class="flex items-center gap-3 p-3.5 rounded-2xl border border-theme-border bg-theme-input/50 active:scale-[.99]"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-white ${cls}"><i class="${ic}"></i></span><span class="flex-1 min-w-0"><b class="block text-sm">${t}</b><span class="text-xs opacity-70">${escHtml(sub)}</span></span><i class="fa-solid fa-chevron-right opacity-40 text-xs"></i></a>`;
+            let m = document.getElementById('ph-modal'); if (!m) { m = document.createElement('div'); m.id = 'ph-modal'; document.body.appendChild(m); }
+            m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-sm bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-4 space-y-2.5">
+                <div class="flex justify-between items-center"><div class="min-w-0"><b class="text-sm break-words">${escHtml(stName(s))}</b><div class="text-xs opacity-70">${escHtml(s.owner || '')}</div></div><button onclick="document.getElementById('ph-modal').remove()" class="px-3 py-1 rounded-lg bg-theme-input text-xs font-bold">Đóng</button></div>
+                ${dg(s.phone) ? row('tel:' + dg(s.phone), 'fa-solid fa-phone', 'Gọi', s.phone, 'bg-emerald-600') : ''}
+                ${dg(s.phone2) ? row('tel:' + dg(s.phone2), 'fa-solid fa-phone', 'Gọi số 2', s.phone2, 'bg-emerald-700') : ''}
+                ${zl ? row('https://zalo.me/' + zl, 'fa-solid fa-comment-dots', 'Mở Zalo', (dg(s.zalo) ? 'Số Zalo riêng: ' : 'Số: ') + zl, 'bg-blue-600') : ''}
+                ${!dg(s.phone) && !zl ? '<div class="p-4 text-center text-sm opacity-70">Tiệm chưa có số điện thoại.</div>' : ''}</div>`;
+        }
+        const HOME_NEAR = 5000;   // bán kính cụm lân cận (m)
+        function homeGo() {
+            const h = homeBase(); if (!h) { if (confirm('Chưa đặt vị trí công ty. Mở Cài đặt để đặt ngay?')) { currentTab = 'settings'; render(); } return; }
+            let me = mapMeOk() ? { lat: currentLivePos.lat, lng: currentLivePos.lng } : null; if (!me) { try { const f = mapFromPt(null); if (f) me = { lat: Number(f.lat), lng: Number(f.lng) }; } catch (e) { } }
+            const V = trkVisitedSince(trkUserSel()), CL = clusterAll();
+            let cur = null, near = [];
+            if (me) { const dd = c => calculateDistance(me.lat, me.lng, c.lat, c.lng); cur = CL.slice().sort((a, b) => dd(a) - dd(b))[0] || null; near = CL.filter(c => c === cur || dd(c) <= HOME_NEAR); }
+            const left = near.flatMap(c => c.ids.filter(id => { const s = mapById(id); return s && !V.has(id) && !visitedToday(s) && !closedToday(s); }));
+            const dStr = me ? calculateDistance(me.lat, me.lng, h.lat, h.lng) : null;
+            let m = document.getElementById('home-modal'); if (!m) { m = document.createElement('div'); m.id = 'home-modal'; document.body.appendChild(m); }
+            m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center';
+            const kmBox = d => d == null ? '<span class="opacity-60">chưa rõ vị trí hiện tại</span>' : `Về công ty <b>~${kmText(d)}</b> · mai quay lại <b>~${kmText(d)}</b> → tổng <b class="text-amber-500">~${kmText(d * 2)}</b>`;
+            m.innerHTML = `<div class="w-full sm:max-w-md bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-4 space-y-3 text-sm">
+                <div class="flex items-center gap-2"><span class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center"><i class="fa-solid fa-house"></i></span><b class="text-base">Về công ty?</b></div>
+                ${left.length ? `<div class="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/40 text-rose-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Ở <b>Cụm ${cur.no} (${escHtml(cur.name)})</b>${near.length > 1 ? ' và ' + (near.length - 1) + ' cụm lân cận (≤ 5 km)' : ''} còn <b>${left.length} cửa hàng chưa ghé thăm</b>. Anh có chắc chắn quay về công ty không?</div>` : `<div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-500"><i class="fa-solid fa-circle-check mr-1"></i>${cur ? 'Cụm ' + cur.no + ' (' + escHtml(cur.name) + ') và các cụm lân cận đã ghé hết.' : 'Không có tiệm chưa ghé quanh đây.'}</div>`}
+                <div id="home-km" class="p-3 rounded-2xl bg-theme-input border border-theme-border text-xs leading-relaxed">${kmBox(dStr ? dStr * 1.3 : null)}<div class="opacity-60 mt-1">${dStr ? 'Ước tính theo đường thẳng × 1,3 – đang tính đường thật...' : ''}</div></div>
+                <a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${h.lat},${h.lng}" target="_blank" rel="noopener" onclick="setTimeout(()=>{const m=document.getElementById('home-modal'); if(m) m.remove();},300)" class="w-full h-12 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center"><i class="fa-solid fa-diamond-turn-right mr-2"></i>Mở Maps về công ty</a>
+                <button type="button" onclick="homeContinue()" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-play mr-2"></i>Tiếp tục hành trình${left.length ? ' (' + left.length + ' tiệm gần đây)' : ''}</button></div>`;
+            if (me && navigator.onLine !== false) osrmGet('https://router.project-osrm.org/route/v1/driving/' + me.lng.toFixed(6) + ',' + me.lat.toFixed(6) + ';' + h.lng.toFixed(6) + ',' + h.lat.toFixed(6) + '?overview=false').then(j => {
+                const el = document.getElementById('home-km'); if (!el) return; const d = j && j.routes && j.routes[0] ? j.routes[0].distance : null;
+                el.innerHTML = kmBox(d || dStr * 1.3) + `<div class="opacity-60 mt-1">${d ? 'Tính theo đường ô tô thực tế.' : 'Không tính được đường thật – ước tính đường thẳng × 1,3.'}</div>`; }).catch(() => { });
+        }
+        function homeContinue() {
+            const m = document.getElementById('home-modal'); if (m) m.remove();
+            let ok = false; try { ok = mapEnsurePlan(); } catch (e) { }
+            if (ok && typeof chNextModal === 'function') { chNextModal(null, 'Các chặng còn lại'); return; }
+            storeView = 'near'; try { localStorage.setItem('hoangde_store_view', 'near'); } catch (e) { } currentTab = 'stores'; render(); window.scrollTo({ top: 0 });
+        }
         function homeBase() { const h = db.settings && db.settings.homeBase; return h && isFinite(Number(h.lat)) && isFinite(Number(h.lng)) ? { lat: Number(h.lat), lng: Number(h.lng), at: h.at } : null; }
         function homeBaseText() { const h = homeBase(); return h ? `<b class="text-emerald-500">Đã lưu</b> · ${h.lat.toFixed(5)}, ${h.lng.toFixed(5)}${h.at ? ' · ' + escHtml(String(h.at).split(' ').slice(-1)[0]) : ''}` : '<span class="opacity-60">Chưa đặt</span>'; }
         function homeBaseSet() {
@@ -8172,7 +8218,7 @@
             const h = homeBase(), last = RV.stores.filter(storeHasCoords).slice(-1)[0];
             if (!h) return `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border text-center text-xs opacity-75"><i class="fa-solid fa-house mr-1"></i>Cuối ngày về công ty – <button type="button" onclick="currentTab='settings'; render();" class="text-amber-500 font-bold underline">đặt vị trí công ty trong Cài đặt</button></div>`;
             const d = last ? calculateDistance(Number(last.lat), Number(last.lng), h.lat, h.lng) : null;
-            return `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border flex items-center justify-between gap-2 text-xs"><span><i class="fa-solid fa-house mr-1 text-amber-500"></i>Cuối ngày: về công ty${d != null ? ' · ~' + kmText(d) + ' (đường thẳng)' : ''}</span><a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${h.lat},${h.lng}" target="_blank" rel="noopener" class="shrink-0 whitespace-nowrap px-3 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center"><i class="fa-solid fa-diamond-turn-right mr-1"></i>Về công ty</a></div>`;
+            return `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border flex items-center justify-between gap-2 text-xs"><span><i class="fa-solid fa-house mr-1 text-amber-500"></i>Cuối ngày: về công ty${d != null ? ' · ~' + kmText(d) + ' (đường thẳng)' : ''}</span><button type="button" onclick="homeGo()" class="shrink-0 whitespace-nowrap px-3 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center"><i class="fa-solid fa-house mr-1"></i>Về công ty</button></div>`;
         }
         function svButtonsHtml() {
             const L = preOpenList(), due = preDueList().length;
@@ -8943,8 +8989,8 @@
             store.note = document.getElementById('checkin-note').value.trim(); 
             store.photo = capturedImageData; 
             saveData(); 
-            const reqMins = db.settings?.requiredMinutes || 5;
-            alert(`Check-in thành công! Đã bắt đầu đếm ngược ${reqMins} phút.`); 
+            const reqMins = reqMinsOf();
+            alert(reqMins > 0 ? `Check-in thành công! Đã bắt đầu đếm ngược ${minsTxt(reqMins)}.` : 'Check-in thành công! Có thể check-out ngay.'); 
             closePhotoModal(); 
             render(); 
         }
@@ -8952,7 +8998,7 @@
             const s = db.stores.find(x => String(x.id) === String(id)), u = getCurrentUser();
             if (!s) return;
             const radius = db.settings?.checkinRadius || 50;
-            const reqMins = db.settings?.requiredMinutes || 5;
+            const reqMins = reqMinsOf();
             if (!isPcMode()) {
                 await getFreshPosition();
                 if (!hasRealGPS) { alert('Chưa có GPS! Hãy bật định vị trên điện thoại rồi thử lại.'); return; }
@@ -8967,8 +9013,8 @@
             let rawElapsedSec = Math.floor((Date.now() - s.checkinTime) / 1000);
             if (rawElapsedSec < 0 || rawElapsedSec > 86400) rawElapsedSec = reqMins * 60;
             const elapsedMinutes = Math.floor(rawElapsedSec / 60);
-            if (elapsedMinutes < reqMins && !isPcMode()) {
-                alert(`Chưa đủ thời gian tối thiểu (${reqMins} phút). Vui lòng đợi thêm.`);
+            if (rawElapsedSec < Math.round(reqMins * 60) && !isPcMode()) {
+                alert(`Chưa đủ thời gian tối thiểu (${minsTxt(reqMins)}). Vui lòng đợi thêm.`);
                 return;
             }
             const now = new Date(), timeStr = vnNowStr(now);
@@ -10003,7 +10049,7 @@
         const isTodayTime = t => typeof t === 'string' && dayKeyOf(t) === todayVN();
         const moneyOf = txt => { const m = (txt || '').match(/Tổng:\s*([\d.,]+)\s*đ/); return m ? (parseInt(m[1].replace(/[.,]/g, '')) || 0) : 0; };
         const addedToday = s => !isNaN(Number(s.id)) && new Date(Number(s.id)).toDateString() === new Date().toDateString();
-        const visitedToday = s => s.visited && s.lastVisitDate === new Date().toDateString();
+        const visitedToday = s => (s.visited && s.lastVisitDate === new Date().toDateString()) || addedToday(s);   // Bản 117: tiệm tạo mới hôm nay = đã ghé
 
         let leafMap = null, mapLayer = null, mapMeMarker = null;
         let mapState = { sel: null, order: [], legs: [], total: 0, round: false, start: 'me', road: null, roadLoading: false, name: '', view: null, key: '', drive: false, chang: 0, chRoad: {} };
@@ -10052,6 +10098,7 @@
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#10b981"></span> Đã ghé hôm nay</span>
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></span> Vị trí của tôi</span>
                     </div>
+                    <button type="button" onclick="homeGo()" class="w-full h-11 rounded-xl bg-theme-card border border-amber-500/50 text-amber-500 text-sm font-bold"><i class="fa-solid fa-house mr-2"></i>Trở về công ty</button>
                     <div id="map-status" class="text-[11px] opacity-90 px-1 min-h-[16px]">Đang tải ảnh nền bản đồ...</div>
                     <div id="trk-panel" class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl shadow-sm space-y-3">${trkPanelHtml()}</div>
                     <div id="map-panels" class="space-y-4">${mapPanelsHtml()}</div>
@@ -11099,7 +11146,7 @@
 
         setInterval(() => {
             if (!getCurrentUser() || currentTab !== 'stores') return;
-            const reqSec = (db.settings?.requiredMinutes || 5) * 60;
+            const reqSec = Math.round(reqMinsOf() * 60);
             const today = new Date().toDateString();
             db.stores.forEach(s => {
                 if (!s.checkinTime || (s.visited && s.lastVisitDate === today)) return;
