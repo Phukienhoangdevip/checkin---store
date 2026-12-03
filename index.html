@@ -975,10 +975,11 @@
         }
         async function hydratePhotos(obj) {
             const refs = new Set();
-            walkPhotos(obj, (h, k) => { const v = h[k]; if (v.startsWith('idb:')) refs.add(v.slice(4)); });
+            walkPhotos(obj, (h, k) => { const v = h[k]; if (v.startsWith('idb:')) refs.add(v.slice(4)); else if (v.startsWith('ph:')) refs.add(v.slice(3)); });
             if (!refs.size) return;
             const got = await idbGetMany([...refs]);
-            walkPhotos(obj, (h, k) => { const v = h[k]; if (v.startsWith('idb:')) { const key = v.slice(4); h[k] = got[key] || ''; if (got[key]) IDB.known.add(key); } });
+            walkPhotos(obj, (h, k) => { const v = h[k]; if (v.startsWith('idb:')) { const key = v.slice(4); h[k] = got[key] || ''; if (got[key]) IDB.known.add(key); }
+                else if (v.startsWith('ph:')) { const key = v.slice(3); if (got[key]) { h[k] = got[key]; IDB.known.add(key); } } });   // Bản 120: ảnh trên máy chủ – có sẵn trong máy thì dùng luôn
         }
 
         let storageWriteFailed = false, storageAlerted = false;
@@ -1044,7 +1045,7 @@
             if (big.length) { saveData(); }
             if (IDB.db) {
                 setTimeout(async () => {
-                    const keep = new Set(); walkPhotos(db, (h, k) => { const v = h[k]; if (v.startsWith('data:')) keep.add(photoKey(v)); });
+                    const keep = new Set(); walkPhotos(db, (h, k) => { const v = h[k]; if (v.startsWith('data:')) keep.add(photoKey(v)); else if (v.startsWith('ph:')) keep.add(v.slice(3)); });
                     if (IDB.known.size && [...keep].every(x => IDB.known.has(x))) await idbDeleteExcept(keep);
                     refreshStorageEstimate();
                 }, 1500);
@@ -1282,11 +1283,11 @@
                     pulling = false; await pushCloud(); return;
                 }
                 if (isDirty()) {   // Bản 70: máy này còn thay đổi chưa gửi mà cloud đã có bản mới → GỘP rồi gửi, không đè
-                    await mergeIntoLocal(data);
+                    await mergeIntoLocal(data); phResolve();
                     cloudOk = true; cloudState = 'ok'; pulling = false; safeRender(); await pushCloud(); return;
                 }
                 const changed = mode === 'init' || String(data.version || 0) !== String(cloudVersion || 0);
-                applyFromCloud(data);
+                applyFromCloud(data); phResolve();   // Bản 120
                 cloudOk = true; cloudState = 'ok';
                 if (changed) safeRender();
             } catch (e) {
@@ -1313,13 +1314,56 @@
             updateSyncBadge();
         }
 
+        // ===== Bản 120: ảnh lưu riêng trên máy chủ (Code.gs: photo_list / photo_put / photo_get) =====
+        const PH = { srv: (() => { try { return new Set(JSON.parse(localStorage.getItem('hoangde_ph_srv') || '[]')); } catch (e) { return new Set(); } })(), listed: 0, split: false, busy: false };
+        const phSave = () => { try { localStorage.setItem('hoangde_ph_srv', JSON.stringify([...PH.srv])); } catch (e) { } };
+        function phReplacer(k, v) {
+            if (!PHOTO_KEYS.has(k)) return v;
+            const f = d => { if (typeof d !== 'string' || !d.startsWith('data:image')) return d; const key = photoKey(d); return PH.srv.has(key) ? 'ph:' + key : d; };
+            return typeof v === 'string' ? f(v) : Array.isArray(v) ? v.map(f) : v;
+        }
+        async function phPrepare() {   // true = máy chủ đã bật ảnh riêng → gửi ảnh còn thiếu (mỗi ảnh 1 lần) rồi chỉ gửi mã ảnh
+            try {
+                if (!PH.listed || Date.now() - PH.listed > 6 * 3600e3) {
+                    const sep = CLOUD_API_URL.includes('?') ? '&' : '?';
+                    const r = await (await fetchT(CLOUD_API_URL + sep + 'action=photo_list&key=' + encodeURIComponent(cloudKey()) + '&t=' + Date.now(), { redirect: 'follow' }, 30000)).json();
+                    if (!r || !r.ok || !Array.isArray(r.keys)) { PH.split = false; return false; }
+                    PH.split = !!r.split; PH.srv = new Set(r.keys); PH.listed = Date.now(); phSave();
+                }
+                if (!PH.split) return false;
+                const need = {}; walkPhotos(db, (h, k) => { const v = h[k]; if (v.startsWith('data:image')) { const key = photoKey(v); if (!PH.srv.has(key)) need[key] = v; } });
+                let batch = {}, size = 0; const keys = Object.keys(need);
+                const send = async () => { if (!size) return; const res = await fetchT(CLOUD_API_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'photo_put', key: cloudKey(), photos: batch }) }, 90000);
+                    const r = await res.json(); if (r && r.ok && Array.isArray(r.saved)) { r.saved.forEach(x => PH.srv.add(x)); phSave(); } batch = {}; size = 0; };
+                for (const k of keys) { batch[k] = need[k]; size += need[k].length; if (size > 1200000) await send(); }
+                await send();
+                return true;   // ảnh nào chưa gửi được vẫn được nhúng như cũ (phReplacer chỉ thay ảnh đã có trên máy chủ)
+            } catch (e) { console.warn('Ảnh riêng', e); return false; }
+        }
+        async function phResolve() {   // dữ liệu từ máy chủ có "ph:<mã>": lấy ảnh trong máy, thiếu thì tải đúng ảnh đó
+            if (PH.busy || !isCloudConfigured()) return; PH.busy = true;
+            try {
+                await hydratePhotos(db);
+                const miss = new Set(); walkPhotos(db, (h, k) => { const v = h[k]; if (v.startsWith('ph:')) miss.add(v.slice(3)); });
+                if (!miss.size) return;
+                const got = {}, L = [...miss], sep = CLOUD_API_URL.includes('?') ? '&' : '?';
+                for (let i = 0; i < L.length; i += 15) {
+                    try { const r = await (await fetchT(CLOUD_API_URL + sep + 'action=photo_get&keys=' + encodeURIComponent(L.slice(i, i + 15).join(',')) + '&key=' + encodeURIComponent(cloudKey()), { redirect: 'follow' }, 60000)).json();
+                        if (r && r.photos) Object.assign(got, r.photos); } catch (e) { break; }
+                }
+                const keys = Object.keys(got); if (!keys.length) return;
+                if (IDB.db) { await idbPutMany(got); keys.forEach(k => { IDB.known.add(k); PH.srv.add(k); }); phSave(); }
+                walkPhotos(db, (h, k) => { const v = h[k]; if (v.startsWith('ph:') && got[v.slice(3)]) h[k] = got[v.slice(3)]; });
+                localCacheWrite(); safeRender();
+            } finally { PH.busy = false; }
+        }
         let mergeTries = 0;
         async function pushCloud(force) {
             if (!isCloudConfigured() || !cloudOk) return;
             if (pushing) { pendingPush = true; return; }
             pushing = true; updateSyncBadge();
             try {
-                const sentN = pendingN(), baseTxt = noPhotoJSON(db), body = JSON.stringify({ type: 'sync_all', key: cloudKey(), force: !!force, baseVersion: cloudVersion, data: db });
+                const sentN = pendingN(), baseTxt = noPhotoJSON(db), useRef = await phPrepare(), body = JSON.stringify({ type: 'sync_all', key: cloudKey(), force: !!force, baseVersion: cloudVersion, data: db }, useRef ? phReplacer : undefined);   // Bản 120: ảnh đã có trên máy chủ chỉ gửi mã
                 const res = await fetchT(CLOUD_API_URL, {
                     method: 'POST', redirect: 'follow',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1336,7 +1380,7 @@
                     // Bản 70: máy khác vừa lưu → tải bản cloud, GỘP với dữ liệu máy này rồi gửi lại (tối đa 3 lần), không đè mất
                     const data = await fetchCloud(false);
                     if (data && Array.isArray(data.users) && data.users.length && mergeTries < 3) {
-                        mergeTries++; await mergeIntoLocal(data); pushing = false; safeRender(); return pushCloud(force);
+                        mergeTries++; await mergeIntoLocal(data); phResolve(); pushing = false; safeRender(); return pushCloud(force);
                     }
                     mergeTries = 0; cloudState = 'error'; lastSyncError = 'Máy chủ liên tục báo xung đột. Dữ liệu vẫn giữ trong máy, app sẽ thử lại sau.';
                 } else if (r && r.reason === 'auth') {
@@ -1365,7 +1409,7 @@
             await idbOpen();
             try {
                 const l = localStorage.getItem('hoangde_safe_fallback_db');
-                if (l) { const parsed = JSON.parse(l); await hydratePhotos(parsed); db = Object.assign(db, parsed); }
+                if (l) { const parsed = JSON.parse(l); await hydratePhotos(parsed); db = Object.assign(db, parsed); setTimeout(phResolve, 4000); }
             } catch (e) {}
             normalizeDb();
             render();
@@ -1701,7 +1745,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 118<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 120<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4481,8 +4525,10 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 118;
+        const APP_VER = 120;
         const APP_NOTES = {
+            120: ['Giảm data 3G: ảnh lưu riêng trên máy chủ, mỗi ảnh chỉ gửi 1 lần; mỗi lần đồng bộ chỉ còn gửi chữ (nhẹ hơn rất nhiều). Máy nào thiếu ảnh thì tự tải đúng ảnh đó'],
+            119: ['Báo cáo di chuyển: tổng km gồm đoạn đi từ công ty ra tiệm đầu + giữa các tiệm + từ tiệm cuối về công ty (đường ô tô thật), vẽ cả đoạn đi/về công ty trên ảnh'],
             118: ['Phải nộp (TM) cộng dồn cả tiền mặt các ngày trước chưa chốt nộp (tính từ mốc 02/12/2026 – ngày 01/12 đã chốt, đổi được trong Chốt nộp tiền)', 'Nút Chốt nộp tiền đưa ra ngoài: đầu bảng Báo cáo và ô Doanh thu ở tab Điểm bán'],
             117: ['Nộp công ty chỉ tính TIỀN MẶT – đơn chuyển khoản tính là đã vào TK công ty', 'Bấm số điện thoại ở điểm bán: Gọi / Gọi số 2 / Mở Zalo', 'Nút Về công ty (Bản đồ & cuối lộ trình): cảnh báo tiệm chưa ghé ở cụm đang đứng + cụm lân cận 5 km, ước tính km về & quay lại', 'Tiệm tạo mới tính là đã ghé hôm nay (không cần check-in) và +1 lần ghé', 'Thời gian check-in tối thiểu cho phép dưới 1 phút (0,5 = 30 giây; 0 = không chờ)'],
             116: ['Lịch ghé thăm: lộ trình chuẩn chia theo ngày (mỗi ngày Công ty → khu vực → về Công ty, tối đa số tiệm/ngày trong Cài đặt), giữ cố định cho các vòng sau, tiệm mới tự xếp vào ngày gần nhất', 'Xem các ngày đã đi trong vòng (tiệm, km, đơn, doanh thu) và nút Tiếp tục ghé thăm theo lịch trình → nạp vào lộ trình hôm nay ở tab Điểm bán'],
@@ -10486,8 +10532,14 @@
             const groups = trkGroups(TRK.date, TRK.user), plans = trkPlans(), planIds = new Set(plans.flatMap(r => (r.order || []).map(String)));
             const vis = new Set(groups.flatMap(g => g.pts.map(p => p.sid))), hit = [...planIds].filter(id => vis.has(id)).length;
             let km = 0, approx = false; groups.forEach(g => { const geo = TRK.geo['d|' + TRK.date + '|' + g.who]; if (geo) km += geo.km; else { km += trkLineKm(g.pts) * 1.3; if (g.pts.length > 1) approx = true; } });
+            const kmMid = km; let kmOut = 0, kmBack = 0; const home = homeBase();   // Bản 119: + đoạn công ty → tiệm đầu và tiệm cuối → công ty
+            if (home) groups.forEach(g => { const P = g.pts.slice().sort((a, b) => a.ts - b.ts); if (!P.length) return; const f = P[0], l = P[P.length - 1];
+                const go = TRK.geo['hs|' + TRK.date + '|' + g.who], bk = TRK.geo['he|' + TRK.date + '|' + g.who];
+                if (go) kmOut += go.km; else { kmOut += calculateDistance(home.lat, home.lng, f.lat, f.lng) * 1.3; approx = true; }
+                if (bk) kmBack += bk.km; else { kmBack += calculateDistance(l.lat, l.lng, home.lat, home.lng) * 1.3; approx = true; } });
+            km = kmMid + kmOut + kmBack;
             const all = groups.flatMap(g => g.pts), hh = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-            return { groups, plans, planIds, hit, km, approx, n: all.length, from: all.length ? hh(Math.min(...all.map(p => p.ts))) : '', to: all.length ? hh(Math.max(...all.map(p => p.ts))) : '', hh };
+            return { groups, plans, planIds, hit, km, kmMid, kmOut, kmBack, home, approx, n: all.length, from: all.length ? hh(Math.min(...all.map(p => p.ts))) : '', to: all.length ? hh(Math.max(...all.map(p => p.ts))) : '', hh };
         }
         function trkPanelHtml() {
             const u = getCurrentUser(), admin = isAdminU();
@@ -10495,7 +10547,8 @@
             const days = []; for (let i = 0; i < 30; i++) days.push(dKeyTs(Date.now() - i * 864e5));
             const dLabel = (d, i) => (i === 0 ? 'Hôm nay ' : i === 1 ? 'Hôm qua ' : '') + d;
             const sel = 'w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm';
-            const S = TRK.on ? trkSummary() : null, since = trkSinceTs(), visN = trkVisitedSince().size, hasReset = (db.routeResets || []).some(x => u && x.id === u.username);
+            const S = TRK.on ? trkSummary() : null; if (S && S.home) S.groups.forEach(g => { const P = g.pts.slice().sort((a, b) => a.ts - b.ts); if (!P.length) return; trkRoad('hs|' + TRK.date + '|' + g.who, [S.home, P[0]]); trkRoad('he|' + TRK.date + '|' + g.who, [P[P.length - 1], S.home]); });   // Bản 119
+            const since = trkSinceTs(), visN = trkVisitedSince().size, hasReset = (db.routeResets || []).some(x => u && x.id === u.username);
             return `${cluTuyenHtml()}<h3 class="font-bold text-sm sm:text-base flex items-center gap-2"><i class="fa-solid fa-route text-amber-500"></i>Báo cáo di chuyển</h3>
                 <div class="grid grid-cols-2 gap-2">
                     <select onchange="trkSet('date', this.value)" class="${sel}">${days.map((d, i) => `<option value="${d}" ${d === TRK.date ? 'selected' : ''}>${dLabel(d, i)}</option>`).join('')}</select>
@@ -10509,7 +10562,7 @@
                     <div class="font-bold text-sm">${S.n} điểm đã ghé · ${S.approx ? '≈' : ''}${kmText(S.km)} · ${S.from} – ${S.to}</div>
                     ${S.planIds.size ? `<div>Theo tuyến đã sắp xếp: ghé <b>${S.hit} / ${S.planIds.size}</b> tiệm${S.planIds.size - S.hit > 0 ? ` · <span class="opacity-80">⚪ ${S.planIds.size - S.hit} tiệm chưa ghé (chấm xám)</span>` : ''}</div>` : '<div class="opacity-70">Ngày này chưa có tuyến sắp xếp được lưu.</div>'}
                     ${S.groups.map(g => `<div class="pt-1"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${g.color}"></span> <b>${escHtml(trkUserName(g.who))}</b>: ${g.pts.map((p, i) => `${i + 1}. ${S.hh(p.ts)} ${escHtml(p.name)}${p.kind !== 'Check-in' ? ' (mới)' : ''}`).join(' → ')}</div>`).join('')}
-                    ${S.approx ? '<div class="opacity-60">≈ km ước tính (đang lấy đường ô tô…)</div>' : ''}</div>`
+                    ${S.home && S.n ? `<div class="opacity-80">Gồm: từ công ty ra tiệm đầu ${kmText(S.kmOut)} · giữa các tiệm ${kmText(S.kmMid)} · về công ty ${kmText(S.kmBack)}</div>` : ''}${S.approx ? '<div class="opacity-60">≈ km ước tính (đang lấy đường ô tô…)</div>' : ''}</div>`
                     : `<div class="text-xs opacity-70">Ngày ${TRK.date} chưa có check-in hoặc điểm mới nào${TRK.user === 'all' ? '' : ' của ' + escHtml(trkUserName(TRK.user))}.</div>`) : ''}
                 <div class="pt-2 border-t border-theme-border space-y-2">
                     <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" ${TRK.noClu ? '' : 'checked'} onchange="TRK.noClu=!this.checked; mapDrawAll()" class="w-5 h-5 accent-amber-500"> Hiện cụm cửa hàng (${Number(db.settings && db.settings.clusterKm) || 2} km) · ⚪ chưa đi · 🟡 đang đi · 🟢 xong</label>
@@ -10664,6 +10717,7 @@
             const W = 1080, MH = 960, pad = 70, fs = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
             // Bản 106: khung ảnh vừa đường đi hôm nay + các cụm đã ghé + cụm kế tiếp (gọn, dễ nhìn)
             const pts = D.pts.map(p => [p.lat, p.lng]); D.clus.forEach(x => { pts.push([x.c.lat, x.c.lng]); x.c.ids.forEach(id => { const s = mapById(id); if (s && D.vis.has(id)) pts.push([Number(s.lat), Number(s.lng)]); }); }); if (D.chain[0]) pts.push([D.chain[0].c.lat, D.chain[0].c.lng]);
+            if (D.S.home && D.pts.length) pts.push([D.S.home.lat, D.S.home.lng]);   // Bản 119
             if (!pts.length) return null;
             const wx = (lng, z) => (lng + 180) / 360 * 256 * 2 ** z, wy = (lat, z) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 256 * 2 ** z; };
             let z = 16; const la = pts.map(p => p[0]), lo = pts.map(p => p[1]);
@@ -10676,8 +10730,10 @@
             lines.push({ t: `Ngày ${D.date}${D.user === 'all' ? ' · Toàn đội' : ' · ' + trkUserName(D.user)}`, f: `800 40px ${fs}`, c: '#0f172a' });
             if (D.S.groups.length > 1) lines.push({ t: 'Đường đi: ' + D.S.groups.map(g => (g.color === '#10b981' ? '🟢' : g.color === '#f43f5e' ? '🔴' : g.color === '#8b5cf6' ? '🟣' : g.color === '#0ea5e9' ? '🔵' : g.color === '#f97316' ? '🟠' : '🟡') + ' ' + trkUserName(g.who) + ' (' + g.pts.length + ' điểm)').join(' · '), f: `600 26px ${fs}`, c: '#334155' });
             lines.push({ t: `Đã ghé ${D.n} cửa hàng · Thêm mới ${D.newN} tiệm · Bán ${D.qty.toLocaleString('vi-VN')} sản phẩm`, f: `700 32px ${fs}`, c: '#0f172a' });
-            lines.push({ t: `Tổng doanh thu: ${fmtVnd(D.rev)}${D.S.n ? ' · ' + (D.S.approx ? 'Chưa lấy được quãng đường' : kmText(D.S.km)) + ' · ' + D.S.from + '–' + D.S.to : ''}`, f: `800 32px ${fs}`, c: '#b45309' });
-            if (D.S.n > 1) lines.push({ t: D.S.approx ? 'Chưa lấy được đường ô tô (mạng / máy chủ bản đồ) – bấm Tạo lại ảnh sau ít phút.' : 'km theo đường ô tô ngắn nhất giữa các điểm check-in (chưa gồm đoạn từ nhà ra tiệm đầu / về nhà).', f: `500 22px ${fs}`, c: '#64748b' });
+            lines.push({ t: `Tổng doanh thu: ${fmtVnd(D.rev)}${D.S.n ? ' · ' + (D.S.approx ? '≈ ' : '') + kmText(D.S.km) + ' · ' + D.S.from + '–' + D.S.to : ''}`, f: `800 32px ${fs}`, c: '#b45309' });
+            if (D.S.n && D.S.home) lines.push({ t: `🚗 Tổng quãng đường ${D.S.approx ? '≈ ' : ''}${kmText(D.S.km)} = từ công ty ra tiệm đầu ${kmText(D.S.kmOut)} + giữa các tiệm ${kmText(D.S.kmMid)} + từ tiệm cuối về công ty ${kmText(D.S.kmBack)}`, f: `700 26px ${fs}`, c: '#0f172a' });
+            if (D.S.n && D.S.approx) lines.push({ t: 'Chưa lấy đủ đường ô tô (mạng / máy chủ bản đồ) – số km đang ước tính, bấm Tạo lại ảnh sau ít phút.', f: `500 22px ${fs}`, c: '#b91c1c' });
+            else if (D.S.n > 1) lines.push({ t: D.S.home ? 'km theo đường ô tô thực tế, tính cả đoạn đi từ công ty và về công ty.' : 'km theo đường ô tô giữa các điểm check-in (chưa đặt vị trí công ty trong Cài đặt nên chưa gồm đoạn đi / về công ty).', f: `500 22px ${fs}`, c: '#64748b' });
             const TS = cluTuyen(D.user); lines.splice(1, 0, { t: `Tuyến: ${TS.label} · ${TS.nc} cụm · ${TS.ns} cửa hàng – đã xong ${TS.doneC}/${TS.nc} cụm · đã đi ${TS.vs}/${TS.ns} cửa hàng · còn thiếu ${TS.ns - TS.vs} cửa hàng`, f: `600 26px ${fs}`, c: '#334155' });
             D.clus.forEach(x => lines.push({ t: `${x.St.full ? '✅' : '⚠️'} Cụm ${x.c.no} – ${x.c.name}: ${x.St.done}/${x.St.total} tiệm${x.today ? ' (+' + x.today + ' tiệm mới)' : ''} · ${fmtVnd(x.r)} · ${x.St.full ? 'Hoàn thành' : 'Còn thiếu ' + (x.St.total - x.St.done) + ' tiệm – chưa hoàn thành'}`, f: `600 28px ${fs}`, c: x.St.full ? '#047857' : '#b91c1c' }));
             const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
@@ -10708,12 +10764,17 @@
             }
             D.S.groups.forEach(g => { const geo = TRK.geo['d|' + D.date + '|' + g.who], line = geo ? geo.coords : g.pts.map(p => [p.lat, p.lng]); if (line.length < 2) return;
                 ctx.beginPath(); line.forEach(([a, b], i) => i ? ctx.lineTo(X(b), Y(a)) : ctx.moveTo(X(b), Y(a))); ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineWidth = 7; ctx.strokeStyle = g.color; ctx.setLineDash(geo ? [] : [14, 10]); ctx.stroke(); ctx.setLineDash([]); });
+            if (D.S.home) D.S.groups.forEach(g => { const P = g.pts.slice().sort((a, b) => a.ts - b.ts); if (!P.length) return;   // Bản 119: đoạn đi / về công ty
+                [['hs', [D.S.home, P[0]]], ['he', [P[P.length - 1], D.S.home]]].forEach(([t, pp]) => { const geo = TRK.geo[t + '|' + D.date + '|' + g.who], line = geo ? geo.coords : pp.map(p => [p.lat, p.lng]);
+                    ctx.beginPath(); line.forEach(([a, b], i) => i ? ctx.lineTo(X(b), Y(a)) : ctx.moveTo(X(b), Y(a))); ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.stroke();
+                    ctx.lineWidth = 5; ctx.strokeStyle = t === 'hs' ? '#2563eb' : '#7c3aed'; ctx.setLineDash([14, 9]); ctx.stroke(); ctx.setLineDash([]); }); });
             D.S.groups.forEach(g => g.pts.forEach(p => { ctx.beginPath(); ctx.arc(X(p.lng), Y(p.lat), 8, 0, 2 * Math.PI); ctx.fillStyle = g.color; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }));
             D.allC.forEach(x => { const c = x.c, t = String(c.no), [sk] = stc(x.St); ctx.font = `800 ${x.St.any ? 28 : 24}px ${fs}`; const h = x.St.any ? 52 : 44, w = Math.max(h, ctx.measureText(t).width + 26), cx2 = X(c.lng), cy2 = Y(c.lat);
                 ctx.fillStyle = x.St.any ? sk : 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w / 2, cy2 - h / 2, w, h, h / 2) : ctx.arc(cx2, cy2, h / 2, 0, 2 * Math.PI); ctx.fill(); ctx.lineWidth = x.St.any ? 4 : 2; ctx.strokeStyle = x.St.any ? '#fff' : '#94a3b8'; ctx.stroke(); ctx.fillStyle = x.St.any ? '#fff' : '#64748b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx2, cy2 + 1);
                 if (x.St.any && !x.St.full) { const t2 = x.St.done + '/' + x.St.total; ctx.font = `800 20px ${fs}`; const w2 = ctx.measureText(t2).width + 18; ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx2 - w2 / 2, cy2 + h / 2 + 3, w2, 28, 14) : ctx.rect(cx2 - w2 / 2, cy2 + h / 2 + 3, w2, 28); ctx.fill(); ctx.fillStyle = '#0f172a'; ctx.fillText(t2, cx2, cy2 + h / 2 + 18); } });
             const pill = (p, t, col) => { const x = X(p.lng), y = Y(p.lat) - 34; ctx.font = `800 20px ${fs}`; const w = ctx.measureText(t).width + 22; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 16, w, 32, 16) : ctx.rect(x - w / 2, y - 16, w, 32); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y + 1); };
             { const AP = D.S.groups.flatMap(g => g.pts.map(p => ({ p, g }))).sort((a, b) => a.p.ts - b.p.ts), f0 = AP[0], l0 = AP[AP.length - 1]; if (f0) pill(f0.p, '▶ Bắt đầu', f0.g.color); if (l0 && l0 !== f0) pill(l0.p, '■ Kết thúc', l0.g.color); }
+            if (D.S.home && D.pts.length) { const h = D.S.home; ctx.beginPath(); ctx.arc(X(h.lng), Y(h.lat), 11, 0, 2 * Math.PI); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); pill(h, '🏠 Công ty', '#2563eb'); }
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
             ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(W - 300, MH - 30, 300, 30); ctx.fillStyle = '#475569'; ctx.font = `500 16px ${fs}`; ctx.fillText(noTiles === true ? '' : (MAP_TILES[noTiles].opt.attribution || ''), W - 290, MH - 10);
             ctx.fillStyle = '#ffffff'; ctx.fillRect(0, MH, W, TH); ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, MH, W, 8);
@@ -10727,6 +10788,12 @@
                 for (let k = 0; k < 3 && !TRK.geo[key] && Date.now() - t0 < 15000; k++) {
                     while (TRK.busy[key] && Date.now() - t0 < 15000) await new Promise(r => setTimeout(r, 300));
                     if (!TRK.geo[key]) { try { await trkRoad(key, g.pts); } catch (e) {} if (!TRK.geo[key]) await new Promise(r => setTimeout(r, 1200)); }
+                }
+            }
+            const home = homeBase(); if (home) for (const g of groups) {   // Bản 119: đoạn đi / về công ty
+                const P = g.pts.slice().sort((a, b) => a.ts - b.ts); if (!P.length) continue;
+                for (const [k, pp] of [['hs|' + TRK.date + '|' + g.who, [home, P[0]]], ['he|' + TRK.date + '|' + g.who, [P[P.length - 1], home]]]) {
+                    for (let t = 0; t < 3 && !TRK.geo[k] && Date.now() - t0 < 25000; t++) { while (TRK.busy[k] && Date.now() - t0 < 25000) await new Promise(r => setTimeout(r, 300)); if (!TRK.geo[k]) { try { await trkRoad(k, pp); } catch (e) {} if (!TRK.geo[k]) await new Promise(r => setTimeout(r, 1000)); } }
                 }
             }
         }
