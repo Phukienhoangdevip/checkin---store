@@ -1745,7 +1745,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 123<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 124<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4569,8 +4569,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 123;
+        const APP_VER = 124;
         const APP_NOTES = {
+            124: ['Báo cáo & Lịch sử: chọn ngày bất kỳ → xuất đúng báo cáo của ngày đó (hôm nay = báo cáo trong ngày)'],
             123: ['Gộp Đơn đặt hàng và Trả hàng hẹn thành 1 màn: mỗi đơn có Chỉ đường, Trả hàng, Sửa, Hủy + nút thêm tiệm đến hạn vào lộ trình', 'Gộp Báo cáo & Lịch sử: trong Lịch sử có nút mở Báo cáo ngày / khoảng ngày', 'Lịch sử trên điện thoại hiện dạng thẻ (không còn bảng bị cắt chữ)'],
             122: ['Màn hình mới HÔM NAY (mở app là thấy): lộ trình hôm nay + tiệm tiếp theo, tiếp tục lịch ghé thăm, doanh thu, tiền mặt phải nộp, trả hàng đến hạn, nút Về công ty', 'Thanh dưới: Hôm nay · Điểm bán · Bản đồ · Kho · Thêm (Lịch sử chuyển vào Thêm)', 'Ô doanh thu chuyển từ tab Điểm bán sang Hôm nay'],
             121: ['Tab Điểm bán gọn hơn: hiện 20 tiệm, bấm Xem thêm để hiện tiếp (tìm kiếm vẫn tìm trong toàn bộ)', 'Bộ lọc Tỉnh / Huyện / Xã thu gọn thành 1 dòng', 'Một nút Thêm điểm bán (Admin chọn Lấy GPS hoặc Nhập tay)', 'Chuẩn hóa địa chỉ chuyển vào Cài đặt → Dữ liệu', 'Kho chỉ báo số hàng ĐÃ HẾT (trước báo cả hàng dưới 5 cái)'],
@@ -5989,7 +5990,11 @@
                     <div class="bg-theme-card border border-theme-border p-4 sm:p-6 rounded-2xl shadow-sm space-y-3">
                         <div>
                             <h2 class="font-bold text-base sm:text-lg">Báo cáo & Lịch sử</h2>
-                            <div class="grid grid-cols-2 gap-2 mt-3"><button type="button" onclick="openReportModal('day')" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-chart-column mr-1"></i>Báo cáo trong ngày</button><button type="button" onclick="openReportModal('span')" class="h-11 rounded-xl border border-amber-500/60 text-amber-500 text-xs font-bold"><i class="fa-solid fa-calendar-week mr-1"></i>Báo cáo khoảng ngày</button></div>   <!-- Bản 123 -->
+                            <div class="mt-3 space-y-2">   <!-- Bản 124: chọn ngày xem báo cáo -->
+                                <label class="block text-xs font-semibold opacity-80">Chọn ngày xem báo cáo</label>
+                                <div class="flex gap-2"><input type="date" id="rp-pick-day" value="${invTodayIso()}" max="${invTodayIso()}" class="flex-1 min-w-0 h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm"><button type="button" onclick="rpOpenDay(document.getElementById('rp-pick-day').value)" class="shrink-0 h-11 px-4 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-chart-column mr-1"></i>Xem báo cáo</button></div>
+                                <button type="button" onclick="openReportModal('span')" class="w-full h-11 rounded-xl border border-amber-500/60 text-amber-500 text-xs font-bold"><i class="fa-solid fa-calendar-week mr-1"></i>Báo cáo khoảng ngày</button>
+                            </div>
                             <p class="text-xs sm:text-sm opacity-75 mt-1">Lịch sử của ngày hôm nay. Hết ngày (0h giờ Việt Nam) hệ thống <b>tự chuyển</b> sang mục Lưu trữ và bắt đầu lịch sử mới (đang lưu trữ ${nArch} bản ghi).</p>
                         </div>
                         <div class="flex flex-wrap gap-2 w-full">
@@ -7148,13 +7153,19 @@
             return pages;
         }
 
+        function rpOpenDay(iso) {   // Bản 124: hôm nay → báo cáo trong ngày; ngày khác → báo cáo đúng ngày đó
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) { alert('Chọn ngày trước.'); return; }
+            if (iso === invTodayIso()) { openReportModal('day'); return; }
+            if (iso > invTodayIso()) { alert('Không chọn ngày trong tương lai.'); return; }
+            rpFrom = iso; rpTo = iso; openReportModal('span');
+        }
         function openReportModal(mode) {
             reportMode = (mode === 'all' || mode === 'span') ? 'span' : mode === 'range' ? 'range' : mode === 'care' ? 'care' : 'day';
             { const bar = document.getElementById('rp-span-bar'); if (bar) { bar.classList.toggle('hidden', reportMode !== 'span'); if (reportMode === 'span') { if (!rpFrom) rpFrom = invTodayIso(); if (!rpTo) rpTo = invTodayIso(); document.getElementById('rp-from').value = rpFrom; document.getElementById('rp-to').value = rpTo; document.getElementById('rp-from').max = invTodayIso(); document.getElementById('rp-to').max = invTodayIso(); } } }
             const token = ++reportToken;
             reportImages = [];
             document.getElementById('report-modal').classList.remove('hidden');
-            document.getElementById('report-title').innerHTML = '<i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>' + (reportMode === 'care' ? 'Chăm Sóc Khách Hàng' : reportMode === 'span' ? 'Báo Cáo Tổng Hợp Theo Khoảng Ngày' : reportMode === 'range' ? 'Báo Cáo Tổng Lịch Sử Theo Khoảng Ngày' : 'Báo Cáo Doanh Thu & Thị Trường Trong Ngày');
+            document.getElementById('report-title').innerHTML = '<i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>' + (reportMode === 'care' ? 'Chăm Sóc Khách Hàng' : reportMode === 'span' ? (rpFrom && rpFrom === rpTo ? 'Báo Cáo Ngày ' + rpFrom.split('-').reverse().join('/') : 'Báo Cáo Tổng Hợp Theo Khoảng Ngày') : reportMode === 'range' ? 'Báo Cáo Tổng Lịch Sử Theo Khoảng Ngày' : 'Báo Cáo Doanh Thu & Thị Trường Trong Ngày');
             const act = 'flex-1 h-10 rounded-lg text-xs font-bold bg-theme-card shadow text-amber-500', off = 'flex-1 h-10 rounded-lg text-xs font-bold opacity-70';   // Bản 92: dạng ô chuyển
             document.getElementById('rp-tab-day').className = reportMode === 'day' ? act : off;
             { const pb = document.getElementById('rp-payout-btn'); if (pb) pb.classList.toggle('hidden', !isAdminU()); }
