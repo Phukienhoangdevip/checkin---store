@@ -5,6 +5,15 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PHỤ KIỆN HOÀNG ĐẾ - Quản lý Thị trường & Sales</title>
+    <!-- Bản 126: chạy như app khi thêm ra màn hình chính (không thanh địa chỉ Safari) -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="Hoàng Đế">
+    <meta name="theme-color" content="#0b1120">
+    <link rel="apple-touch-icon" href="icon-180.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <!-- FontAwesome Icons -->
@@ -886,6 +895,11 @@
             try { localStorage.setItem('hoangde_cloud_key', k.trim().toUpperCase()); } catch (e) {}
             return true;
         }
+        async function copyCloudKey() {   // Bản 126
+            const k = cloudKey(); if (!k) return;
+            try { await navigator.clipboard.writeText(k); alert('Đã sao chép mã kết nối. Mở app Hoàng Đế ngoài màn hình chính → dán vào ô mã kết nối.'); }
+            catch (e) { prompt('Bấm giữ để sao chép mã kết nối:', k); }
+        }
         function changeCloudKey() { if (askCloudKey()) { cloudOk = false; pullCloud('init'); } }
         const isDirty = () => { try { return localStorage.getItem('hoangde_dirty') === '1'; } catch (e) { return false; } };
         const setDirty = v => { try { v ? localStorage.setItem('hoangde_dirty', '1') : localStorage.removeItem('hoangde_dirty'); } catch (e) {} };
@@ -1745,7 +1759,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 125<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 126<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4569,8 +4583,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 125;
+        const APP_VER = 126;
         const APP_NOTES = {
+            126: ['Cài app ra màn hình chính (Safari → Chia sẻ → Thêm vào MH chính): mở toàn màn hình, không còn thanh địa chỉ Safari, có biểu tượng Hoàng Đế', 'Cài đặt → Đồng bộ: nút Sao chép mã kết nối (để dán vào app ngoài màn hình chính)'],
             125: ['Bảng kho trong báo cáo: thêm Tồn đầu kỳ và Tồn cuối kỳ (app tự tính theo lịch sử nhập/bán/trả/điều chỉnh) – xem 1 ngày hay khoảng ngày đều đúng, hết đỏ oan', 'Chỉ liệt kê sản phẩm có phát sinh trong kỳ; cột Kiểm tra chỉ báo khi tồn đầu kỳ bị âm (thiếu phiếu nhập)'],
             124: ['Báo cáo & Lịch sử: chọn ngày bất kỳ → xuất đúng báo cáo của ngày đó (hôm nay = báo cáo trong ngày)'],
             123: ['Gộp Đơn đặt hàng và Trả hàng hẹn thành 1 màn: mỗi đơn có Chỉ đường, Trả hàng, Sửa, Hủy + nút thêm tiệm đến hạn vào lộ trình', 'Gộp Báo cáo & Lịch sử: trong Lịch sử có nút mở Báo cáo ngày / khoảng ngày', 'Lịch sử trên điện thoại hiện dạng thẻ (không còn bảng bị cắt chữ)'],
@@ -6043,6 +6058,8 @@
                         <p id="sync-status-text" class="text-xs font-semibold"></p>
                         <button onclick="syncNow()" class="w-full py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs transition shadow"><i class="fa-solid fa-rotate mr-1"></i> Đồng bộ ngay</button>
                         <button onclick="changeCloudKey()" class="w-full py-3 bg-slate-600 hover:bg-slate-700 text-white font-bold rounded-xl text-xs transition shadow"><i class="fa-solid fa-key mr-1"></i> Nhập / đổi mã kết nối${cloudKey() ? '' : ' (chưa có)'}</button>
+                        ${cloudKey() ? `<button onclick="copyCloudKey()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs transition shadow"><i class="fa-solid fa-copy mr-1"></i> Sao chép mã kết nối</button>` : ''}
+                        <p class="text-[11px] opacity-70">📱 Cài app ra màn hình iPhone: mở bằng Safari → nút Chia sẻ → <b>Thêm vào MH chính</b>. Lần đầu mở app từ màn hình chính cần đăng nhập lại và dán mã kết nối.${window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) ? ' <b class="text-emerald-500">✓ Đang chạy dạng app.</b>' : ''}</p>
                     </div>
 
                     <!-- CÀI ĐẶT CHẾ ĐỘ THIẾT BỊ (MOBILE / PC) -->
