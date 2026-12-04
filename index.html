@@ -1759,7 +1759,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 126<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 127<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4583,8 +4583,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 126;
+        const APP_VER = 127;
         const APP_NOTES = {
+            127: ['Báo cáo & Lịch sử: chọn ngày nào thì xuất đúng mẫu Báo cáo trong ngày của ngày đó (không còn ra mẫu khoảng ngày); phần tồn kho là tồn cuối ngày đó'],
             126: ['Cài app ra màn hình chính (Safari → Chia sẻ → Thêm vào MH chính): mở toàn màn hình, không còn thanh địa chỉ Safari, có biểu tượng Hoàng Đế', 'Cài đặt → Đồng bộ: nút Sao chép mã kết nối (để dán vào app ngoài màn hình chính)'],
             125: ['Bảng kho trong báo cáo: thêm Tồn đầu kỳ và Tồn cuối kỳ (app tự tính theo lịch sử nhập/bán/trả/điều chỉnh) – xem 1 ngày hay khoảng ngày đều đúng, hết đỏ oan', 'Chỉ liệt kê sản phẩm có phát sinh trong kỳ; cột Kiểm tra chỉ báo khi tồn đầu kỳ bị âm (thiếu phiếu nhập)'],
             124: ['Báo cáo & Lịch sử: chọn ngày bất kỳ → xuất đúng báo cáo của ngày đó (hôm nay = báo cáo trong ngày)'],
@@ -5112,7 +5113,7 @@
             } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + e.message); }
         }
         // ---------- BÁO CÁO THEO KHOẢNG NGÀY ----------
-        let rpFrom = '', rpTo = '';
+        let rpFrom = '', rpTo = '', rpDayIso = '';   // Bản 127: rpDayIso = ngày của báo cáo trong ngày ('' = hôm nay)
         const saleIsCK = h => (h.pay || '') === 'Chuyển khoản' || /\(Chuyển khoản\)/.test(h.note || '');
         function saleItemsOf(h) {
             if (Array.isArray(h.items) && h.items.length) return h.items.map(i => ({ name: i.name, q: Number(i.q) || 0 }));
@@ -5191,7 +5192,8 @@
             const stockAll = db.productsMaster.reduce((t, p) => t + Math.max(0, dupStock(p) || 0), 0), stockN = db.productsMaster.filter(p => (dupStock(p) || 0) > 0).length;
             const OW = owedCash(b), OWc = OW.list.filter(h => parseDayKey(dayKeyOf(h.time)) < a);   // Bản 118: tiền mặt chưa nộp cộng dồn
             const pIdx = payoutIndex(), paidOf = h => payoutOf(h, pIdx), paidSum = sales.filter(h => !saleIsCK(h) && paidOf(h)).reduce((s, h) => s + saleNet(h), 0);   // Bản 71 · Bản 117: chỉ tiền mặt phải nộp, CK đã vào TK công ty
-            return { stockAll, stockN, revOf: rv, owedList: OW.list, owedSum: OW.sum, owedN: OW.list.length, carrySum: OWc.reduce((x, h) => x + saleNet(h), 0), carryN: OWc.length, paidOf, paidSum, paidN: sales.filter(h => !saleIsCK(h) && paidOf(h)).length, unpaidSum: sales.filter(h => !saleIsCK(h)).reduce((s, h) => s + saleNet(h), 0) - paidSum, unpaidN: sales.filter(h => !saleIsCK(h) && !paidOf(h)).length, a, b, label: rpFrom === rpTo ? isoToVN(rpFrom) : isoToVN(rpFrom) + ' → ' + isoToVN(rpTo), sales, checks, gross, net, disc: gross - net, ck, tm, ckSum: ck.reduce((s, h) => s + saleNet(h), 0), tmSum: tm.reduce((s, h) => s + saleNet(h), 0), added: (db.stores || []).filter(created), stores, withO, noO, rev, noOwner: stores.filter(s => storeNoOwner(s)), war, warQty: war.reduce((s, w) => s + (Number(w.qty) || 0), 0), ranked, unsold, never, slow, totalSold, inv };
+            const closeOf = n => stockOf(n) - fnet(FA[n]);   // Bản 127: tồn cuối kỳ của 1 sản phẩm
+            return { closeOf, stockAll, stockN, revOf: rv, owedList: OW.list, owedSum: OW.sum, owedN: OW.list.length, carrySum: OWc.reduce((x, h) => x + saleNet(h), 0), carryN: OWc.length, paidOf, paidSum, paidN: sales.filter(h => !saleIsCK(h) && paidOf(h)).length, unpaidSum: sales.filter(h => !saleIsCK(h)).reduce((s, h) => s + saleNet(h), 0) - paidSum, unpaidN: sales.filter(h => !saleIsCK(h) && !paidOf(h)).length, a, b, label: rpFrom === rpTo ? isoToVN(rpFrom) : isoToVN(rpFrom) + ' → ' + isoToVN(rpTo), sales, checks, gross, net, disc: gross - net, ck, tm, ckSum: ck.reduce((s, h) => s + saleNet(h), 0), tmSum: tm.reduce((s, h) => s + saleNet(h), 0), added: (db.stores || []).filter(created), stores, withO, noO, rev, noOwner: stores.filter(s => storeNoOwner(s)), war, warQty: war.reduce((s, w) => s + (Number(w.qty) || 0), 0), ranked, unsold, never, slow, totalSold, inv };
         }
         // ===== Bản 87: bấm 1 sản phẩm trong bảng Nhập–Bán–Trả–Tồn → lịch sử bán cho từng cửa hàng =====
         let RP_INV_NAMES = [], rpHist = { i: -1, all: false, pick: false, sel: new Set(), list: [] };
@@ -5294,7 +5296,7 @@
         // ===== Bản 107: bảng tổng hợp bấm được – xem chi tiết từng ô =====
         let RPQ = null;
         function rpQuickData() {
-            if (reportMode === 'day') { const f = rpFrom, t = rpTo; rpFrom = rpTo = invTodayIso(); try { return spanData(); } finally { rpFrom = f; rpTo = t; } }
+            if (reportMode === 'day') { const f = rpFrom, t = rpTo; rpFrom = rpTo = rpDayIso || invTodayIso(); try { return spanData(); } finally { rpFrom = f; rpTo = t; } }
             return spanData();
         }
         function rpQuickRender() {
@@ -7019,12 +7021,14 @@
                 rpKpis([{ l: '🏆 Ngày cao nhất', v: hi ? rpFmt(hi.n) : '0', s: hi ? dl(hi.t) + ' · ' + hi.c + ' đơn' : 'Chưa có đơn', c: '#fcd34d' }, { l: '🔻 Ngày thấp nhất', v: lo ? rpFmt(lo.n) : '0', s: lo ? dl(lo.t) + ' · ' + lo.c + ' đơn' : 'Chưa có đơn', c: '#fda4af' }, { l: '📊 TB mỗi ngày', v: rpFmt(Math.round(avg)), s: (days.length - has.length) + ' ngày 0 đơn' }]);
         }
 
-        function rpInventoryBlocks() {
+        let rpLastQ = null;
+        function rpInventoryBlocks(past) {   // Bản 127: past = { Q, lbl } → tồn cuối của ngày đã chọn
             const blocks = [];
-            const inv = (db.warehouse || []).map(w => ({ w, p: (db.productsMaster || []).find(x => String(x.id) === String(w.productId)) })).filter(x => x.p);
+            let inv = (db.warehouse || []).map(w => ({ w, p: (db.productsMaster || []).find(x => String(x.id) === String(w.productId)) })).filter(x => x.p);
+            if (past && past.Q && past.Q.closeOf) inv = inv.map(x => ({ p: x.p, w: { qty: past.Q.closeOf(x.p.name) } })).filter(x => x.w.qty);
             inv.sort((a, b) => ((a.w.qty < 5) === (b.w.qty < 5)) ? a.p.name.localeCompare(b.p.name, 'vi') : (a.w.qty < 5 ? -1 : 1));
             let totalQty = 0; inv.forEach(x => totalQty += Number(x.w.qty) || 0);
-            rpSection('🏬 Tổng tồn kho hiện tại', inv.map(x => {
+            rpSection(past ? '🏬 Tồn kho cuối ' + past.lbl : '🏬 Tổng tồn kho hiện tại', inv.map(x => {
                 const low = x.w.qty < 5;
                 return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:10.5px;padding:4px 6px;margin-bottom:3px;border-radius:6px;background:${low ? 'rgba(225,29,72,.18)' : 'rgba(0,0,0,.3)'};color:${low ? '#fda4af' : '#e2e8f0'}"><span>${escHtml(x.p.name)}${low ? ' ⚠️' : ''}</span><b style="white-space:nowrap">${x.w.qty} cái</b></div>`;
             }), 'Kho đang trống.').forEach(b => blocks.push(b));
@@ -7102,11 +7106,16 @@
             return blocks;
         }
 
-        function buildReportBlocks() {
-            const todayStr = new Date().toDateString();
-            const sales = (db.salesHistory || []).filter(h => isTodayTime(h.time) && rptMine(h));
-            const checkins = (db.checkinHistory || []).filter(h => isTodayTime(h.time) && rptMine(h));
-            const imports = (db.importHistory || []).filter(i => isTodayTime(i.time));
+        function buildReportBlocks() {   // Bản 127: dựng theo ngày đã chọn (rpDayIso), mặc định hôm nay
+            const dIso = rpDayIso || invTodayIso(), isNow = dIso === invTodayIso();
+            const [yy, mm, dd] = dIso.split('-').map(Number), dKey = dd + '/' + mm + '/' + yy, t0 = new Date(yy, mm - 1, dd).getTime();
+            const onDay = t => dayKeyOf(t) === dKey, dLbl = isNow ? 'hôm nay' : 'ngày ' + String(dd).padStart(2, '0') + '/' + String(mm).padStart(2, '0');
+            const sales = (isNow ? (db.salesHistory || []) : allSales()).filter(h => onDay(h.time) && rptMine(h));
+            const checkins = (isNow ? (db.checkinHistory || []) : allCheckins()).filter(h => onDay(h.time) && rptMine(h));
+            const imports = (isNow ? (db.importHistory || []) : allImports()).filter(i => onDay(i.time));
+            const addedOn = s => !isNaN(Number(s.id)) && Number(s.id) >= t0 && Number(s.id) < t0 + 864e5;
+            const newStores = (db.stores || []).filter(addedOn);
+            const visitedKeys = isNow ? (db.stores || []).filter(visitedToday).map(stKey) : [...new Set(checkins.map(stKeyOfRec).concat(newStores.map(stKey)))];
             let revenue = 0, outQty = 0;
             const byStore = {};
             sales.forEach(h => {
@@ -7115,34 +7124,33 @@
                 byStore[sk].count++; byStore[sk].revenue += v;
                 for (const m of h.note.matchAll(/x(\d+)/g)) outQty += parseInt(m[1]) || 0;
             });
-            const visits = (db.stores || []).filter(visitedToday).length;
+            const visits = isNow ? (db.stores || []).filter(visitedToday).length : visitedKeys.length;
             const blocks = [];
 
             { // Bản 113: trang tổng quan kiểu mới (Net lớn, lưới chỉ số, CK–TM, Top 5)
                 const g = sales.reduce((a, h) => a + saleGross(h), 0), n = sales.reduce((a, h) => a + saleNet(h), 0);
                 const ck = sales.filter(saleIsCK), tm = sales.filter(h => !saleIsCK(h)), sum = l => l.reduce((a, h) => a + saleNet(h), 0);
                 const soldSet = new Set(sales.map(stKeyOfRec));
-                const visitSet = new Set(checkins.map(stKeyOfRec).concat((db.stores || []).filter(visitedToday).map(stKey)));
-                const t0 = parseDayKey(todayVN()), war = warrantyList().filter(w => w.kind !== 'out' && w.receivedTs >= t0 && w.receivedTs < t0 + 864e5 && rptMine(w));
+                const visitSet = new Set(checkins.map(stKeyOfRec).concat(visitedKeys));
+                const war = warrantyList().filter(w => w.kind !== 'out' && w.receivedTs >= t0 && w.receivedTs < t0 + 864e5 && rptMine(w));
                 const qty = sales.reduce((a, h) => a + saleItemsOf(h).reduce((x, i) => x + (Number(i.q) || 0), 0), 0);
-                let Q = null; try { Q = rpQuickData(); } catch (e) { }
+                let Q = null; try { Q = rpQuickData(); } catch (e) { } rpLastQ = Q;
                 const prev = rpNetBetween(t0 - 864e5, t0), dc = sales.filter(h => saleGross(h) - saleNet(h) > 0).length;
                 const wd = RP_WD[new Date(t0).getDay()];
-                blocks.push(rpHead('Báo cáo kinh doanh', `${wd} · ${todayVN()}`, 'TRONG NGÀY'));
-                blocks.push(rpHero('DOANH THU THỰC THU (NET)', rpFmt(n) + ' đ', ['Gross <b>' + rpFmt(g) + ' đ</b>', rpDelta(n, prev.n, 'so hôm qua'), '<b>' + sales.length + '</b> bill']));
+                blocks.push(rpHead('Báo cáo kinh doanh', `${wd} · ${dKey}`, 'TRONG NGÀY'));
+                blocks.push(rpHero('DOANH THU THỰC THU (NET)', rpFmt(n) + ' đ', ['Gross <b>' + rpFmt(g) + ' đ</b>', rpDelta(n, prev.n, isNow ? 'so hôm qua' : 'so ngày trước'), '<b>' + sales.length + '</b> bill']));
                 blocks.push(rpKpis([
                     { l: '🏦 Chuyển khoản', v: rpFmt(sum(ck)), s: ck.length + ' bill', c: '#7dd3fc' }, { l: '💵 Tiền mặt', v: rpFmt(sum(tm)), s: tm.length + ' bill', c: '#6ee7b7' }, { l: '🏷️ Chiết khấu', v: rpFmt(g - n), s: dc + ' bill', c: g - n ? '#fda4af' : '#fff' },
-                    { l: '🏪 Đã ghé', v: visits, s: 'cửa hàng' }, { l: '🆕 Thêm mới', v: (db.stores || []).filter(addedToday).length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '📦 Bán ra', v: qty, s: 'sản phẩm' }]));
+                    { l: '🏪 Đã ghé', v: visits, s: 'cửa hàng' }, { l: '🆕 Thêm mới', v: newStores.length, s: 'cửa hàng', c: '#6ee7b7' }, { l: '📦 Bán ra', v: qty, s: 'sản phẩm' }]));
                 blocks.push(rpKpis([{ l: '✅ Đã bán hàng', v: soldSet.size, s: 'cửa hàng', c: '#fcd34d' }, { l: '⏳ Ghé chưa bán', v: [...visitSet].filter(x => !soldSet.has(x)).length, s: 'cửa hàng', c: '#fda4af' }, { l: '🛠 Bảo hành', v: war.reduce((a, w) => a + (Number(w.qty) || 0), 0), s: 'cái', c: '#c4b5fd' }]));
                 if (Q) blocks.push(rpKpis([{ l: '⏳ Phải nộp (TM)', v: rpFmt(Q.owedSum), s: Q.carryN ? 'gồm ' + rpFmt(Q.carrySum) + ' trước' : Q.owedN + ' đơn TM', c: Q.owedN ? '#fda4af' : '#6ee7b7' }, { l: '✔ Đã nộp (TM)', v: rpFmt(Q.paidSum), s: Q.paidN + ' đơn', c: '#6ee7b7' }, { l: '🏦 CK vào TK CT', v: rpFmt(Q.ckSum), s: Q.ck.length + ' đơn', c: '#7dd3fc' }]));
                 blocks.push(rpPayBar(ck.length, sum(ck), tm.length, sum(tm)));
                 if (Q) blocks.push(rpTopBars(Q.ranked, 5));
             }
 
-            rpSection('📦 Sản phẩm đã nhập kho hôm nay', imports.map(i => rpLine(`🔹 ${escHtml(i.productName)}: <b>+${i.qty} cái</b> (Lúc ${escHtml(i.time)})`)), 'Không có nhập kho mới trong ngày.').forEach(b => blocks.push(b));
-            rpSection(`📤 Đã xuất bán hôm nay: Tổng ${outQty} sản phẩm`, sales.map(h => rpLine(`🔹 Tại ${escHtml(h.storeName)}: ${escHtml(h.note)}`)), 'Chưa có sản phẩm nào được xuất bán.').forEach(b => blocks.push(b));
+            rpSection('📦 Sản phẩm đã nhập kho ' + dLbl, imports.map(i => rpLine(`🔹 ${escHtml(i.productName)}: <b>+${i.qty} cái</b> (Lúc ${escHtml(i.time)})`)), 'Không có nhập kho mới trong ngày.').forEach(b => blocks.push(b));
+            rpSection(`📤 Đã xuất bán ${dLbl}: Tổng ${outQty} sản phẩm`, sales.map(h => rpLine(`🔹 Tại ${escHtml(h.storeName)}: ${escHtml(h.note)}`)), 'Chưa có sản phẩm nào được xuất bán.').forEach(b => blocks.push(b));
 
-            const newStores = (db.stores || []).filter(addedToday);
             rpSection('🏪 Danh sách cửa hàng mới thêm', newStores.map((s, i) => rpCard(`<div style="font-weight:800;color:#fcd34d">${i + 1}. ${escHtml(stName(s))}</div><div>Chủ: <b>${escHtml(s.owner || 'N/A')}</b> - SĐT: <span style="color:#60a5fa">${escHtml(s.phone || 'N/A')}</span></div><div style="opacity:.8">Địa chỉ: ${escHtml(s.address)}, ${escHtml(s.district)}, ${escHtml(s.city)}</div><div style="opacity:.9;margin-top:2px">Quy mô: <b>${escHtml(s.scale || '-')}</b> • Ngành: <b>${escHtml(s.industry || '-')}</b> • ${escHtml(relLabel(s.relation) || '-')}</div>${s.interests && s.interests.length ? '<div style="margin-top:2px;color:#7dd3fc">❤ Quan tâm: ' + s.interests.map(escHtml).join(', ') + '</div>' : ''}`)), 'Không có cửa hàng mới trong ngày.').forEach(b => blocks.push(b));
 
             rpSection('✅ Cửa hàng check-in & đơn hàng', checkins.map((h, i) => {
@@ -7150,10 +7158,10 @@
                 const store = storeOfRec(h);
                 const gps = h.lat != null && h.lng != null ? `[${Number(h.lat).toFixed(5)}, ${Number(h.lng).toFixed(5)}]` : (store ? `[${Number(store.lat).toFixed(5)}, ${Number(store.lng).toFixed(5)}]` : 'N/A');
                 return rpCard(`<div style="display:flex;justify-content:space-between;gap:6px"><b style="color:#6ee7b7">${i + 1}. ${escHtml(h.storeName)}</b><span style="font-size:9px;opacity:.7;white-space:nowrap">${escHtml(h.time)}</span></div><div>SĐT: <span style="color:#60a5fa">${escHtml(h.phone || 'N/A')}</span> | ${escHtml(h.address || '')}</div><div>📍 GPS: <span style="color:#fbbf24;font-family:monospace">${gps}</span></div><div>Sale: <span style="color:#fbbf24">@${escHtml(h.username)}</span></div><div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);border-radius:8px;padding:5px 7px;margin-top:4px"><div>• Số đơn: <b>${st.count}</b> • Doanh thu: <b style="color:#fbbf24">${st.revenue.toLocaleString('vi-VN')} đ</b></div><div style="font-size:10px;opacity:.85;margin-top:2px">${escHtml(h.note)}</div></div>`);
-            }), 'Chưa có lịch sử check-in trong hôm nay.').forEach(b => blocks.push(b));
+            }), 'Chưa có lịch sử check-in trong ' + dLbl + '.').forEach(b => blocks.push(b));
 
-            rpBillBlocks(sales, '🧾 Bill thanh toán từng cửa hàng (hôm nay)').forEach(b => blocks.push(b));
-            rpInventoryBlocks().forEach(b => blocks.push(b));
+            rpBillBlocks(sales, '🧾 Bill thanh toán từng cửa hàng (' + dLbl + ')').forEach(b => blocks.push(b));
+            rpInventoryBlocks(isNow ? null : { Q: rpLastQ, lbl: dLbl }).forEach(b => blocks.push(b));
             return blocks;
         }
 
@@ -7186,17 +7194,17 @@
 
         function rpOpenDay(iso) {   // Bản 124: hôm nay → báo cáo trong ngày; ngày khác → báo cáo đúng ngày đó
             if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) { alert('Chọn ngày trước.'); return; }
-            if (iso === invTodayIso()) { openReportModal('day'); return; }
             if (iso > invTodayIso()) { alert('Không chọn ngày trong tương lai.'); return; }
-            rpFrom = iso; rpTo = iso; openReportModal('span');
+            openReportModal('day', iso);   // Bản 127: mọi ngày đều dùng cấu hình Báo cáo trong ngày
         }
-        function openReportModal(mode) {
+        function openReportModal(mode, dayIso) {
+            if (mode !== 'all' && mode !== 'span' && mode !== 'range' && mode !== 'care') rpDayIso = (dayIso && dayIso !== invTodayIso()) ? dayIso : '';
             reportMode = (mode === 'all' || mode === 'span') ? 'span' : mode === 'range' ? 'range' : mode === 'care' ? 'care' : 'day';
             { const bar = document.getElementById('rp-span-bar'); if (bar) { bar.classList.toggle('hidden', reportMode !== 'span'); if (reportMode === 'span') { if (!rpFrom) rpFrom = invTodayIso(); if (!rpTo) rpTo = invTodayIso(); document.getElementById('rp-from').value = rpFrom; document.getElementById('rp-to').value = rpTo; document.getElementById('rp-from').max = invTodayIso(); document.getElementById('rp-to').max = invTodayIso(); } } }
             const token = ++reportToken;
             reportImages = [];
             document.getElementById('report-modal').classList.remove('hidden');
-            document.getElementById('report-title').innerHTML = '<i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>' + (reportMode === 'care' ? 'Chăm Sóc Khách Hàng' : reportMode === 'span' ? (rpFrom && rpFrom === rpTo ? 'Báo Cáo Ngày ' + rpFrom.split('-').reverse().join('/') : 'Báo Cáo Tổng Hợp Theo Khoảng Ngày') : reportMode === 'range' ? 'Báo Cáo Tổng Lịch Sử Theo Khoảng Ngày' : 'Báo Cáo Doanh Thu & Thị Trường Trong Ngày');
+            document.getElementById('report-title').innerHTML = '<i class="fa-solid fa-file-invoice-dollar text-amber-500 mr-2"></i>' + (reportMode === 'care' ? 'Chăm Sóc Khách Hàng' : reportMode === 'span' ? (rpFrom && rpFrom === rpTo ? 'Báo Cáo Ngày ' + rpFrom.split('-').reverse().join('/') : 'Báo Cáo Tổng Hợp Theo Khoảng Ngày') : reportMode === 'range' ? 'Báo Cáo Tổng Lịch Sử Theo Khoảng Ngày' : (rpDayIso ? 'Báo Cáo Ngày ' + rpDayIso.split('-').reverse().join('/') : 'Báo Cáo Doanh Thu & Thị Trường Trong Ngày'));
             const act = 'flex-1 h-10 rounded-lg text-xs font-bold bg-theme-card shadow text-amber-500', off = 'flex-1 h-10 rounded-lg text-xs font-bold opacity-70';   // Bản 92: dạng ô chuyển
             document.getElementById('rp-tab-day').className = reportMode === 'day' ? act : off;
             { const pb = document.getElementById('rp-payout-btn'); if (pb) pb.classList.toggle('hidden', !isAdminU()); }
@@ -7208,7 +7216,7 @@
                 if (token !== reportToken) return;
                 const pages = paginateReport(reportMode === 'care' ? careReportBlocks() : reportMode === 'span' ? spanReportBlocks() : reportMode === 'range' ? buildRangeReportBlocks() : buildReportBlocks());
                 const scale = reportMode === 'day' ? 3 : 2;
-                const out = [], failed = [], d = new Date(), tag = `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`;
+                const out = [], failed = [], d = (reportMode === 'day' && rpDayIso) ? new Date(rpDayIso + 'T12:00:00') : new Date(), tag = `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`;
                 (reportImages || []).forEach(im => { try { if (String(im.dataUrl).startsWith('blob:')) URL.revokeObjectURL(im.dataUrl); } catch (e) {} });
                 const prefix = reportMode === 'care' ? 'Cham-Soc-Khach-Hang' : reportMode === 'span' ? 'Bao-Cao-Tong-Hop-' + rpFrom + (rpTo !== rpFrom ? '_' + rpTo : '') : reportMode === 'range' ? 'Bao-Cao-Lich-Su' : 'Bao-Cao';
                 for (let i = 0; i < pages.length; i++) {
