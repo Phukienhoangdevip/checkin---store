@@ -75,6 +75,7 @@
         #map-box .leaflet-tile-pane .leaflet-tile-loaded { visibility: visible !important; opacity: 1 !important; }
         #map-box .leaflet-control-layers { font-size: 12px; color: #0f172a; }
         #map-box .leaflet-control-layers label { color: #0f172a; margin: 0; }
+        .clu-pop-open .leaflet-control-container { display: none; }   /* Bản 129: bảng Cụm mở thì ẩn nút bản đồ để không che */
     </style>
 </head>
 <body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
@@ -1759,7 +1760,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 128<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 129<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4583,8 +4584,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 128;
+        const APP_VER = 129;
         const APP_NOTES = {
+            129: ['Bản đồ → bảng Cụm: khi mở bảng thì ẩn nút +/− và khung chọn nền bản đồ để không che chữ; bảng tự vừa khung bản đồ (cuộn được)'],
             128: ['Bản đồ → bảng Cụm: hiện quãng đường ô tô từ chỗ đang đứng đến cụm và từng tiệm; bấm vào tiệm xem thông tin điểm bán ngay trong bảng (có nút ✕ đóng); tiệm đã có đơn tô chữ xanh kèm số tiền đơn gần nhất'],
             127: ['Báo cáo & Lịch sử: chọn ngày nào thì xuất đúng mẫu Báo cáo trong ngày của ngày đó (không còn ra mẫu khoảng ngày); phần tồn kho là tồn cuối ngày đó'],
             126: ['Cài app ra màn hình chính (Safari → Chia sẻ → Thêm vào MH chính): mở toàn màn hình, không còn thanh địa chỉ Safari, có biểu tượng Hoàng Đế', 'Cài đặt → Đồng bộ: nút Sao chép mã kết nối (để dán vào app ngoài màn hình chính)'],
@@ -10807,7 +10809,7 @@
             return `<div style="font-size:12.5px;line-height:1.4;color:#0f172a"><b style="font-size:14px">Cụm ${c.no} – ${escHtml(c.name)}</b><br>Đã đi ${S.done}/${S.total} tiệm${S.full ? ' · Hoàn thành' : ''}
                 <div id="clu-me-${c.no}" style="margin-top:4px;padding:5px 8px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-weight:700">🚗 Đang tính quãng đường từ chỗ anh…</div>
                 <div id="clu-det-${c.no}"></div>
-                <div style="max-height:190px;overflow:auto;margin:6px 0">${rows}</div>
+                <div style="max-height:170px;overflow:auto;margin:6px 0">${rows}</div>
                 <div style="font-size:10.5px;opacity:.6;margin-bottom:6px">Chữ xanh = tiệm đã có đơn (số tiền đơn gần nhất). Bấm vào tiệm để xem thông tin.</div>
                 ${S.full ? '' : `<button onclick="cluPick(${c.no})" style="width:100%;padding:8px;border-radius:8px;background:#f59e0b;color:#0f172a;font-weight:700;border:0">Chọn ${S.total - S.done} tiệm chưa đi</button>`}</div>`;
         }
@@ -10858,8 +10860,9 @@
                 const S = cluStat(c, vis), col = S.full ? '#10b981' : S.any ? '#f59e0b' : '#94a3b8', dk = S.full ? '#059669' : S.any ? '#d97706' : '#64748b';
                 L.circle([c.lat, c.lng], { radius: c.rad, color: dk, weight: 2.5, fillColor: col, fillOpacity: .32, interactive: false }).addTo(layer);
                 const html = `<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px"><div style="min-width:34px;height:34px;padding:0 6px;border-radius:999px;background:${dk};color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:800 15px system-ui;white-space:nowrap">${c.no}</div>${S.full ? '' : `<div style="padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.92);color:#0f172a;font:700 11px system-ui;white-space:nowrap">${S.done}/${S.total}</div>`}</div>`;
-                L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: [0, 0], html }), zIndexOffset: 500 }).bindPopup(() => cluPopupHtml(c), { minWidth: 250, maxWidth: 310 })
-                    .on('popupopen', e => { CLU_POP = e.popup; CLU_OPEN = ''; const el = document.createElement('div'); el.innerHTML = cluPopupHtml(c); e.popup.setContent(el); cluKm(c); }).addTo(layer);   // nội dung dạng phần tử để mở/đóng chi tiết tiệm không bị vẽ lại
+                L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: [0, 0], html }), zIndexOffset: 500 }).bindPopup(() => cluPopupHtml(c), { minWidth: 240, maxWidth: 300, maxHeight: Math.max(220, ((leafMap && leafMap.getSize().y) || 400) - 40), autoPanPadding: [8, 8] })
+                    .on('popupclose', () => { if (leafMap) leafMap.getContainer().classList.remove('clu-pop-open'); })   // Bản 129: đóng bảng → hiện lại nút phóng to / chọn nền
+                    .on('popupopen', e => { if (leafMap) leafMap.getContainer().classList.add('clu-pop-open'); CLU_POP = e.popup; CLU_OPEN = ''; const el = document.createElement('div'); el.innerHTML = cluPopupHtml(c); e.popup.setContent(el); cluKm(c); }).addTo(layer);   // nội dung dạng phần tử để mở/đóng chi tiết tiệm không bị vẽ lại
             });
         }
         // ===== Bản 102: ảnh JPG báo cáo di chuyển =====
