@@ -5474,49 +5474,86 @@
             return names.map(n => byN.get(n) || (c => ({ n, open: c, imp: 0, sold: 0, ret: 0, adj: 0, stock: c }))(Number(D.closeOf(n)) || 0))
                 .filter(r => r.open || r.imp || r.sold || r.ret || r.adj || r.stock).sort((x, y) => x.n.localeCompare(y.n, 'vi'));
         }
-        function ksPages(a, b, rows) {   // rows được sắp lại theo danh mục
-            let host = document.getElementById('ks-print');
-            if (!host) { host = document.createElement('div'); host.id = 'ks-print'; document.body.appendChild(host); }
-            host.innerHTML = '';
-            const W = 794, H = 1122, PAD = 38, n0 = v => v ? Number(v).toLocaleString('vi-VN') : '', bd = 'border:1px solid #000;padding:3px 4px';
-            const cols = `<colgroup><col style="width:28px"><col><col style="width:52px"><col style="width:52px"><col style="width:52px"><col style="width:48px"><col style="width:56px"><col style="width:54px"><col style="width:54px"><col style="width:74px"></colgroup>`;
-            const thead = `<thead><tr style="background:#e5e7eb;font-weight:700;text-align:center">${['STT', 'Sản phẩm', 'Tồn đầu', 'Tổng nhập', 'Tổng xuất', 'Trả kho', 'Còn lại', 'Thực tế', 'Chênh lệch', 'Ghi chú'].map(h => `<th style="${bd};font-size:10px;line-height:1.2">${h}</th>`).join('')}</tr></thead>`;
-            const head = `<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:6px;margin-bottom:8px"><div><div style="font-size:13px;font-weight:800">PHỤ KIỆN HOÀNG ĐẾ</div><div style="font-size:10px">Quản lý Thị trường &amp; Sales</div></div><div style="text-align:right;font-size:10px">Ngày in: ${escHtml(vnNowStr().slice(0, 5) + ' ' + vnNowStr().split(' ')[1])}</div></div>
-                <div style="text-align:center;font-size:19px;font-weight:800;letter-spacing:.5px">PHIẾU KIỂM KHO</div><div style="text-align:center;font-size:12px;margin:2px 0 10px">Kỳ: ${a === b ? 'ngày ' + ksD(a) : 'từ ' + ksD(a) + ' đến ' + ksD(b)}</div>`;
-            const pages = []; let tb = null, pg = null;
-            const newPage = first => {
-                pg = document.createElement('div'); pg.className = 'ks-pg';
-                pg.style.cssText = `width:${W}px;height:${H}px;box-sizing:border-box;padding:${PAD}px;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact`;
-                pg.innerHTML = (first ? head : `<div style="font-size:10px;margin-bottom:6px">Phiếu kiểm kho · ${a === b ? ksD(a) : ksD(a) + ' – ' + ksD(b)} (tiếp)</div>`) + `<table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:10.5px">${cols}${thead}<tbody></tbody></table><div class="ks-foot" style="position:absolute;left:${PAD}px;right:${PAD}px;bottom:16px;font-size:9px;text-align:right;color:#444"></div>`;
-                host.appendChild(pg); pages.push(pg); tb = pg.querySelector('tbody');
+        function ksDraw(a, b, rows) {   // Bản 130: vẽ trực tiếp lên canvas → chữ căn giữa ô, nét in sắc (không dùng html2canvas)
+            const S = 2.5, W = 794, H = 1123, M = 34, F = '"Helvetica Neue",Helvetica,Arial,sans-serif';
+            const C = { ink: '#0f172a', sub: '#475569', mute: '#94a3b8', grid: '#cbd5e1', edge: '#334155', gold: '#d97706', goldBg: '#fef3c7', head: '#f1f5f9', zebra: '#f8fafc', subBg: '#eef2f7', totBg: '#e2e8f0' };
+            const cols = [{ k: 'stt', t: 'STT', w: 30, al: 'center' }, { k: 'n', t: 'Sản phẩm', w: 0, al: 'left' }, { k: 'open', t: 'Tồn đầu', w: 54 }, { k: 'imp', t: 'Tổng nhập', w: 54 }, { k: 'sold', t: 'Tổng xuất', w: 54 }, { k: 'ret', t: 'Trả kho', w: 50 }, { k: 'stock', t: 'Còn lại', w: 56 }, { k: 'real', t: 'Thực tế', w: 56, al: 'center' }, { k: 'diff', t: 'Chênh lệch', w: 58, al: 'center' }, { k: 'note', t: 'Ghi chú', w: 76, al: 'left' }];
+            cols[1].w = W - 2 * M - cols.reduce((x, c) => x + c.w, 0);
+            let xx = M; cols.forEach(c => { c.x = xx; xx += c.w; if (!c.al) c.al = 'right'; });
+            const NUM = ['open', 'imp', 'sold', 'ret', 'stock'], fmt = v => Number(v || 0).toLocaleString('vi-VN');
+            const pages = []; let cv, g, y;
+            const font = (sz, wt, it) => { g.font = `${it ? 'italic ' : ''}${wt || 400} ${sz}px ${F}`; };
+            const txt = (t, x, yy, al, col) => { g.fillStyle = col || C.ink; g.textAlign = al || 'left'; g.textBaseline = 'middle'; g.fillText(t, x, yy); };
+            const wrap = (t, maxW, maxL) => { const words = String(t).split(/\s+/), L = []; let cur = ''; words.forEach(w => { const tryS = cur ? cur + ' ' + w : w; if (g.measureText(tryS).width <= maxW || !cur) cur = tryS; else { L.push(cur); cur = w; } }); if (cur) L.push(cur);
+                if (L.length > maxL) { L.length = maxL; let last = L[maxL - 1]; while (last.length > 1 && g.measureText(last + '…').width > maxW) last = last.slice(0, -1); L[maxL - 1] = last + '…'; } return L; };
+            const hline = (x1, x2, yy, col, lw) => { g.strokeStyle = col; g.lineWidth = lw || .6; g.beginPath(); g.moveTo(x1, yy); g.lineTo(x2, yy); g.stroke(); };
+            const vgrid = (y1, y2) => { g.strokeStyle = C.grid; g.lineWidth = .6; cols.slice(1).forEach(c => { g.beginPath(); g.moveTo(c.x, y1); g.lineTo(c.x, y2); g.stroke(); }); };
+            const kyTxt = a === b ? 'Ngày ' + ksD(a) : ksD(a) + ' – ' + ksD(b);
+            const tableHead = () => {
+                const h = 34; g.fillStyle = C.head; g.fillRect(M, y, W - 2 * M, h);
+                font(9.5, 700); cols.forEach(c => { const L = wrap(c.t.toUpperCase(), c.w - 8, 2), cx = c.al === 'left' ? c.x + 8 : c.al === 'center' ? c.x + c.w / 2 : c.x + c.w - 7; L.forEach((l, k) => txt(l, cx, y + h / 2 + (k - (L.length - 1) / 2) * 11.5, c.al === 'left' ? 'left' : c.al === 'center' ? 'center' : 'right', C.sub)); });
+                vgrid(y, y + h); hline(M, W - M, y, C.edge, 1.2); hline(M, W - M, y + h, C.gold, 1.6); y += h;
             };
-            const fits = () => tb.closest('table').offsetTop + tb.closest('table').offsetHeight <= H - PAD - 14;
-            newPage(true);
-            const tot = { open: 0, imp: 0, sold: 0, ret: 0, stock: 0 }, KK = ['open', 'imp', 'sold', 'ret', 'stock'];
-            const put = (tr, keep) => { tb.appendChild(tr); if (!fits() && tb.children.length > 1) { const prev = keep && tr.previousElementSibling && tr.previousElementSibling.classList.contains('ks-grp') ? tr.previousElementSibling : null; tb.removeChild(tr); newPage(false); if (prev) tb.appendChild(prev); tb.appendChild(tr); } };
-            // Bản 130: chia theo danh mục (giống nhóm ở tab Kho), mỗi danh mục có dòng cộng
-            const GO = WH_GROUPS.map(g => g[0]).concat(['Khác']), gOf = r => whGroupOf(r.n);
-            rows = rows.slice().sort((x, y) => (GO.indexOf(gOf(x)) - GO.indexOf(gOf(y))) || x.n.localeCompare(y.n, 'vi'));
-            let curG = null, gt = null, gn = 0;
-            const flushG = () => { if (curG == null) return; const tr = document.createElement('tr'); tr.className = 'ks-sub'; tr.innerHTML = `<td style="${bd};text-align:right;font-style:italic" colspan="2">Cộng ${escHtml(curG)} (${gn} mã)</td>${KK.map(k => `<td style="${bd};text-align:right;font-weight:700">${Number(gt[k]).toLocaleString('vi-VN')}</td>`).join('')}<td style="${bd}"></td><td style="${bd}"></td><td style="${bd}"></td>`; put(tr); };
-            rows.forEach((r, i) => {
-                const g = gOf(r);
-                if (g !== curG) { flushG(); curG = g; gt = { open: 0, imp: 0, sold: 0, ret: 0, stock: 0 }; gn = 0; const h = document.createElement('tr'); h.className = 'ks-grp'; h.innerHTML = `<td style="${bd};font-weight:800;font-size:11px;padding:4px 6px" colspan="10">▸ ${escHtml(g.toUpperCase())} · ${rows.filter(x => gOf(x) === g).length} mã</td>`; put(h); }
-                KK.forEach(k => { tot[k] += Number(r[k]) || 0; gt[k] += Number(r[k]) || 0; }); gn++;
+            const newPage = noTable => {
+                cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round(H * S); g = cv.getContext('2d'); g.scale(S, S);
+                g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); pages.push(cv); y = M;
+                if (pages.length === 1) {
+                    g.fillStyle = '#f59e0b'; if (g.roundRect) { g.beginPath(); g.roundRect(M, y, 40, 40, 9); g.fill(); } else g.fillRect(M, y, 40, 40);
+                    font(15, 800); txt('HĐ', M + 20, y + 21, 'center', '#111827');
+                    font(14.5, 800); txt('PHỤ KIỆN HOÀNG ĐẾ', M + 52, y + 13); font(9.5, 400); txt('Quản lý Thị trường & Sales · Kho hàng', M + 52, y + 30, 'left', C.sub);
+                    font(9.5, 400); txt('Ngày in: ' + vnNowStr().slice(0, 5) + ' ' + vnNowStr().split(' ')[1], W - M, y + 13, 'right', C.sub); txt('Người lập: ' + ((getCurrentUser() || {}).fullname || ''), W - M, y + 30, 'right', C.sub);
+                    y += 52; hline(M, W - M, y, C.edge, 1.2); y += 26;
+                    font(22, 800); txt('PHIẾU KIỂM KHO', W / 2, y, 'center'); y += 20;
+                    font(11, 400); txt('Kỳ kiểm: ' + kyTxt, W / 2, y, 'center', C.sub); y += 18;
+                    const tot = rows.reduce((x, r) => x + (Number(r.stock) || 0), 0), nG = new Set(rows.map(r => whGroupOf(r.n))).size;
+                    const chips = [['Số mã hàng', fmt(rows.length)], ['Danh mục', fmt(nG)], ['Tổng còn lại', fmt(tot) + ' cái']], cw = (W - 2 * M - 16) / 3;
+                    chips.forEach(([l, v], k) => { const x0 = M + k * (cw + 8); g.fillStyle = C.zebra; g.fillRect(x0, y, cw, 36); g.strokeStyle = C.grid; g.lineWidth = .6; g.strokeRect(x0, y, cw, 36); g.fillStyle = C.gold; g.fillRect(x0, y, 3, 36); font(8.5, 700); txt(l.toUpperCase(), x0 + 12, y + 11, 'left', C.sub); font(13, 800); txt(v, x0 + 12, y + 25); });
+                    y += 50;
+                } else { font(9.5, 700); txt('PHỤ KIỆN HOÀNG ĐẾ · PHIẾU KIỂM KHO', M, y + 6); font(9.5, 400); txt('Kỳ kiểm: ' + kyTxt + ' (tiếp theo)', W - M, y + 6, 'right', C.sub); y += 18; hline(M, W - M, y, C.grid, .8); y += 10; }
+                if (!noTable) tableHead();
+            };
+            const LIM = H - M - 26;
+            const ensure = (h, keepNext) => { if (y + h + (keepNext || 0) > LIM) { closeTable(); newPage(); openT(); } };
+            let tTop = 0; const openT = () => { tTop = y; }, closeTable = () => { g.strokeStyle = C.edge; g.lineWidth = 1.2; g.strokeRect(M, tTop - 34, W - 2 * M, y - tTop + 34); };
+            newPage(); openT();
+            const GO = WH_GROUPS.map(x => x[0]).concat(['Khác']), gOf = r => whGroupOf(r.n);
+            rows = rows.slice().sort((p, q) => (GO.indexOf(gOf(p)) - GO.indexOf(gOf(q))) || p.n.localeCompare(q.n, 'vi'));
+            const tot = { open: 0, imp: 0, sold: 0, ret: 0, stock: 0 }; let curG = null, gt = null, gn = 0, stt = 0, z = 0;
+            const sumRow = (label, vals, bg, big) => {
+                const h = big ? 28 : 24; ensure(h); g.fillStyle = bg; g.fillRect(M, y, W - 2 * M, h);
+                font(big ? 10.5 : 9.5, 800, !big); txt(label, cols[1].x + cols[1].w - 8, y + h / 2, 'right', big ? C.ink : C.sub);
+                font(big ? 11 : 10, 800); NUM.forEach(k => { const c = cols.find(q => q.k === k); txt(fmt(vals[k]), c.x + c.w - 7, y + h / 2, 'right'); });
+                g.strokeStyle = C.grid; g.lineWidth = .6; cols.slice(2).forEach(c => { g.beginPath(); g.moveTo(c.x, y); g.lineTo(c.x, y + h); g.stroke(); });
+                hline(M, W - M, y, big ? C.edge : C.mute, big ? 1.2 : .8); y += h; hline(M, W - M, y, C.grid);
+            };
+            const flushG = () => { if (curG != null) sumRow('Cộng ' + curG + ' (' + gn + ' mã)', gt, C.subBg); };
+            rows.forEach(r => {
+                const gg = gOf(r);
+                if (gg !== curG) {
+                    flushG(); curG = gg; gt = { open: 0, imp: 0, sold: 0, ret: 0, stock: 0 }; gn = 0; z = 0;
+                    ensure(26, 26); g.fillStyle = C.goldBg; g.fillRect(M, y, W - 2 * M, 26); g.fillStyle = C.gold; g.fillRect(M, y, 4, 26);
+                    font(10.5, 800); const lb = gg.toUpperCase(); txt(lb, M + 14, y + 13); const w0 = g.measureText(lb).width; font(9.5, 400); txt('· ' + rows.filter(x => gOf(x) === gg).length + ' mã', M + 20 + w0, y + 13, 'left', C.sub);
+                    y += 26; hline(M, W - M, y, C.grid);
+                }
+                font(10, 400); const L = wrap(r.n, cols[1].w - 14, 2), h = Math.max(24, L.length * 12.5 + 10);
+                ensure(h); stt++; gn++; NUM.forEach(k => { tot[k] += Number(r[k]) || 0; gt[k] += Number(r[k]) || 0; });
+                if (z++ % 2) { g.fillStyle = C.zebra; g.fillRect(M, y, W - 2 * M, h); }
+                const cy = y + h / 2; font(9.5, 400); txt(String(stt), cols[0].x + cols[0].w / 2, cy, 'center', C.sub);
+                font(10, 400); L.forEach((l, k) => txt(l, cols[1].x + 8, cy + (k - (L.length - 1) / 2) * 12.5));
+                NUM.forEach(k => { const c = cols.find(q => q.k === k), v = Number(r[k]) || 0; if (k === 'stock') { font(10.5, 800); txt(fmt(v), c.x + c.w - 7, cy, 'right', v < 0 ? '#b91c1c' : C.ink); } else { font(10, 400); txt(v ? fmt(v) : '–', c.x + c.w - 7, cy, 'right', v ? (v < 0 ? '#b91c1c' : C.ink) : C.mute); } });
                 const note = r.adj ? 'Đ.chỉnh ' + (r.adj > 0 ? '+' : '') + r.adj : (r.open < 0 ? 'Thiếu phiếu nhập' : '');
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td style="${bd};text-align:center">${i + 1}</td><td style="${bd};word-break:break-word">${escHtml(r.n)}</td><td style="${bd};text-align:right">${n0(r.open)}</td><td style="${bd};text-align:right">${n0(r.imp)}</td><td style="${bd};text-align:right">${n0(r.sold)}</td><td style="${bd};text-align:right">${n0(r.ret)}</td><td style="${bd};text-align:right;font-weight:700">${n0(r.stock) || '0'}</td><td style="${bd}"></td><td style="${bd}"></td><td style="${bd};font-size:9px">${escHtml(note)}</td>`;
-                put(tr, true);
+                if (note) { font(8.5, 400); const nc = cols[9]; wrap(note, nc.w - 10, 2).forEach((l, k, A) => txt(l, nc.x + 6, cy + (k - (A.length - 1) / 2) * 10.5, 'left', C.sub)); }
+                vgrid(y, y + h); y += h; hline(M, W - M, y, C.grid);
             });
             flushG();
-            const trT = document.createElement('tr'); trT.className = 'ks-tot'; trT.style.cssText = 'background:#e5e7eb;font-weight:800';
-            trT.innerHTML = `<td style="${bd};text-align:center" colspan="2">TỔNG CỘNG (${rows.length} mã)</td>${['open', 'imp', 'sold', 'ret', 'stock'].map(k => `<td style="${bd};text-align:right">${Number(tot[k]).toLocaleString('vi-VN')}</td>`).join('')}<td style="${bd}"></td><td style="${bd}"></td><td style="${bd}"></td>`;
-            tb.appendChild(trT); if (!fits()) { tb.removeChild(trT); newPage(false); tb.appendChild(trT); }
-            const sign = document.createElement('div');
-            sign.innerHTML = `<div style="font-size:9.5px;margin-top:6px;color:#333">Còn lại = Tồn đầu + Tổng nhập − Tổng xuất − Trả kho ± điều chỉnh (theo app). Cột Thực tế / Chênh lệch ghi tay khi kiểm đếm.</div><div style="display:flex;justify-content:space-around;text-align:center;margin-top:16px;font-size:11px">${['Người lập', 'Kế toán', 'Thủ kho'].map(x => `<div style="width:30%"><b>${x}</b><div style="font-size:9px;font-style:italic;color:#444">(Ký, ghi rõ họ tên)</div><div style="height:62px"></div></div>`).join('')}</div>`;
-            pg.insertBefore(sign, pg.querySelector('.ks-foot'));
-            if (sign.offsetTop + sign.offsetHeight > H - PAD - 14) { sign.remove(); newPage(false); pg.querySelector('table').remove(); pg.insertBefore(sign, pg.querySelector('.ks-foot')); }
-            pages.forEach((p, i) => p.querySelector('.ks-foot').textContent = `Trang ${i + 1}/${pages.length}`);
+            sumRow('TỔNG CỘNG · ' + rows.length + ' mã', tot, C.totBg, true);
+            closeTable();
+            const SIG = 132;
+            if (y + 16 + SIG > LIM) newPage(true);   // trang chỉ còn phần ký
+            y += 12; font(8.5, 400, true); txt('Còn lại = Tồn đầu + Tổng nhập − Tổng xuất − Trả kho ± điều chỉnh (theo dữ liệu app). Cột Thực tế / Chênh lệch ghi tay khi kiểm đếm.', M, y, 'left', C.sub);
+            y += 22; const sw = (W - 2 * M) / 3;
+            ['Người lập', 'Kế toán', 'Thủ kho'].forEach((t, k) => { const cx = M + sw * k + sw / 2; font(11, 800); txt(t, cx, y, 'center'); font(8.5, 400, true); txt('(Ký, ghi rõ họ tên)', cx, y + 15, 'center', C.sub); hline(cx - 62, cx + 62, y + 92, C.mute, .8); });
+            pages.forEach((p, i) => { const q = p.getContext('2d'); q.setTransform(S, 0, 0, S, 0, 0); q.strokeStyle = C.grid; q.lineWidth = .8; q.beginPath(); q.moveTo(M, H - 26); q.lineTo(W - M, H - 26); q.stroke(); q.font = `400 8.5px ${F}`; q.fillStyle = C.mute; q.textBaseline = 'middle'; q.textAlign = 'left'; q.fillText('Phụ Kiện Hoàng Đế · Phiếu kiểm kho · ' + kyTxt, M, H - 16); q.textAlign = 'right'; q.fillText('Trang ' + (i + 1) + '/' + pages.length, W - M, H - 16); });
             return pages;
         }
         function ksPdf(imgs) {   // ghép ảnh JPEG thành PDF khổ A4 (không cần thư viện)
@@ -5547,11 +5584,11 @@
             act.classList.add('hidden'); pv.innerHTML = ''; st.textContent = 'Đang lập phiếu...';
             await new Promise(r => setTimeout(r, 30));
             try {
-                const rows = ksRows(a, b), pages = ksPages(a, b, rows), imgs = [], urls = [];
+                const rows = ksRows(a, b), pages = ksDraw(a, b, rows), imgs = [], urls = [];
                 for (let i = 0; i < pages.length; i++) {
                     st.textContent = `Đang tạo trang ${i + 1}/${pages.length}...`;
-                    let cv = await html2canvas(pages[i], { scale: 2, backgroundColor: '#ffffff', logging: false });
-                    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+                    let cv = pages[i]; await new Promise(r => setTimeout(r, 20));
+                    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
                     imgs.push({ u8: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height }); urls.push(URL.createObjectURL(blob));
                     cv.width = 0; cv.height = 0; cv = null;
                 }
@@ -5559,6 +5596,8 @@
                 const name = `Phieu-kiem-kho_${a === b ? ksD(a).replace(/\//g, '-') : ksD(a).replace(/\//g, '-') + '_den_' + ksD(b).replace(/\//g, '-')}.pdf`;
                 KS = { a, b, urls, pdf: new File([ksPdf(imgs)], name, { type: 'application/pdf' }) };
                 pv.innerHTML = urls.map((u, i) => `<img src="${u}" alt="Trang ${i + 1}" class="w-full rounded-lg border border-theme-border bg-white">`).join('');
+                let host = document.getElementById('ks-print'); if (!host) { host = document.createElement('div'); host.id = 'ks-print'; document.body.appendChild(host); }
+                host.innerHTML = urls.map(u => `<img class="ks-pg" src="${u}" style="display:block;width:210mm;height:297mm">`).join('');   // in đúng ảnh đã vẽ
                 st.innerHTML = `✔ ${rows.length} mã sản phẩm · ${pages.length} trang A4. Bấm <b>In ngay</b> hoặc <b>Gửi kế toán</b> (file PDF).`;
                 act.classList.remove('hidden');
             } catch (e) { console.warn(e); st.innerHTML = '<span class="text-rose-400 font-bold">Không lập được phiếu: ' + escHtml(String(e && e.message || e)) + '</span>'; }
