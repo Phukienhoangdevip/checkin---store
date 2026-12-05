@@ -1775,7 +1775,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 131<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 132<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4600,8 +4600,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 131;
+        const APP_VER = 132;
         const APP_NOTES = {
+            132: ['Thẻ cửa hàng: bấm ô Đơn lớn nhất (hoặc Mua gần nhất) → Lịch sử mua hàng của tiệm: tổng đã mua, trung bình, đơn lớn nhất 👑, nhóm theo tháng; bấm từng đơn mở bill chi tiết'],
             131: ['Hôm nay → bấm vào ô Tiền mặt phải nộp công ty: xem Lịch sử nộp tiền (tháng này đã nộp, đơn đang chưa nộp, các lần đã nộp); bấm từng lần nộp để xem tất cả đơn kèm ngày giờ, người bán, số tiền, TM/CK, thực nộp, lệch'],
             130: ['Kho → Phiếu kiểm kho A4 (chia theo danh mục: Tai nghe, Cáp sạc, Củ sạc… có dòng cộng từng danh mục): chọn ngày (hoặc Hôm nay / Hôm qua / Tháng này / Tháng trước) → Xuất phiếu: bảng Tồn đầu | Tổng nhập | Tổng xuất | Trả kho | Còn lại | Thực tế | Chênh lệch | Ghi chú + ô ký; nút In ngay và Gửi kế toán (file PDF A4). Bảng đối chiếu kho cũng có nút In A4', 'iPhone: thanh menu dưới chừa chỗ cho thanh vuốt của iPhone, không còn đè lên chữ'],
             129: ['Bản đồ → bảng Cụm: khi mở bảng thì ẩn nút +/− và khung chọn nền bản đồ để không che chữ; bảng tự vừa khung bản đồ (cuộn được)'],
@@ -7613,11 +7614,43 @@
             const dk = h => { const d = dayKeyOf(h.time) || ''; return d.replace(/^(\d+)\/(\d+)\/(\d+)$/, (_, a, b, y) => a.padStart(2, '0') + '/' + b.padStart(2, '0') + '/' + y); };
             const g = L ? [...new Set(saleItemsOf(L.h).map(i => { const w = whGroupOf(i.name); return w === 'Khác' ? i.name : w; }))].slice(0, 3).join(', ').toLowerCase() : '';
             const box = (l, v, sub, cls) => `<div class="min-w-0 p-2 rounded-xl bg-theme-input border border-theme-border"><div class="text-[9.5px] font-bold uppercase opacity-55 tracking-wide truncate">${l}</div><div class="text-[13px] font-extrabold whitespace-nowrap truncate ${cls || ''}">${v}</div><div class="text-[10px] opacity-65 truncate">${sub || '&nbsp;'}</div></div>`;
+            const tap = html => `<div role="button" onclick="event.stopPropagation();openBuyHist('${escHtml(k).replace(/'/g, '')}')" class="min-w-0 cursor-pointer active:opacity-70">${html}</div>`;   // Bản 132: bấm xem lịch sử mua hàng
             return `<div class="grid gap-1.5 mx-3.5 mt-2.5" style="grid-template-columns:1.2fr 1.1fr .8fr">`
-                + (L ? box('Mua gần nhất', fmtVnd(saleNet(L.h)), escHtml(dk(L.h)) + (g ? ' · ' + escHtml(g) : ''), 'text-amber-500') : box('Mua gần nhất', 'Chưa mua', '', 'opacity-50'))
-                + (M ? box('Đơn lớn nhất', fmtVnd(M.v), escHtml(dk(M.h))) : box('Đơn lớn nhất', '—', '', 'opacity-50'))
+                + (L ? tap(box('Mua gần nhất ›', fmtVnd(saleNet(L.h)), escHtml(dk(L.h)) + (g ? ' · ' + escHtml(g) : ''), 'text-amber-500')) : box('Mua gần nhất', 'Chưa mua', '', 'opacity-50'))
+                + (M ? tap(box('Đơn lớn nhất ›', fmtVnd(M.v), escHtml(dk(M.h)))) : box('Đơn lớn nhất', '—', '', 'opacity-50'))
                 + box('Đã ghé', v + ' lần', c + ' đơn', 'text-emerald-500') + `</div>`
                 + `<div class="mx-3.5 mt-2 flex flex-wrap items-center gap-1">${notes.map(n => `<span class="text-[10.5px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/30">📝 ${escHtml(n.t)}</span>`).join('')}<button type="button" onclick="noteOpen('${escHtml(k)}')" class="text-[10.5px] px-2 py-0.5 rounded-full border border-dashed border-theme-border font-semibold">${(s.notes || []).length ? 'Ghi chú (' + s.notes.length + ')' : '+ Ghi chú'}</button></div>`;
+        }
+        // ===== Bản 132: Lịch sử mua hàng của 1 cửa hàng – bấm từng đơn xem bill chi tiết =====
+        function buyHistList(id) {
+            const s = (db.stores || []).find(x => String(x.id) === String(id)); if (!s) return { s: null, L: [] };
+            const nm = normTxt(s.name || ''), mine = h => h.storeId != null ? String(h.storeId) === String(id) : normTxt(h.storeName || '') === nm;
+            const L = [];
+            (db.salesHistory || []).forEach((h, i) => { if (mine(h)) L.push({ h, i, arch: false }); });
+            (((db.historyArchive || {}).sales) || []).forEach((h, i) => { if (mine(h)) L.push({ h, i, arch: true }); });
+            const seen = new Set(); return { s, L: L.filter(x => { const k = recSig('sales', x.h); if (seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => (recTs(b.h) || 0) - (recTs(a.h) || 0)) };
+        }
+        function openBuyHist(id) {
+            const { s, L } = buyHistList(id); if (!s) return;
+            let m = document.getElementById('buyhist-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'buyhist-modal'; m.className = 'fixed inset-0 z-[48] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            const sum = L.reduce((t, x) => t + saleNet(x.h), 0), mx = L.reduce((p, x) => !p || saleNet(x.h) > saleNet(p.h) ? x : p, null);
+            const dk = h => (dayKeyOf(h.time) || '').replace(/^(\d+)\/(\d+)\/(\d+)$/, (_, a, b, y) => a.padStart(2, '0') + '/' + b.padStart(2, '0') + '/' + y);
+            const months = []; L.forEach(x => { const k = dk(x.h).slice(3) || '—'; let g = months[months.length - 1]; if (!g || g.k !== k) months.push(g = { k, l: [] }); g.l.push(x); });
+            const row = x => { const h = x.h, it = saleItemsOf(h), disc = saleGross(h) - saleNet(h), top = mx && x === mx;
+                const sumTxt = it.slice(0, 3).map(i => i.name + ' x' + (Number(i.q) || 0)).join(', ') + (it.length > 3 ? ' … (+' + (it.length - 3) + ' mã)' : '');
+                return `<button type="button" onclick="viewSavedBill(${x.i}, ${x.arch})" class="w-full text-left p-2.5 rounded-xl border ${top ? 'border-amber-500/60 bg-amber-500/10' : 'border-theme-border bg-theme-input/40'} flex items-start gap-2 active:opacity-70">
+                    <span class="flex-1 min-w-0"><span class="block font-bold">${top ? '👑 ' : ''}🕒 ${escHtml(String(h.time || '').split(' ')[0].slice(0, 5))} · ${escHtml(dk(h))}</span><span class="block opacity-75 text-[11px] break-words">${escHtml(sumTxt || '—')}</span></span>
+                    <span class="text-right whitespace-nowrap"><b class="${top ? 'text-amber-500' : ''}">${rpFmt(saleNet(h))} đ</b><span class="block text-[10px] font-bold ${saleIsCK(h) ? 'text-sky-400' : 'text-emerald-400'}">${saleIsCK(h) ? 'Chuyển khoản' : 'Tiền mặt'}</span>${disc > 0 ? `<span class="block text-[10px] text-rose-400">Chiết khấu −${rpFmt(disc)} đ</span>` : ''}<span class="block text-[10px] opacity-60">Xem bill ›</span></span></button>`; };
+            const kp = (l, v, sub, c) => `<div class="p-2 rounded-xl bg-theme-input border border-theme-border min-w-0"><div class="text-[10px] opacity-70 truncate">${l}</div><div class="font-extrabold text-sm truncate ${c || ''}">${v}</div><div class="text-[10px] opacity-60 truncate">${sub || '&nbsp;'}</div></div>`;
+            m.classList.remove('hidden');
+            m.innerHTML = `<div class="bg-theme-card border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col text-theme-text text-xs">
+                <div class="p-4 border-b border-theme-border flex justify-between items-start gap-2"><div class="min-w-0"><b class="text-sm block"><i class="fa-solid fa-receipt text-amber-500 mr-2"></i>Lịch sử mua hàng</b><span class="opacity-75 break-words">${escHtml(stName(s))}</span></div><button onclick="document.getElementById('buyhist-modal').classList.add('hidden')" class="shrink-0 px-3 py-1 rounded-lg bg-theme-input text-xs font-bold">Đóng</button></div>
+                <div class="p-4 overflow-y-auto space-y-3" style="padding-bottom:max(16px, env(safe-area-inset-bottom))">
+                    <div class="grid grid-cols-2 gap-2">${kp('Tổng đã mua', rpFmt(sum) + ' đ', L.length + ' đơn', 'text-amber-500')}${kp('Trung bình / đơn', rpFmt(L.length ? Math.round(sum / L.length) : 0) + ' đ', '')}${kp('👑 Đơn lớn nhất', mx ? rpFmt(saleNet(mx.h)) + ' đ' : '—', mx ? dk(mx.h) : '')}${kp('Mua gần nhất', L[0] ? rpFmt(saleNet(L[0].h)) + ' đ' : '—', L[0] ? dk(L[0].h) : '', 'text-emerald-500')}</div>
+                    ${L.length ? months.map(g => `<div class="space-y-1.5"><div class="flex justify-between font-bold text-amber-500 pt-1"><span>📅 Tháng ${escHtml(g.k)}</span><span>${g.l.length} đơn · ${rpFmt(g.l.reduce((t, x) => t + saleNet(x.h), 0))} đ</span></div>${g.l.map(row).join('')}</div>`).join('') : '<div class="p-6 text-center opacity-70">Tiệm này chưa có đơn nào.</div>'}
+                    <div class="text-[10.5px] opacity-60 text-center">Bấm vào từng đơn để xem bill chi tiết.</div>
+                </div></div>`;
         }
         const NOTE_QUICK = ['Đóng cửa', 'Sắp khai trương', 'Chuyển địa điểm', 'Hẹn quay lại', 'Chủ đi vắng'];
         function noteOpen(id) {
