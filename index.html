@@ -1759,7 +1759,7 @@
                         </div>
                         <div class="min-w-0">
                             <h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế</h1>
-                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 127<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
+                            <p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · Bản 128<span class="hidden sm:inline"> · ${isPcMode() ? 'Chế độ PC' : 'Chế độ Mobile'}</span></p>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -4583,8 +4583,9 @@
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 127;
+        const APP_VER = 128;
         const APP_NOTES = {
+            128: ['Bản đồ → bảng Cụm: hiện quãng đường ô tô từ chỗ đang đứng đến cụm và từng tiệm; bấm vào tiệm xem thông tin điểm bán ngay trong bảng (có nút ✕ đóng); tiệm đã có đơn tô chữ xanh kèm số tiền đơn gần nhất'],
             127: ['Báo cáo & Lịch sử: chọn ngày nào thì xuất đúng mẫu Báo cáo trong ngày của ngày đó (không còn ra mẫu khoảng ngày); phần tồn kho là tồn cuối ngày đó'],
             126: ['Cài app ra màn hình chính (Safari → Chia sẻ → Thêm vào MH chính): mở toàn màn hình, không còn thanh địa chỉ Safari, có biểu tượng Hoàng Đế', 'Cài đặt → Đồng bộ: nút Sao chép mã kết nối (để dán vào app ngoài màn hình chính)'],
             125: ['Bảng kho trong báo cáo: thêm Tồn đầu kỳ và Tồn cuối kỳ (app tự tính theo lịch sử nhập/bán/trả/điều chỉnh) – xem 1 ngày hay khoảng ngày đều đúng, hết đỏ oan', 'Chỉ liệt kê sản phẩm có phát sinh trong kỳ; cột Kiểm tra chỉ báo khi tồn đầu kỳ bị âm (thiếu phiếu nhập)'],
@@ -10797,6 +10798,51 @@
             let k = 0, bd = Infinity; cl.forEach(x => { const d = calculateDistance(last.lat, last.lng, x.c.lat, x.c.lng); if (d < bd) { bd = d; k = x.c.no; } });
             const i = un.findIndex(x => x.c.no >= k), st = i < 0 ? 0 : i, out = un.slice(st).concat(un.slice(0, st)); out.brk = un.length - st; return out;   // brk: không nối vòng ngược về cụm số nhỏ
         }
+        // ===== Bản 128: bảng Cụm – km đường ô tô từ chỗ đang đứng, bấm tiệm xem bảng điểm bán ngay trong bảng, tô xanh tiệm đã có đơn =====
+        let CLU_POP = null, CLU_OPEN = ''; const CLU_KM = {};
+        function cluPopupHtml(c) {
+            const vis = trkVisitedSince(trkUserSel()), S = cluStat(c, vis), X = stxIndex();
+            const rows = c.ids.map(id => { const s = mapById(id); if (!s) return ''; const Lh = X.last[String(id)], sid = escHtml(String(id)).replace(/'/g, '');
+                return `<div onclick="cluShowStore(${c.no},'${sid}')" style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 2px;border-bottom:1px dashed #e2e8f0;cursor:pointer"><span style="min-width:0;${Lh ? 'color:#059669;font-weight:700' : ''}">${vis.has(id) ? '✅' : '⚪'} ${escHtml(stName(s))}${Lh ? ' · ' + fmtVnd(saleNet(Lh.h)) : ''}</span><span class="clu-km" data-id="${sid}" style="white-space:nowrap;font-size:11px;opacity:.75">…</span></div>`; }).join('');
+            return `<div style="font-size:12.5px;line-height:1.4;color:#0f172a"><b style="font-size:14px">Cụm ${c.no} – ${escHtml(c.name)}</b><br>Đã đi ${S.done}/${S.total} tiệm${S.full ? ' · Hoàn thành' : ''}
+                <div id="clu-me-${c.no}" style="margin-top:4px;padding:5px 8px;border-radius:8px;background:#eff6ff;color:#1d4ed8;font-weight:700">🚗 Đang tính quãng đường từ chỗ anh…</div>
+                <div id="clu-det-${c.no}"></div>
+                <div style="max-height:190px;overflow:auto;margin:6px 0">${rows}</div>
+                <div style="font-size:10.5px;opacity:.6;margin-bottom:6px">Chữ xanh = tiệm đã có đơn (số tiền đơn gần nhất). Bấm vào tiệm để xem thông tin.</div>
+                ${S.full ? '' : `<button onclick="cluPick(${c.no})" style="width:100%;padding:8px;border-radius:8px;background:#f59e0b;color:#0f172a;font-weight:700;border:0">Chọn ${S.total - S.done} tiệm chưa đi</button>`}</div>`;
+        }
+        function cluKmSet(no, id, d, road) {
+            const t = d == null ? '' : (road ? '🚗 ' : '~') + kmText(d);
+            if (id === '') { const el = document.getElementById('clu-me-' + no); if (el) el.innerHTML = d == null ? '📍 Bật định vị (GPS) để xem quãng đường' : `🚗 Cách anh ${road ? '' : 'khoảng '}<b>${kmText(d)}</b> ${road ? 'đường ô tô' : '(ước tính – chưa tính được đường thật)'}`; return; }
+            document.querySelectorAll(`#clu-det-${no} .clu-km-d[data-id="${id}"], .leaflet-popup .clu-km[data-id="${id}"]`).forEach(el => el.textContent = t);
+        }
+        async function cluKm(c) {
+            if (!isPcMode()) await getFreshPosition();
+            const stores = c.ids.map(mapById).filter(Boolean);
+            if (!mapMeOk()) { cluKmSet(c.no, '', null); stores.forEach(s => cluKmSet(c.no, String(s.id), null)); return; }
+            const me = { lat: currentLivePos.lat, lng: currentLivePos.lng }, mk = me.lat.toFixed(3) + ',' + me.lng.toFixed(3);
+            const pts = [{ id: '', lat: c.lat, lng: c.lng }].concat(stores.map(s => ({ id: String(s.id), lat: Number(s.lat), lng: Number(s.lng) })));
+            const need = pts.filter(p => CLU_KM[mk + '|' + p.id + '|' + c.no] == null);
+            pts.forEach(p => { const v = CLU_KM[mk + '|' + p.id + '|' + c.no]; cluKmSet(c.no, p.id, v != null ? v : calculateDistance(me.lat, me.lng, p.lat, p.lng) * 1.3, v != null); });
+            if (!need.length || navigator.onLine === false) return;
+            try {
+                const cc = p => Number(p.lng).toFixed(6) + ',' + Number(p.lat).toFixed(6);
+                const j = await osrmGet('https://router.project-osrm.org/table/v1/driving/' + [me].concat(need).map(cc).join(';') + '?sources=0&annotations=distance');
+                const row = j && Array.isArray(j.distances) ? j.distances[0] : null; if (!row) return;
+                need.forEach((p, k) => { const v = row[k + 1]; if (v != null && isFinite(v)) { CLU_KM[mk + '|' + p.id + '|' + c.no] = v; cluKmSet(c.no, p.id, v, true); } });
+            } catch (e) { console.warn(e); }
+        }
+        function cluShowStore(no, id) {
+            const det = document.getElementById('clu-det-' + no); if (!det) return;
+            if (!id || CLU_OPEN === id) { CLU_OPEN = ''; det.innerHTML = ''; if (CLU_POP) CLU_POP.update(); return; }
+            const s = mapById(id); if (!s) return; CLU_OPEN = id;
+            const Lh = stxIndex().last[id], km = (document.querySelector(`.leaflet-popup .clu-km[data-id="${id}"]`) || {}).textContent || '';
+            det.innerHTML = `<div style="position:relative;margin-top:6px;padding:8px 8px 8px 10px;border:2px solid #f59e0b;border-radius:10px;background:#fffbeb">
+                <button onclick="cluShowStore(${no},'')" aria-label="Đóng" style="position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:999px;border:0;background:#fde68a;font-weight:800">✕</button>
+                <div style="padding-right:26px">${mapPopupHtml(s).replace(/<div>Cách bạn:[\s\S]*?<\/div>/, '')}</div>
+                <div style="margin-top:4px;font-size:12px">${Lh ? `<span style="color:#059669;font-weight:700">Mua gần nhất: ${fmtVnd(saleNet(Lh.h))} · ${escHtml(dayKeyOf(Lh.h.time) || '')}</span>` : '<span style="opacity:.6">Chưa có đơn</span>'}${km ? ` · <span class="clu-km-d" data-id="${escHtml(id)}">${escHtml(km)}</span>` : ''}</div></div>`;
+            if (CLU_POP) CLU_POP.update();
+        }
         function cluStat(c, vis) { const done = c.ids.filter(id => vis.has(id)).length; return { done, total: c.ids.length, full: done === c.ids.length, any: done > 0 }; }
         function cluPick(no) {
             const c = clusterAll().find(x => x.no === no); if (!c) return; const v = trkVisitedSince(trkUserSel());
@@ -10812,8 +10858,8 @@
                 const S = cluStat(c, vis), col = S.full ? '#10b981' : S.any ? '#f59e0b' : '#94a3b8', dk = S.full ? '#059669' : S.any ? '#d97706' : '#64748b';
                 L.circle([c.lat, c.lng], { radius: c.rad, color: dk, weight: 2.5, fillColor: col, fillOpacity: .32, interactive: false }).addTo(layer);
                 const html = `<div style="transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px"><div style="min-width:34px;height:34px;padding:0 6px;border-radius:999px;background:${dk};color:#fff;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font:800 15px system-ui;white-space:nowrap">${c.no}</div>${S.full ? '' : `<div style="padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.92);color:#0f172a;font:700 11px system-ui;white-space:nowrap">${S.done}/${S.total}</div>`}</div>`;
-                const rows = c.ids.map(id => { const s = mapById(id); return s ? `<div>${vis.has(id) ? '✅' : '⚪'} ${escHtml(stName(s))}</div>` : ''; }).join('');
-                L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: [0, 0], html }), zIndexOffset: 500 }).bindPopup(`<b>Cụm ${c.no} – ${escHtml(c.name)}</b><br>Đã đi ${S.done}/${S.total} tiệm${S.full ? ' · Hoàn thành' : ''}<div style="max-height:160px;overflow:auto;margin:6px 0;font-size:12px">${rows}</div>${S.full ? '' : `<button onclick="cluPick(${c.no})" style="width:100%;padding:8px;border-radius:8px;background:#f59e0b;color:#0f172a;font-weight:700;border:0">Chọn ${S.total - S.done} tiệm chưa đi</button>`}`).addTo(layer);
+                L.marker([c.lat, c.lng], { icon: L.divIcon({ className: '', iconSize: [0, 0], html }), zIndexOffset: 500 }).bindPopup(() => cluPopupHtml(c), { minWidth: 250, maxWidth: 310 })
+                    .on('popupopen', e => { CLU_POP = e.popup; CLU_OPEN = ''; const el = document.createElement('div'); el.innerHTML = cluPopupHtml(c); e.popup.setContent(el); cluKm(c); }).addTo(layer);   // nội dung dạng phần tử để mở/đóng chi tiết tiệm không bị vẽ lại
             });
         }
         // ===== Bản 102: ảnh JPG báo cáo di chuyển =====
