@@ -4735,7 +4735,7 @@
         }
         function renderKetoanLayout() {
             const user = getCurrentUser(), c = ktCounts();
-            const tab = (k, ic, t, n, col) => `<button onclick="ktTab='${k}';ktSale='all';ktShowN=20;render();window.scrollTo(0,0)" class="flex-1 min-w-[84px] py-2.5 px-2 rounded-xl text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 ${ktTab === k ? 'bg-amber-500 text-slate-950' : 'opacity-80'}"><span class="relative"><i class="fa-solid ${ic}"></i>${n ? `<span class="absolute -top-2 -right-4 min-w-[18px] h-[18px] px-1 rounded-full ${col} text-white text-[10px] flex items-center justify-center">${n}</span>` : ''}</span><span class="whitespace-nowrap">${t}</span></button>`;
+            const tab = (k, ic, t, n, col) => `<button onclick="ktTab='${k}';ktSale='all';ktShowN=20;render();window.scrollTo(0,0)" class="flex-1 min-w-[62px] py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 ${ktTab === k ? 'bg-amber-500 text-slate-950' : 'opacity-80'}"><span class="relative"><i class="fa-solid ${ic}"></i>${n ? `<span class="absolute -top-2 -right-4 min-w-[18px] h-[18px] px-1 rounded-full ${col} text-white text-[10px] flex items-center justify-center">${n}</span>` : ''}</span><span class="whitespace-nowrap">${t}</span></button>`;
             return `
                 <header class="bg-theme-card border-b border-theme-border sticky top-0 z-30 px-4 sm:px-6 py-2.5 flex justify-between items-center gap-3 text-theme-text">
                     <div class="flex items-center gap-2.5 min-w-0"><div class="w-9 h-9 bg-amber-500 text-slate-950 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-calculator text-sm"></i></div>
@@ -4744,9 +4744,84 @@
                         <button onclick="logout()" class="w-10 h-10 rounded-xl bg-theme-input border border-theme-border flex items-center justify-center" title="Đăng xuất" aria-label="Đăng xuất"><i class="fa-solid fa-right-from-bracket"></i></button></div>
                 </header>
                 <div class="bg-theme-card border-b border-theme-border px-2 sm:px-6 py-2 sticky top-[61px] z-20"><div class="max-w-7xl mx-auto flex gap-1 overflow-x-auto hide-scrollbar text-theme-text">
-                    ${tab('bill', 'fa-receipt', 'Nhận bill', c.bill, 'bg-rose-600')}${tab('xuat', 'fa-truck-ramp-box', 'Phiếu xuất', c.xuat, 'bg-sky-600')}${tab('tongban', 'fa-sack-dollar', 'Tổng bán')}${tab('tongxuat', 'fa-boxes-stacked', 'Tổng xuất')}</div></div>
-                <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-16 text-theme-text">${ktTab === 'xuat' ? ktViewImports() : ktTab === 'tongban' ? ktViewTongBan() : ktTab === 'tongxuat' ? ktViewTongXuat() : ktViewBills()}</main>
+                    ${tab('bill', 'fa-receipt', 'Nhận bill', c.bill, 'bg-rose-600')}${tab('xuat', 'fa-truck-ramp-box', 'Phiếu xuất', c.xuat, 'bg-sky-600')}${tab('tongban', 'fa-sack-dollar', 'Tổng bán')}${tab('tongxuat', 'fa-boxes-stacked', 'Tổng xuất')}${tab('ton', 'fa-warehouse', 'Tồn kho')}${tab('caidat', 'fa-gear', 'Cài đặt')}</div></div>
+                <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-16 text-theme-text">${ktTab === 'ton' ? ktViewTon() : ktTab === 'caidat' ? ktViewSettings() : ktTab === 'xuat' ? ktViewImports() : ktTab === 'tongban' ? ktViewTongBan() : ktTab === 'tongxuat' ? ktViewTongXuat() : ktViewBills()}</main>
                 ${devCreditHtml()}`;
+        }
+
+        // ===== v2.1: Kế toán – Tồn kho (tồn đầu / nhập / bán / trả / tồn cuối theo khoảng ngày, xuất Excel) + Cài đặt (giao diện, đổi tên) =====
+        function ktIsoRange() {
+            const [f, t] = ktRange(), iso = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+            let a = iso(f), b = iso(t); const td = invTodayIso(); if (b > td) b = td; if (a > b) a = b; return [a, b];
+        }
+        function ktTonData() {
+            const [a, b] = ktIsoRange(), rows = ksRows(a, b), pm = new Map((db.productsMaster || []).map(p => [p.name, p]));
+            const L = rows.map(r => { const p = pm.get(r.n); return { ...r, code: p ? prodCode(p) : '', cat: p ? prodCat(p) : 'Chung', price: p ? Number(p.price) || 0 : 0 }; })
+                .sort((x, y) => x.cat.localeCompare(y.cat, 'vi') || x.n.localeCompare(y.n, 'vi'));
+            const S = k => L.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+            return { a, b, L, tot: { open: S('open'), imp: S('imp'), sold: S('sold'), ret: S('ret'), adj: S('adj'), stock: S('stock') } };
+        }
+        let ktTonQ = '';
+        function ktViewTon() {
+            const D = ktTonData(), q = normTxt(ktTonQ), L = D.L.filter(r => !q || normTxt(r.n + ' ' + r.code).includes(q));
+            const cats = [...new Set(L.map(r => r.cat))], dmy = s => s.split('-').reverse().join('/');
+            const n = v => v ? ktMoney(v) : '<span class="opacity-30">–</span>';
+            const head = '<tr class="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><th class="p-2 text-left">Mã</th><th class="p-2 text-left">Sản phẩm</th><th class="p-2 text-right">Tồn đầu</th><th class="p-2 text-right">Nhập</th><th class="p-2 text-right">Bán</th><th class="p-2 text-right">Trả kho</th><th class="p-2 text-right">Đ.chỉnh</th><th class="p-2 text-right">Tồn cuối</th></tr>';
+            const row = r => `<tr class="border-t border-theme-border"><td class="p-2 font-mono opacity-70 whitespace-nowrap">${escHtml(r.code)}</td><td class="p-2">${escHtml(r.n)}</td><td class="p-2 text-right">${n(r.open)}</td><td class="p-2 text-right">${n(r.imp)}</td><td class="p-2 text-right">${n(r.sold)}</td><td class="p-2 text-right">${n(r.ret)}</td><td class="p-2 text-right">${r.adj ? (r.adj > 0 ? '+' : '') + r.adj : '<span class="opacity-30">–</span>'}</td><td class="p-2 text-right font-black ${r.stock < 0 ? 'text-rose-500' : ''}">${ktMoney(r.stock)}</td></tr>`;
+            const sub = (t, R) => { const S = k => R.reduce((s, r) => s + (Number(r[k]) || 0), 0); return `<tr class="bg-theme-input/60 font-bold"><td class="p-2"></td><td class="p-2">${escHtml(t)}</td><td class="p-2 text-right">${ktMoney(S('open'))}</td><td class="p-2 text-right">${ktMoney(S('imp'))}</td><td class="p-2 text-right">${ktMoney(S('sold'))}</td><td class="p-2 text-right">${ktMoney(S('ret'))}</td><td class="p-2 text-right">${S('adj') || ''}</td><td class="p-2 text-right">${ktMoney(S('stock'))}</td></tr>`; };
+            return `<div class="space-y-3">${ktRangeBar()}
+                <div class="text-xs opacity-70">Kho của đội thị trường từ ${dmy(D.a)} đến hết ${dmy(D.b)} · Tồn cuối = Tồn đầu + Nhập − Bán − Trả kho ± Điều chỉnh</div>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${[['Tồn đầu', D.tot.open], ['Nhập', D.tot.imp], ['Bán', D.tot.sold], ['Trả kho', D.tot.ret], ['Điều chỉnh', D.tot.adj], ['TỔNG TỒN', D.tot.stock]].map(([k, v], i) => `<div class="p-3 rounded-2xl border ${i === 5 ? 'bg-emerald-500/15 border-emerald-500/40' : 'bg-theme-card border-theme-border'}"><div class="text-[11px] opacity-70">${k}</div><div class="font-black text-lg ${i === 5 ? 'text-emerald-500' : ''}">${ktMoney(v)}</div></div>`).join('')}</div>
+                <div class="flex flex-wrap gap-2"><button onclick="ktTonExcel()" class="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"><i class="fa-solid fa-file-excel mr-1.5"></i>Xuất tồn Excel</button>
+                    <button onclick="ksOpen('${D.a}','${D.b}')" class="h-11 px-4 rounded-xl bg-theme-input border border-theme-border font-bold text-sm"><i class="fa-solid fa-print mr-1.5 text-amber-500"></i>Phiếu kiểm kho A4</button>
+                    <input value="${escHtml(ktTonQ)}" oninput="ktTonQ=this.value;clearTimeout(window._ktq);window._ktq=setTimeout(()=>{render();const i=document.getElementById('kt-ton-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" id="kt-ton-q" placeholder="Tìm sản phẩm / mã" class="h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm flex-1 min-w-[160px]"></div>
+                <div class="bg-theme-card border border-theme-border rounded-3xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-xs min-w-[620px]"><thead>${head}</thead><tbody>
+                ${cats.map(c => { const R = L.filter(r => r.cat === c); return `<tr><td colspan="8" class="p-2 pt-3 font-black text-amber-500 uppercase text-[11px]">${escHtml(c)} · ${R.length} mã</td></tr>` + R.map(row).join('') + sub('Cộng ' + c, R); }).join('') || '<tr><td colspan="8" class="p-6 text-center opacity-60">Không có hàng trong khoảng này</td></tr>'}
+                ${L.length ? sub('TỔNG CỘNG · ' + L.length + ' mã', L) : ''}</tbody></table></div></div></div>`;
+        }
+        async function ktTonExcel() {
+            if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, vui lòng kiểm tra mạng rồi thử lại.'); return; }
+            const D = ktTonData(); if (!D.L.length) { alert('Khoảng ngày này chưa có hàng trong kho.'); return; }
+            try {
+                const dmy = s => s.split('-').reverse().join('/'), wb = new ExcelJS.Workbook(), thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, border = { top: thin, left: thin, bottom: thin, right: thin };
+                const ws = wb.addWorksheet('Tồn kho'), cols = ['STT', 'Mã SP', 'Sản phẩm', 'Danh mục', 'Tồn đầu', 'Nhập', 'Bán', 'Trả kho', 'Điều chỉnh', 'Tồn cuối', 'Giá bán (đ)', 'Giá trị tồn (đ)'];
+                [6, 12, 46, 16, 10, 10, 10, 10, 11, 11, 13, 16].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+                ws.mergeCells(1, 1, 1, cols.length); const t = ws.getCell(1, 1); t.value = 'BÁO CÁO TỒN KHO – PHỤ KIỆN HOÀNG ĐẾ (' + dmy(D.a) + ' – ' + dmy(D.b) + ')'; t.font = { name: 'Arial', size: 14, bold: true }; t.alignment = { horizontal: 'center' };
+                ws.mergeCells(2, 1, 2, cols.length); ws.getCell(2, 1).value = 'Xuất lúc ' + vnNowStr() + ' · người xuất: ' + ((getCurrentUser() || {}).fullname || ''); ws.getCell(2, 1).font = { name: 'Arial', size: 9, italic: true }; ws.getCell(2, 1).alignment = { horizontal: 'center' };
+                const hr = ws.addRow(cols); hr.eachCell(c => { c.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2F5597' } }; c.border = border; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+                let i = 0; const cats = [...new Set(D.L.map(r => r.cat))];
+                const sumRow = (label, R, fill) => { const S = k => R.reduce((s, r) => s + (Number(r[k]) || 0), 0); const x = ws.addRow(['', '', label, '', S('open'), S('imp'), S('sold'), S('ret'), S('adj'), S('stock'), null, R.reduce((s, r) => s + r.stock * r.price, 0)]); x.eachCell({ includeEmpty: true }, c => { c.font = { name: 'Arial', size: 10, bold: true }; c.border = border; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } }; }); };
+                cats.forEach(c => {
+                    const R = D.L.filter(r => r.cat === c);
+                    R.forEach(r => { const x = ws.addRow([++i, r.code, r.n, c, r.open, r.imp, r.sold, r.ret, r.adj, r.stock, r.price || null, r.price ? r.stock * r.price : null]); x.eachCell({ includeEmpty: true }, cc => { cc.font = { name: 'Arial', size: 10 }; cc.border = border; }); x.getCell(10).font = { name: 'Arial', size: 10, bold: true }; });
+                    sumRow('Cộng ' + c + ' (' + R.length + ' mã)', R, 'FFFFF2CC');
+                });
+                sumRow('TỔNG CỘNG (' + D.L.length + ' mã)', D.L, 'FFC6E0B4');
+                ws.eachRow((r, n) => { if (n > 3) { [5, 6, 7, 8, 9, 10].forEach(k => r.getCell(k).numFmt = '#,##0'); [11, 12].forEach(k => r.getCell(k).numFmt = '#,##0'); } });
+                ws.views = [{ state: 'frozen', ySplit: 3 }];
+                const buf = await wb.xlsx.writeBuffer();
+                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), 'Ton-Kho_' + D.a + '_' + D.b + '.xlsx');
+            } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + e.message); }
+        }
+        function ktViewSettings() {
+            const u = getCurrentUser(), btn = (m, ic, t) => `<button onclick="setTheme('${m}')" class="h-14 px-4 rounded-2xl border text-sm font-bold flex items-center justify-center gap-2 ${currentTheme === m ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic}"></i>${t}</button>`;
+            return `<div class="space-y-4 max-w-xl">
+                <div class="bg-theme-card border border-theme-border rounded-3xl p-4 space-y-3"><div class="font-bold"><i class="fa-solid fa-palette text-amber-500 mr-2"></i>Chế độ hiển thị</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${btn('light', 'fa-sun', 'Sáng')}${btn('sepia', 'fa-glasses', 'Vàng (dịu mắt)')}${btn('dark', 'fa-moon', 'Tối')}</div>
+                    <div class="text-[11px] opacity-60">Chỉ đổi trên máy này.</div></div>
+                <div class="bg-theme-card border border-theme-border rounded-3xl p-4 space-y-3"><div class="font-bold"><i class="fa-solid fa-id-card text-amber-500 mr-2"></i>Tên hiển thị</div>
+                    <div class="flex gap-2"><input id="kt-name" value="${escHtml(u.fullname || '')}" maxlength="60" class="flex-1 h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-base"><button onclick="ktRename()" class="h-11 px-4 rounded-xl bg-amber-500 text-slate-950 font-bold">Lưu</button></div>
+                    <div class="text-[11px] opacity-60">Tên đăng nhập @${escHtml(u.username)} giữ nguyên. Đổi tên sẽ có thông báo gửi Admin.</div></div>
+                <div class="bg-theme-card border border-theme-border rounded-3xl p-4 text-sm flex items-center justify-between"><span>Phiên bản <b>${verLabel(APP_VER)}</b></span><button onclick="logout()" class="h-10 px-4 rounded-xl bg-rose-500/15 text-rose-500 font-bold">Đăng xuất</button></div></div>`;
+        }
+        function ktRename() {
+            const u = getCurrentUser(), v = (document.getElementById('kt-name').value || '').trim().replace(/\s+/g, ' ');
+            if (!u || !v) { alert('Nhập tên trước đã.'); return; }
+            if (v === u.fullname) { ktToast('Tên không đổi'); return; }
+            const old = u.fullname || u.username; u.fullname = v;
+            db.activityLog = db.activityLog || [];
+            db.activityLog.unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: u.username, byName: v, icon: '✏️', text: `Tài khoản @${u.username} (${u.role === 'ketoan' ? 'Kế toán' : 'Sale'}) đổi tên: "${old}" → "${v}"`, owner: 'admin', cat: 'user' });
+            saveData(); render(); ktToast('Đã đổi tên – Admin sẽ nhận thông báo');
         }
         // tự báo phiên bản app của tài khoản lên máy chủ (để Admin biết máy nào chưa cập nhật)
         function markAppVer() {
@@ -4782,8 +4857,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 133;
+        const APP_VER = 134;
         const APP_NOTES = {
+            134: ['Tài khoản Kế toán: thêm tab Tồn kho (Tồn đầu, Nhập, Bán, Trả kho, Điều chỉnh, TỔNG TỒN theo khoảng ngày, chia danh mục) + nút Xuất tồn Excel và Phiếu kiểm kho A4', 'Kế toán: tab Cài đặt – chế độ hiển thị Sáng / Vàng / Tối, đổi tên hiển thị (Admin nhận thông báo)'],
             133: ['Phiên bản v2.0 – cách gọi phiên bản mới (v2.0, v2.1…)', 'Tài khoản KẾ TOÁN: Admin vào Quản trị → bảng tài khoản → cột Vai trò chọn Kế toán. Kế toán chỉ thấy: Nhận bill (bill sales xuất hiện ngay), Phiếu xuất (mỗi lần sales nhập kho), Tổng bán, Tổng xuất – bấm 1 nút để chuyển bill/phiếu sang tổng', 'Quản trị + Thông báo: xem tài khoản nào đã lên bản mới, tài khoản nào còn bản cũ'],
             132: ['Thẻ cửa hàng: bấm ô Đơn lớn nhất (hoặc Mua gần nhất) → Lịch sử mua hàng của tiệm: tổng đã mua, trung bình, đơn lớn nhất 👑, nhóm theo tháng; bấm từng đơn mở bill chi tiết'],
             131: ['Hôm nay → bấm vào ô Tiền mặt phải nộp công ty: xem Lịch sử nộp tiền (tháng này đã nộp, đơn đang chưa nộp, các lần đã nộp); bấm từng lần nộp để xem tất cả đơn kèm ngày giờ, người bán, số tiền, TM/CK, thực nộp, lệch'],
