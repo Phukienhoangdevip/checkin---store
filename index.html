@@ -1562,7 +1562,7 @@
                 const d = ev.data || {}; if (d.type !== 'hd-new-version' || !(Number(d.ver) > APP_VER) || document.getElementById('hd-update-bar')) return;
                 const bar = document.createElement('button'); bar.id = 'hd-update-bar'; bar.type = 'button';
                 bar.className = 'fixed bottom-3 left-3 right-3 z-[9999] py-3 rounded-2xl bg-amber-500 text-slate-950 font-bold text-sm shadow-xl';
-                bar.textContent = '⬆️ Đã có Bản ' + d.ver + ' – bấm để cập nhật'; bar.onclick = () => location.reload(); document.body.appendChild(bar);
+                bar.textContent = '⬆️ Đã có phiên bản ' + verLabel(Number(d.ver)) + ' – bấm để cập nhật'; bar.onclick = () => location.reload(); document.body.appendChild(bar);
             });
         }
 
@@ -4679,13 +4679,14 @@
             const sum = L.reduce((s, h) => s + saleNet(h), 0);
             return `<div class="space-y-3">
                 ${ktSaleChips(all, h => h.username)}
-                <div class="flex items-center justify-between gap-2"><div class="text-sm"><b>${L.length}</b> bill mới · <b class="text-amber-500">${ktMoney(sum)} đ</b></div>
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3 max-w-xl">${ktKpi('Bill mới', ktMoney(L.length), 'fa-receipt', 'rose')}${ktKpi('Giá trị', ktMoney(sum) + ' đ', 'fa-sack-dollar', 'amber')}</div>
+                <div class="flex items-center justify-end gap-2">
                 ${L.length > 1 ? `<button onclick="ktMoveAllBills()" class="h-10 px-4 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Chuyển tất cả (${L.length})</button>` : ''}</div>
                 ${L.length ? '' : `<div class="p-10 text-center opacity-60 bg-theme-card border border-theme-border rounded-3xl"><i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i><div class="font-bold">Không còn bill mới</div><div class="text-xs mt-1">Sales xuất bill là bill hiện ngay ở đây.</div></div>`}
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">${L.slice(0, ktShowN).map(h => { const k = saleKeyOf(h); return `<div class="rounded-2xl overflow-hidden border border-theme-border bg-white shadow-lg flex flex-col">
-                    <div class="px-3 py-2 bg-amber-50 text-[11px] text-amber-900 flex justify-between gap-2"><span><i class="fa-solid fa-user mr-1"></i>${escHtml(ktSaleName(h.username))}</span><span>${h.kt ? '<b class="text-rose-600">Đã sửa sau khi chuyển</b>' : h.supplement ? '<b>Đơn bổ sung</b>' : 'Bill mới'}</span></div>
+                    <div class="px-3 py-2.5 bg-slate-50 border-b border-slate-200 text-[12px] text-slate-700 flex items-center gap-2"><span class="w-7 h-7 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-slate-950 text-[10px] font-black flex items-center justify-center">${escHtml(ktInitials(ktSaleName(h.username)))}</span><b class="flex-1 truncate">${escHtml(ktSaleName(h.username))}</b>${h.kt ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Đã sửa sau khi chuyển</span>' : h.supplement ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Đơn bổ sung</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Bill mới</span>'}</div>
                     <div class="flex-1">${ktBillHtml(h)}</div>
-                    <button onclick="ktMoveBill('${escHtml(k).replace(/'/g, "\\'")}')" class="m-3 mt-0 h-12 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm"><i class="fa-solid fa-arrow-right mr-1.5"></i>Chuyển sang Tổng bán</button></div>`; }).join('')}</div>
+                    <button onclick="ktMoveBill('${escHtml(k).replace(/'/g, "\\'")}')" class="m-3 mt-0 h-12 rounded-xl bg-gradient-to-r from-amber-400 to-amber-600 hover:brightness-110 active:scale-[.98] transition text-slate-950 font-black text-sm shadow-lg shadow-amber-500/25"><i class="fa-solid fa-arrow-right mr-1.5"></i>Chuyển sang Tổng bán</button></div>`; }).join('')}</div>
                 ${L.length > ktShowN ? `<button onclick="ktShowN+=20;render()" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-bold text-sm">Xem thêm ${L.length - ktShowN} bill</button>` : ''}
             </div>`;
         }
@@ -4700,12 +4701,12 @@
                 <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="bg-sky-500/10 text-sky-700 dark:text-sky-300"><th class="p-2 text-left">Mã SP</th><th class="p-2 text-left">Tên sản phẩm</th><th class="p-2 text-right">SL</th><th class="p-2 text-right">Đơn giá</th><th class="p-2 text-right">Thành tiền</th></tr></thead>
                 <tbody>${g.rows.map(r => `<tr class="border-t border-theme-border"><td class="p-2 font-mono whitespace-nowrap opacity-80">${escHtml(r.code || '')}</td><td class="p-2">${escHtml(r.productName)}</td><td class="p-2 text-right font-bold">${ktMoney(r.qty)}</td><td class="p-2 text-right whitespace-nowrap opacity-80">${ktMoney(r.price)}</td><td class="p-2 text-right whitespace-nowrap font-semibold">${ktMoney(r.amount)}</td></tr>`).join('')}</tbody></table></div>
                 <div class="px-4 py-3 flex items-center justify-between gap-3 bg-theme-input/40"><div class="text-xs whitespace-nowrap">Tổng tiền <b class="text-base text-sky-600 dark:text-sky-300 ml-1">${ktMoney(g.total)} đ</b></div>
-                ${done ? `<button onclick="ktMoveImp('${escHtml(g.key).replace(/'/g, "\\'")}',false)" class="h-10 px-3 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Đưa về chờ</button>` : `<button onclick="ktMoveImp('${escHtml(g.key).replace(/'/g, "\\'")}',true)" class="h-11 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-black text-sm"><i class="fa-solid fa-arrow-right mr-1.5"></i>Chuyển sang Tổng xuất</button>`}</div></div>`;
+                ${done ? `<button onclick="ktMoveImp('${escHtml(g.key).replace(/'/g, "\\'")}',false)" class="h-10 px-3 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Đưa về chờ</button>` : `<button onclick="ktMoveImp('${escHtml(g.key).replace(/'/g, "\\'")}',true)" class="h-11 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-sky-700 hover:brightness-110 active:scale-[.98] transition text-white font-black text-sm shadow-lg shadow-sky-500/25 whitespace-nowrap"><i class="fa-solid fa-arrow-right mr-1.5"></i>Chuyển sang Tổng xuất</button>`}</div></div>`;
         }
         function ktViewImports() {
             const all = ktImportGroups().filter(g => g.pend), L = all.filter(g => ktSale === 'all' || g.username === ktSale);
             return `<div class="space-y-3">${ktSaleChips(all, g => g.username)}
-                <div class="text-sm"><b>${L.length}</b> phiếu xuất mới · <b class="text-sky-500">${ktMoney(L.reduce((s, g) => s + g.total, 0))} đ</b></div>
+                <div class="grid grid-cols-2 gap-2.5 sm:gap-3 max-w-xl">${ktKpi('Phiếu mới', ktMoney(L.length), 'fa-file-lines', 'sky')}${ktKpi('Giá trị', ktMoney(L.reduce((s, g) => s + g.total, 0)) + ' đ', 'fa-truck-ramp-box', 'sky')}</div>
                 ${L.length ? '' : `<div class="p-10 text-center opacity-60 bg-theme-card border border-theme-border rounded-3xl"><i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i><div class="font-bold">Không còn phiếu xuất mới</div><div class="text-xs mt-1">Sales nhập kho (PDF đơn THITRUONG) là phiếu hiện ngay ở đây.</div></div>`}
                 <div class="grid gap-4 xl:grid-cols-2">${L.slice(0, ktShowN).map(g => ktImpCard(g, false)).join('')}</div>
                 ${L.length > ktShowN ? `<button onclick="ktShowN+=20;render()" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-bold text-sm">Xem thêm</button>` : ''}</div>`;
@@ -4722,7 +4723,8 @@
             const lines = []; L.forEach(h => (h.items || []).forEach(i => { const p = (db.productsMaster || []).find(x => x.name === i.name); lines.push({ name: i.name, code: p ? prodCode(p) : '', q: Number(i.q) || 0, a: (Number(i.q) || 0) * (Number(i.price) || 0) }); }));
             const net = L.reduce((s, h) => s + saleNet(h), 0), ck = L.reduce((s, h) => s + (Number(h.discountAmount) || 0), 0);
             return `<div class="space-y-3">${ktRangeBar()}${ktSaleChips(all, h => h.username)}
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${[['Số bill', L.length], ['Tổng tiền (sau CK)', ktMoney(net) + ' đ'], ['Chiết khấu', ktMoney(ck) + ' đ'], ['Số sản phẩm', ktMoney(lines.reduce((s, l) => s + l.q, 0))]].map(([k, v]) => `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border"><div class="text-[11px] opacity-70">${k}</div><div class="font-black text-lg text-amber-500">${v}</div></div>`).join('')}</div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">${ktKpi('Doanh thu (sau CK)', ktMoney(net) + ' đ', 'fa-sack-dollar', 'amber')}${ktKpi('Số bill', ktMoney(L.length), 'fa-receipt', 'slate')}${ktKpi('Chiết khấu', ktMoney(ck) + ' đ', 'fa-tags', 'rose')}${ktKpi('Số sản phẩm', ktMoney(lines.reduce((s, l) => s + l.q, 0)), 'fa-box', 'slate')}</div>
+                ${ktDayChart(L, recTs, saleNet, 'bg-gradient-to-t from-amber-600 to-amber-400')}
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-3"><div class="font-bold text-sm mb-2">Tổng theo sản phẩm</div>${ktProdTable(lines, 'bg-amber-500/10 text-amber-700 dark:text-amber-300')}</div>
                 ${ktEditLogHtml('ban')}
                 <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} bill đã chuyển</summary>
@@ -4733,27 +4735,113 @@
             const all = ktImportGroups().filter(g => !g.pend && g.ts >= f && g.ts <= t), L = all.filter(g => ktSale === 'all' || g.username === ktSale);
             const lines = []; L.forEach(g => g.rows.forEach(r => lines.push({ name: r.productName, code: r.code, q: Number(r.qty) || 0, a: Number(r.amount) || 0 })));
             return `<div class="space-y-3">${ktRangeBar()}${ktSaleChips(all, g => g.username)}
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${[['Số phiếu', L.length], ['Tổng tiền', ktMoney(L.reduce((s, g) => s + g.total, 0)) + ' đ'], ['Số sản phẩm', ktMoney(L.reduce((s, g) => s + g.qty, 0))]].map(([k, v]) => `<div class="p-3 rounded-2xl bg-theme-card border border-theme-border"><div class="text-[11px] opacity-70">${k}</div><div class="font-black text-lg text-sky-500">${v}</div></div>`).join('')}</div>
+                <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">${ktKpi('Tổng tiền hàng xuất', ktMoney(L.reduce((s, g) => s + g.total, 0)) + ' đ', 'fa-truck-ramp-box', 'sky')}${ktKpi('Số phiếu', ktMoney(L.length), 'fa-file-lines', 'slate')}${ktKpi('Số sản phẩm', ktMoney(L.reduce((s, g) => s + g.qty, 0)), 'fa-box', 'slate')}</div>
+                ${ktDayChart(L, g => g.ts, g => g.total, 'bg-gradient-to-t from-sky-600 to-sky-400')}
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-3"><div class="font-bold text-sm mb-2">Tổng theo sản phẩm</div>${ktProdTable(lines, 'bg-sky-500/10 text-sky-700 dark:text-sky-300')}</div>
                 ${ktEditLogHtml('kho')}
                 <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} phiếu đã chuyển</summary><div class="mt-3 grid gap-3 xl:grid-cols-2">${L.slice(0, 60).map(g => ktImpCard(g, true)).join('')}</div></details></div>`;
         }
-        function renderKetoanLayout() {
-            const user = getCurrentUser(), c = ktCounts();
-            const tab = (k, ic, t, n, col) => `<button onclick="ktTab='${k}';ktSale='all';ktShowN=20;render();window.scrollTo(0,0)" class="flex-1 min-w-[62px] py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1 ${ktTab === k ? 'bg-amber-500 text-slate-950' : 'opacity-80'}"><span class="relative"><i class="fa-solid ${ic}"></i>${n ? `<span class="absolute -top-2 -right-4 min-w-[18px] h-[18px] px-1 rounded-full ${col} text-white text-[10px] flex items-center justify-center">${n}</span>` : ''}</span><span class="whitespace-nowrap">${t}</span></button>`;
-            return `
-                <header class="bg-theme-card border-b border-theme-border sticky top-0 z-30 px-4 sm:px-6 py-2.5 flex justify-between items-center gap-3 text-theme-text">
-                    <div class="flex items-center gap-2.5 min-w-0"><div class="w-9 h-9 bg-amber-500 text-slate-950 rounded-xl flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-calculator text-sm"></i></div>
-                        <div class="min-w-0"><h1 class="font-extrabold text-sm leading-tight truncate">Phụ Kiện Hoàng Đế · Kế toán</h1><p class="text-[11px] opacity-70 leading-tight truncate"><span class="font-semibold text-amber-500">${escHtml(user.fullname)}</span> · ${verLabel(APP_VER)}</p></div></div>
-                    <div class="flex items-center gap-2 flex-shrink-0">${syncBadgeHtml()}
-                        <button onclick="logout()" class="w-10 h-10 rounded-xl bg-theme-input border border-theme-border flex items-center justify-center" title="Đăng xuất" aria-label="Đăng xuất"><i class="fa-solid fa-right-from-bracket"></i></button></div>
-                </header>
-                <div class="bg-theme-card border-b border-theme-border px-2 sm:px-6 py-2 sticky top-[61px] z-20"><div class="max-w-7xl mx-auto flex gap-1 overflow-x-auto hide-scrollbar text-theme-text">
-                    ${tab('bill', 'fa-receipt', 'Nhận bill', c.bill, 'bg-rose-600')}${tab('xuat', 'fa-truck-ramp-box', 'Phiếu xuất', c.xuat, 'bg-sky-600')}${tab('tongban', 'fa-sack-dollar', 'Tổng bán')}${tab('tongxuat', 'fa-boxes-stacked', 'Tổng xuất')}${tab('ton', 'fa-warehouse', 'Tồn kho')}${tab('caidat', 'fa-gear', 'Cài đặt')}</div></div>
-                <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 pb-16 text-theme-text">${ktTab === 'ton' ? ktViewTon() : ktTab === 'caidat' ? ktViewSettings() : ktTab === 'xuat' ? ktViewImports() : ktTab === 'tongban' ? ktViewTongBan() : ktTab === 'tongxuat' ? ktViewTongXuat() : ktViewBills()}</main>
-                ${devCreditHtml()}`;
+        // ===== v2.5: GIAO DIỆN KẾ TOÁN MỚI – 2 bố cục Điện thoại / Máy tính (PC), chuông cập nhật, thẻ phiên bản =====
+        const APP_BUILD_DATE = '06/12/2026';
+        const KT_PAGES = {
+            bill: ['fa-receipt', 'Nhận bill', 'Bill', 'Bill sales vừa xuất – kiểm tra rồi chuyển sang Tổng bán'],
+            xuat: ['fa-truck-ramp-box', 'Phiếu xuất', 'Phiếu xuất', 'Hàng công ty xuất cho sales (mỗi lần nhập kho)'],
+            tongban: ['fa-sack-dollar', 'Tổng bán', 'Tổng bán', 'Các bill đã ghi nhận theo khoảng ngày'],
+            tongxuat: ['fa-boxes-stacked', 'Tổng xuất', 'Tổng xuất', 'Các phiếu xuất đã ghi nhận theo khoảng ngày'],
+            ton: ['fa-warehouse', 'Tồn kho', 'Tồn kho', 'Tồn đầu · nhập · bán · trả · tồn cuối của kho đội thị trường'],
+            caidat: ['fa-gear', 'Cài đặt', 'Cài đặt', 'Bố cục, giao diện, tài khoản']
+        };
+        function ktLayoutMode() { try { const v = localStorage.getItem('hoangde_kt_layout'); if (v === 'pc' || v === 'phone') return v; } catch (e) { } return (isMobileDevice() || window.innerWidth < 900) ? 'phone' : 'pc'; }
+        function ktSetLayout(m) { try { localStorage.setItem('hoangde_kt_layout', m); } catch (e) { } render(); window.scrollTo(0, 0); }
+        const ktInitials = n => String(n || '?').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
+        const KT_TONE = {
+            amber: ['from-amber-500/20 via-amber-500/5 to-transparent', 'border-amber-500/30', 'bg-amber-500/20 text-amber-500', 'text-amber-500'],
+            sky: ['from-sky-500/20 via-sky-500/5 to-transparent', 'border-sky-500/30', 'bg-sky-500/20 text-sky-500', 'text-sky-500'],
+            emerald: ['from-emerald-500/20 via-emerald-500/5 to-transparent', 'border-emerald-500/30', 'bg-emerald-500/20 text-emerald-500', 'text-emerald-500'],
+            rose: ['from-rose-500/20 via-rose-500/5 to-transparent', 'border-rose-500/30', 'bg-rose-500/20 text-rose-500', 'text-rose-500'],
+            slate: ['from-slate-500/10 to-transparent', 'border-theme-border', 'bg-slate-500/15 opacity-80', '']
+        };
+        function ktKpi(label, value, icon, tone, sub) {
+            const T = KT_TONE[tone] || KT_TONE.slate;
+            return `<div class="relative overflow-hidden rounded-2xl p-3.5 sm:p-4 border ${T[1]} bg-theme-card"><div class="absolute inset-0 bg-gradient-to-br ${T[0]} pointer-events-none"></div>
+                <div class="relative flex items-start justify-between gap-2"><span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider opacity-70 leading-tight">${label}</span><span class="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${T[2]}"><i class="fa-solid ${icon} text-[13px]"></i></span></div>
+                <div class="relative mt-1.5 text-lg sm:text-2xl font-black tabular-nums tracking-tight ${T[3]} whitespace-nowrap">${value}</div>${sub ? `<div class="relative text-[11px] opacity-60 mt-0.5">${sub}</div>` : ''}</div>`;
         }
-
+        function ktDayChart(list, tsOf, valOf, color) {   // biểu đồ cột theo ngày trong khoảng đang chọn
+            const [f, t] = ktRange(), days = [], m = new Map();
+            for (let d = new Date(f); d.getTime() <= t && days.length < 62; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+            list.forEach(x => { const d = new Date(tsOf(x)), k = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); m.set(k, (m.get(k) || 0) + valOf(x)); });
+            const vals = days.map(d => m.get(d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()) || 0), mx = Math.max(1, ...vals), best = Math.max(...vals);
+            if (!days.length) return '';
+            return `<div class="bg-theme-card border border-theme-border rounded-3xl p-4"><div class="flex items-center justify-between mb-3"><div class="font-bold text-sm">Theo ngày</div><div class="text-[11px] opacity-60">Cao nhất ${ktMoney(best)} đ</div></div>
+                <div class="h-36 flex items-end gap-[3px]">${vals.map((v, i) => `<div class="flex-1 min-w-0 h-full flex flex-col justify-end group relative" title="${days[i].getDate()}/${days[i].getMonth() + 1}: ${ktMoney(v)} đ"><div class="w-full rounded-t-md ${v ? color : 'bg-slate-500/15'} transition-all" style="height:${v ? Math.max(4, v / mx * 100) : 3}%"></div></div>`).join('')}</div>
+                <div class="flex gap-[3px] mt-1.5 text-[9px] opacity-50 tabular-nums">${days.map((d, i) => `<div class="flex-1 min-w-0 text-center">${days.length <= 16 || i % Math.ceil(days.length / 10) === 0 ? d.getDate() : ''}</div>`).join('')}</div></div>`;
+        }
+        // chuông thông báo của kế toán: cập nhật ứng dụng + việc đang chờ
+        const ktBellNew = () => bellSeenVer() < APP_VER ? 1 : 0;
+        function ktBellBtn(dark) { const n = ktBellNew(); return `<button onclick="ktBellOpen()" aria-label="Thông báo" class="relative w-10 h-10 rounded-xl flex items-center justify-center border ${dark ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10' : 'bg-theme-input border-theme-border'}"><i class="fa-solid fa-bell ${n ? 'text-amber-400' : ''}"></i>${n ? '<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-slate-950">' + n + '</span>' : ''}</button>`; }
+        function ktModal(id, html) {
+            let m = document.getElementById(id);
+            if (!m) { m = document.createElement('div'); m.id = id; m.className = 'fixed inset-0 z-[75] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4'; m.onclick = e => { if (e.target === m) m.classList.add('hidden'); }; document.body.appendChild(m); }
+            m.classList.remove('hidden'); m.innerHTML = html;
+        }
+        function ktBellOpen() {
+            const c = ktCounts(), isNew = ktBellNew();
+            const vers = Object.keys(APP_NOTES).map(Number).filter(v => v <= APP_VER).sort((a, b) => b - a).slice(0, 6);
+            const job = (n, t, tab, tone) => n ? `<button onclick="document.getElementById('kt-bell').classList.add('hidden');ktTab='${tab}';ktSale='all';render()" class="w-full p-3 rounded-2xl border text-left flex items-center gap-3 ${tone}"><b class="text-lg tabular-nums">${n}</b><span class="text-sm font-semibold flex-1">${t}</span><i class="fa-solid fa-chevron-right text-xs opacity-60"></i></button>` : '';
+            ktModal('kt-bell', `<div class="bg-theme-card text-theme-text w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-theme-border shadow-2xl">
+                <div class="sticky top-0 bg-theme-card/95 backdrop-blur p-4 border-b border-theme-border flex items-center gap-2"><i class="fa-solid fa-bell text-amber-500"></i><b>Thông báo</b><button onclick="document.getElementById('kt-bell').classList.add('hidden')" class="ml-auto h-9 px-3 rounded-xl bg-theme-input text-xs font-bold">Đóng</button></div>
+                <div class="p-4 space-y-2.5">${job(c.bill, 'bill mới chờ chuyển sang Tổng bán', 'bill', 'border-rose-500/30 bg-rose-500/10')}${job(c.xuat, 'phiếu xuất mới chờ chuyển sang Tổng xuất', 'xuat', 'border-sky-500/30 bg-sky-500/10')}
+                <div class="text-[11px] font-bold uppercase tracking-wider opacity-60 pt-1">Cập nhật ứng dụng</div>
+                ${vers.map((v, i) => `<div class="p-3.5 rounded-2xl border ${i === 0 && isNew ? 'border-amber-500/50 bg-amber-500/10' : 'border-theme-border bg-theme-input/40'}"><div class="flex items-center gap-2"><i class="fa-solid ${i === 0 ? 'fa-rocket text-amber-500' : 'fa-clock-rotate-left opacity-60'}"></i><b class="text-sm">Phiên bản ${verLabel(v)}</b>${i === 0 && isNew ? '<span class="ml-auto px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">MỚI</span>' : ''}</div><ul class="mt-1.5 space-y-1 text-[12px] opacity-85">${(APP_NOTES[v] || []).map(x => `<li class="flex gap-1.5"><span class="text-amber-500">•</span><span>${escHtml(x)}</span></li>`).join('')}</ul></div>`).join('')}</div></div>`);
+            if (isNew) { try { localStorage.setItem('hoangde_seen_ver', String(APP_VER)); } catch (e) { } render(); }
+        }
+        function ktVerOpen() {
+            const notes = APP_NOTES[APP_VER] || [];
+            ktModal('kt-ver', `<div class="bg-theme-card text-theme-text w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-theme-border shadow-2xl overflow-hidden">
+                <div class="relative p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white"><div class="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-amber-500/20 blur-2xl"></div>
+                    <div class="relative text-[10px] font-bold tracking-[.25em] text-amber-400">PHỤ KIỆN HOÀNG ĐẾ</div>
+                    <div class="relative mt-2 text-5xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-amber-600 bg-clip-text text-transparent">${verLabel(APP_VER)}</div>
+                    <div class="relative mt-2 text-xs text-slate-300">Build ${APP_VER} · Cập nhật ${APP_BUILD_DATE}</div></div>
+                <div class="p-5"><div class="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-2">Có gì mới</div><ul class="space-y-1.5 text-[13px]">${notes.map(x => `<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-500 mt-1 text-[11px]"></i><span>${escHtml(x)}</span></li>`).join('')}</ul>
+                    <div class="mt-4 flex gap-2"><button onclick="document.getElementById('kt-ver').classList.add('hidden');ktBellOpen()" class="h-11 px-4 rounded-xl bg-theme-input border border-theme-border text-sm font-bold">Lịch sử cập nhật</button><button onclick="document.getElementById('kt-ver').classList.add('hidden')" class="flex-1 h-11 rounded-xl bg-amber-500 text-slate-950 font-black">Đóng</button></div>
+                    <div class="mt-4 text-center text-[10px] opacity-40">Developer: Nhat Nguyen</div></div></div>`);
+        }
+        const ktVerChip = dark => `<button onclick="ktVerOpen()" class="h-7 px-2.5 rounded-full text-[11px] font-bold border ${dark ? 'border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20' : 'border-amber-500/40 text-amber-600 bg-amber-500/10'}">${verLabel(APP_VER)}</button>`;
+        function ktPageBody() { return ktTab === 'ton' ? ktViewTon() : ktTab === 'caidat' ? ktViewSettings() : ktTab === 'xuat' ? ktViewImports() : ktTab === 'tongban' ? ktViewTongBan() : ktTab === 'tongxuat' ? ktViewTongXuat() : ktViewBills(); }
+        function renderKetoanLayout() {
+            const user = getCurrentUser(), c = ktCounts(), mode = ktLayoutMode(), P = KT_PAGES[ktTab] || KT_PAGES.bill;
+            const cnt = k => k === 'bill' ? c.bill : k === 'xuat' ? c.xuat : 0;
+            const go = k => `ktTab='${k}';ktSale='all';ktShowN=20;render();window.scrollTo(0,0)`;
+            const today = (() => { const p = vnParts(); return ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][new Date(p.y, p.m - 1, p.d).getDay()] + ', ' + p.d + '/' + p.m + '/' + p.y; })();
+            const avatar = sz => `<div class="${sz} rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-slate-950 font-black flex items-center justify-center flex-shrink-0">${escHtml(ktInitials(user.fullname || user.username))}</div>`;
+            const crown = `<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 text-slate-950 flex items-center justify-center shadow-lg shadow-amber-500/30 flex-shrink-0"><i class="fa-solid fa-chess-king"></i></div>`;
+            const title = `<div class="mb-4 sm:mb-5"><h2 class="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5"><i class="fa-solid ${P[0]} text-amber-500 text-lg"></i>${P[1]}</h2><p class="text-xs opacity-60 mt-1">${P[3]}</p></div>`;
+            if (mode === 'pc') {
+                const nav = Object.keys(KT_PAGES).map(k => { const n = cnt(k), on = ktTab === k; return `<button onclick="${go(k)}" class="group w-full h-11 px-3 rounded-xl flex items-center gap-3 text-sm font-semibold transition ${on ? 'bg-gradient-to-r from-amber-500/20 to-amber-500/5 text-amber-300 ring-1 ring-amber-500/30' : 'text-slate-300 hover:bg-white/5 hover:text-white'}"><i class="fa-solid ${KT_PAGES[k][0]} w-5 text-center ${on ? 'text-amber-400' : 'opacity-70'}"></i><span class="flex-1 text-left">${KT_PAGES[k][1]}</span>${n ? `<span class="min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${k === 'bill' ? 'bg-rose-600' : 'bg-sky-600'} text-white">${n}</span>` : ''}</button>`; }).join('');
+                return `<div class="flex-1 flex min-h-screen">
+                    <aside class="w-64 flex-shrink-0 sticky top-0 h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-r border-amber-500/15 flex flex-col text-slate-200">
+                        <div class="p-5 flex items-center gap-3 border-b border-white/5">${crown}<div class="min-w-0"><div class="font-black tracking-wide text-[15px] leading-tight bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">HOÀNG ĐẾ</div><div class="text-[11px] text-slate-400">Finance · Kế toán</div></div></div>
+                        <nav class="p-3 space-y-1 flex-1 overflow-y-auto">${nav}</nav>
+                        <div class="p-3 border-t border-white/5"><div class="p-3 rounded-2xl bg-white/5 flex items-center gap-3">${avatar('w-10 h-10 text-sm')}<div class="min-w-0 flex-1"><div class="text-sm font-bold truncate">${escHtml(user.fullname || user.username)}</div><div class="text-[11px] text-amber-400 font-semibold">Kế toán</div></div><button onclick="logout()" title="Đăng xuất" class="w-9 h-9 rounded-xl hover:bg-white/10 text-slate-400"><i class="fa-solid fa-right-from-bracket"></i></button></div>
+                            <div class="mt-3 flex items-center justify-between px-1">${ktVerChip(true)}<span class="text-[10px] text-slate-500">Developer: Nhat Nguyen<button onclick="devInfoOpen()" aria-label="Thông tin bản quyền" class="inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full border border-current text-[9px] font-bold">i</button></span></div></div>
+                    </aside>
+                    <div class="flex-1 min-w-0 flex flex-col text-theme-text">
+                        <div class="sticky top-0 z-20 h-16 px-6 flex items-center gap-3 bg-theme-card/90 backdrop-blur border-b border-theme-border"><div class="text-sm opacity-70"><i class="fa-regular fa-calendar mr-1.5"></i>${today}</div><div class="ml-auto flex items-center gap-2">${syncBadgeHtml()}${ktBellBtn(false)}</div></div>
+                        <main class="flex-1 w-full max-w-[1400px] mx-auto p-6 lg:p-8">${title}${ktPageBody()}</main>
+                    </div></div>`;
+            }
+            const tabs = Object.keys(KT_PAGES).map(k => { const n = cnt(k), on = ktTab === k; return `<button onclick="${go(k)}" class="relative flex-1 min-w-0 pt-2 pb-1.5 flex flex-col items-center gap-1 ${on ? 'text-amber-400' : 'text-slate-400'}">${on ? '<span class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-amber-400"></span>' : ''}<span class="relative"><i class="fa-solid ${KT_PAGES[k][0]} text-[17px]"></i>${n ? `<span class="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full ${k === 'bill' ? 'bg-rose-600' : 'bg-sky-600'} text-white text-[9px] font-bold flex items-center justify-center">${n}</span>` : ''}</span><span class="text-[10px] font-semibold truncate max-w-full">${KT_PAGES[k][2]}</span></button>`; }).join('');
+            return `
+                <header class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white shadow-lg shadow-black/20">
+                    <div class="px-4 py-2.5 flex items-center gap-3">${crown}
+                        <div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="font-black text-[15px] tracking-wide bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">HOÀNG ĐẾ</span><span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[9px] font-black tracking-widest">KẾ TOÁN</span></div><div class="text-[11px] text-slate-400 truncate">${escHtml(user.fullname || user.username)}</div></div>
+                        ${ktVerChip(true)}${syncBadgeHtml()}${ktBellBtn(true)}</div>
+                    <div class="h-[2px] bg-gradient-to-r from-transparent via-amber-500/70 to-transparent"></div>
+                </header>
+                <main class="flex-1 w-full p-4 pb-28 text-theme-text">${title}${ktPageBody()}${devCreditHtml().replace('pb-24 sm:pb-3', 'pb-2')}</main>
+                <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur border-t border-amber-500/15 flex px-1" style="padding-bottom:env(safe-area-inset-bottom)">${tabs}</nav>`;
+        }
         // ===== v2.1: Kế toán – Tồn kho (tồn đầu / nhập / bán / trả / tồn cuối theo khoảng ngày, xuất Excel) + Cài đặt (giao diện, đổi tên) =====
         function ktIsoRange() {
             const [f, t] = ktRange(), iso = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -4776,7 +4864,7 @@
             const sub = (t, R) => { const S = k => R.reduce((s, r) => s + (Number(r[k]) || 0), 0); return `<tr class="bg-theme-input/60 font-bold"><td class="p-2"></td><td class="p-2">${escHtml(t)}</td><td class="p-2 text-right">${ktMoney(S('open'))}</td><td class="p-2 text-right">${ktMoney(S('imp'))}</td><td class="p-2 text-right">${ktMoney(S('sold'))}</td><td class="p-2 text-right">${ktMoney(S('ret'))}</td><td class="p-2 text-right">${S('adj') || ''}</td><td class="p-2 text-right">${ktMoney(S('stock'))}</td></tr>`; };
             return `<div class="space-y-3">${ktRangeBar()}
                 <div class="text-xs opacity-70">Kho của đội thị trường từ ${dmy(D.a)} đến hết ${dmy(D.b)} · Tồn cuối = Tồn đầu + Nhập − Bán − Trả kho ± Điều chỉnh</div>
-                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${[['Tồn đầu', D.tot.open], ['Nhập', D.tot.imp], ['Bán', D.tot.sold], ['Trả kho', D.tot.ret], ['Điều chỉnh', D.tot.adj], ['TỔNG TỒN', D.tot.stock]].map(([k, v], i) => `<div class="p-3 rounded-2xl border ${i === 5 ? 'bg-emerald-500/15 border-emerald-500/40' : 'bg-theme-card border-theme-border'}"><div class="text-[11px] opacity-70">${k}</div><div class="font-black text-lg ${i === 5 ? 'text-emerald-500' : ''}">${ktMoney(v)}</div></div>`).join('')}</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3"><div class="col-span-2 sm:col-span-3 lg:col-span-2">${ktKpi('Tổng tồn cuối kỳ', ktMoney(D.tot.stock) + ' cái', 'fa-warehouse', 'emerald', D.L.length + ' mã hàng')}</div>${ktKpi('Tồn đầu', ktMoney(D.tot.open), 'fa-flag', 'slate')}${ktKpi('Nhập', ktMoney(D.tot.imp), 'fa-arrow-down', 'sky')}${ktKpi('Bán', ktMoney(D.tot.sold), 'fa-arrow-up', 'amber')}${ktKpi('Trả kho', ktMoney(D.tot.ret), 'fa-rotate-left', 'rose', D.tot.adj ? 'Điều chỉnh ' + D.tot.adj : '')}</div>
                 <div class="flex flex-wrap gap-2"><button onclick="ktTonExcel()" class="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"><i class="fa-solid fa-file-excel mr-1.5"></i>Xuất tồn Excel</button>
                     <button onclick="ksOpen('${D.a}','${D.b}')" class="h-11 px-4 rounded-xl bg-theme-input border border-theme-border font-bold text-sm"><i class="fa-solid fa-print mr-1.5 text-amber-500"></i>Phiếu kiểm kho A4</button>
                     <input value="${escHtml(ktTonQ)}" oninput="ktTonQ=this.value;clearTimeout(window._ktq);window._ktq=setTimeout(()=>{render();const i=document.getElementById('kt-ton-q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" id="kt-ton-q" placeholder="Tìm sản phẩm / mã" class="h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm flex-1 min-w-[160px]"></div>
@@ -4810,7 +4898,11 @@
         }
         function ktViewSettings() {
             const u = getCurrentUser(), btn = (m, ic, t) => `<button onclick="setTheme('${m}')" class="h-14 px-4 rounded-2xl border text-sm font-bold flex items-center justify-center gap-2 ${currentTheme === m ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic}"></i>${t}</button>`;
-            return `<div class="space-y-4 max-w-xl">
+            const lm = ktLayoutMode(), lbtn = (m, ic, t, d) => `<button onclick="ktSetLayout('${m}')" class="p-4 rounded-2xl border text-left flex items-center gap-3 ${lm === m ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic} text-2xl ${lm === m ? 'text-amber-500' : 'opacity-60'}"></i><span><b class="block text-sm">${t}</b><span class="text-[11px] opacity-70">${d}</span></span></button>`;
+            return `<div class="space-y-4 max-w-2xl">
+                <div class="bg-theme-card border border-theme-border rounded-3xl p-4 space-y-3"><div class="font-bold"><i class="fa-solid fa-display text-amber-500 mr-2"></i>Bố cục</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${lbtn('phone', 'fa-mobile-screen', 'Chế độ Điện thoại', 'Menu dưới đáy, thẻ to dễ bấm')}${lbtn('pc', 'fa-desktop', 'Chế độ Máy tính (PC)', 'Menu dọc bên trái, bảng rộng, biểu đồ')}</div>
+                    <div class="text-[11px] opacity-60">Mỗi máy nhớ lựa chọn riêng.</div></div>
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-4 space-y-3"><div class="font-bold"><i class="fa-solid fa-palette text-amber-500 mr-2"></i>Chế độ hiển thị</div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${btn('light', 'fa-sun', 'Sáng')}${btn('sepia', 'fa-glasses', 'Vàng (dịu mắt)')}${btn('dark', 'fa-moon', 'Tối')}</div>
                     <div class="text-[11px] opacity-60">Chỉ đổi trên máy này.</div></div>
@@ -4954,8 +5046,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 137;
+        const APP_VER = 138;
         const APP_NOTES = {
+            138: ['Kế toán: giao diện mới sang trọng hơn – 2 bố cục Chế độ Điện thoại (menu dưới đáy) và Chế độ Máy tính (menu dọc bên trái), chọn trong Cài đặt', 'Kế toán: chuông thông báo cập nhật ứng dụng + việc đang chờ; bấm chip phiên bản xem chi tiết bản cập nhật', 'Thanh báo có bản mới hiện tên phiên bản (v2.x) thay vì số build'],
             137: ['Sửa lỗi: đang đọc Điều khoản bị nhảy lên đầu, đang gõ mật khẩu mới bị xóa (do app tự đồng bộ vẽ lại màn hình)'],
             136: ['Điều khoản sử dụng (11 điều): mọi tài khoản đọc và bấm Đồng ý khi đăng nhập; Quản trị xem ai đã đồng ý', 'Tài khoản do Admin tạo hoặc được cấp lại mật khẩu phải đổi mật khẩu riêng ngay khi đăng nhập (mật khẩu mã hóa, Admin không xem được)', 'Kế toán: Nhật ký sửa / xóa hóa đơn và kho ở tab Tổng bán, Tổng xuất'],
             135: ['Bấm chữ i cạnh dòng Developer: Nhat Nguyen để xem Thông báo bản quyền & bảo mật – app chỉ dùng nội bộ, nghiêm cấm gửi link / tài khoản / dữ liệu ra ngoài công ty'],
