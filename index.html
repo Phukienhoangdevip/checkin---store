@@ -1650,8 +1650,9 @@
             const user = getCurrentUser();
             if (!user) { app.innerHTML = renderAuthScreen(); return; }
             if (user.status !== 'approved' && user.role !== 'admin') { app.innerHTML = renderPendingScreen(); return; }
-            if (needPwChange(user)) { app.innerHTML = renderPwChangeScreen(); updateSyncBadge(); return; }   // v2.3: bắt đổi mật khẩu
-            if (needTerms(user)) { app.innerHTML = renderTermsScreen(); updateSyncBadge(); markAppVer(); return; }   // v2.3: bắt đồng ý điều khoản
+            // v2.4: đang mở màn đổi mật khẩu / điều khoản thì không vẽ lại (giữ vị trí đang đọc, ô đã tích, mật khẩu đang gõ)
+            if (needPwChange(user)) { if (!document.getElementById('pw-screen')) app.innerHTML = renderPwChangeScreen(); updateSyncBadge(); return; }   // v2.3: bắt đổi mật khẩu
+            if (needTerms(user)) { if (!document.getElementById('terms-screen')) app.innerHTML = renderTermsScreen(); updateSyncBadge(); markAppVer(); return; }   // v2.3: bắt đồng ý điều khoản
             if (isKetoan(user)) { app.innerHTML = renderKetoanLayout(); updateSyncBadge(); markAppVer(); ktEnsureSince(); return; }   // v2.0: tài khoản Kế toán
             app.innerHTML = renderMainLayout();
             decorateImages();
@@ -4854,7 +4855,7 @@
         const needTerms = u => !!u && u.termsVer !== TERMS_VER;
         function renderTermsScreen() {
             const u = getCurrentUser();
-            return `<div class="flex-1 flex items-start sm:items-center justify-center p-3 sm:p-6 text-theme-text"><div class="max-w-2xl w-full bg-theme-card border border-theme-border rounded-3xl shadow-2xl overflow-hidden">
+            return `<div id="terms-screen" class="flex-1 flex items-start sm:items-center justify-center p-3 sm:p-6 text-theme-text"><div class="max-w-2xl w-full bg-theme-card border border-theme-border rounded-3xl shadow-2xl overflow-hidden">
                 <div class="p-4 sm:p-5 border-b border-theme-border"><div class="text-[11px] font-bold tracking-widest text-amber-500">PHỤ KIỆN HOÀNG ĐẾ · ${verLabel(APP_VER)}</div><h2 class="text-lg font-black mt-1">Điều khoản sử dụng</h2><div class="text-xs opacity-70 mt-1">Xin chào <b>${escHtml(u.fullname || u.username)}</b>, vui lòng đọc kỹ và đồng ý trước khi sử dụng ứng dụng.</div></div>
                 <div class="p-4 sm:p-5 max-h-[58vh] overflow-y-auto">${termsBodyHtml()}</div>
                 <div class="p-4 sm:p-5 border-t border-theme-border space-y-3">
@@ -4878,7 +4879,7 @@
         const needPwChange = u => !!u && !!u.mustChangePw;
         function renderPwChangeScreen() {
             const u = getCurrentUser(), inp = 'w-full h-12 px-4 rounded-xl bg-theme-input border border-theme-border text-base';
-            return `<div class="flex-1 flex items-center justify-center p-4 text-theme-text"><form onsubmit="pwChangeSubmit(event)" class="max-w-md w-full bg-theme-card border border-theme-border rounded-3xl shadow-2xl p-6 space-y-4">
+            return `<div id="pw-screen" class="flex-1 flex items-center justify-center p-4 text-theme-text"><form onsubmit="pwChangeSubmit(event)" class="max-w-md w-full bg-theme-card border border-theme-border rounded-3xl shadow-2xl p-6 space-y-4">
                 <div><div class="text-[11px] font-bold tracking-widest text-amber-500">BẢO MẬT TÀI KHOẢN</div><h2 class="text-lg font-black mt-1">Đổi mật khẩu để tiếp tục</h2>
                 <div class="text-xs opacity-70 mt-1">Tài khoản <b>@${escHtml(u.username)}</b> đang dùng mật khẩu do Quản trị viên cấp. Hãy đặt mật khẩu riêng (ít nhất 6 ký tự) và tự ghi nhớ. Mật khẩu được mã hóa – Quản trị viên và nhà phát triển không xem được.</div></div>
                 <input type="password" id="np1" autocomplete="new-password" required minlength="6" placeholder="Mật khẩu mới" class="${inp}">
@@ -4953,8 +4954,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 136;
+        const APP_VER = 137;
         const APP_NOTES = {
+            137: ['Sửa lỗi: đang đọc Điều khoản bị nhảy lên đầu, đang gõ mật khẩu mới bị xóa (do app tự đồng bộ vẽ lại màn hình)'],
             136: ['Điều khoản sử dụng (11 điều): mọi tài khoản đọc và bấm Đồng ý khi đăng nhập; Quản trị xem ai đã đồng ý', 'Tài khoản do Admin tạo hoặc được cấp lại mật khẩu phải đổi mật khẩu riêng ngay khi đăng nhập (mật khẩu mã hóa, Admin không xem được)', 'Kế toán: Nhật ký sửa / xóa hóa đơn và kho ở tab Tổng bán, Tổng xuất'],
             135: ['Bấm chữ i cạnh dòng Developer: Nhat Nguyen để xem Thông báo bản quyền & bảo mật – app chỉ dùng nội bộ, nghiêm cấm gửi link / tài khoản / dữ liệu ra ngoài công ty'],
             134: ['Tài khoản Kế toán: thêm tab Tồn kho (Tồn đầu, Nhập, Bán, Trả kho, Điều chỉnh, TỔNG TỒN theo khoảng ngày, chia danh mục) + nút Xuất tồn Excel và Phiếu kiểm kho A4', 'Kế toán: tab Cài đặt – chế độ hiển thị Sáng / Vàng / Tối, đổi tên hiển thị (Admin nhận thông báo)'],
