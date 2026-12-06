@@ -2597,6 +2597,7 @@
                 <div class="w-10 h-1.5 rounded-full bg-theme-border mx-auto mb-3"></div>
                 <button onclick="document.getElementById('more-sheet').remove(); preList()" class="w-full h-14 px-4 rounded-2xl flex items-center gap-3 text-sm font-semibold text-left"><i class="fa-solid fa-clipboard-list w-5 text-center text-amber-500"></i><span class="flex-1">Đơn đặt hàng (${preOpenList().length})</span>${preDueList().length ? `<span class="px-2 rounded-full bg-rose-500 text-white text-[11px]">${preDueList().length}</span>` : ''}</button>
                 ${moreTabs(isAdmin, p).map(([k, ic, t]) => `<button onclick="document.getElementById('more-sheet').remove(); currentTab='${k}'; render(); window.scrollTo(0,0)" class="w-full h-14 px-4 rounded-2xl flex items-center gap-3 text-sm font-semibold text-left ${currentTab === k ? 'bg-theme-input text-amber-500' : ''}"><i class="fa-solid ${ic} w-5 text-center text-amber-500"></i><span class="flex-1">${t}</span>${k === 'admin' && pend > 0 ? `<span class="px-2 rounded-full bg-rose-500 text-white text-[11px]">${pend}</span>` : ''}</button>`).join('')}
+                <a href="huong-dan.html" class="w-full h-14 px-4 rounded-2xl flex items-center gap-3 text-sm font-semibold text-left no-underline text-theme-text"><i class="fa-solid fa-book-open w-5 text-amber-500"></i>Hướng dẫn sử dụng <span class="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">Mới</span></a>
             </div>`;
         }
 
@@ -4935,6 +4936,7 @@
             const u = getCurrentUser(), btn = (m, ic, t) => `<button onclick="setTheme('${m}')" class="h-14 px-4 rounded-2xl border text-sm font-bold flex items-center justify-center gap-2 ${currentTheme === m ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic}"></i>${t}</button>`;
             const lm = ktLayoutMode(), lbtn = (m, ic, t, d) => `<button onclick="ktSetLayout('${m}')" class="p-4 rounded-2xl border text-left flex items-center gap-3 ${lm === m ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic} text-2xl ${lm === m ? 'text-amber-500' : 'opacity-60'}"></i><span><b class="block text-sm">${t}</b><span class="text-[11px] opacity-70">${d}</span></span></button>`;
             return `<div class="space-y-4 max-w-2xl">
+                <a href="huong-dan.html#ke-toan" class="block bg-theme-card border border-amber-500/40 rounded-3xl p-4 no-underline text-theme-text"><div class="font-bold"><i class="fa-solid fa-book-open text-amber-500 mr-2"></i>Hướng dẫn sử dụng ›</div><div class="text-xs opacity-70 mt-1">Cách dùng app có hình ảnh minh họa, có phần riêng cho Kế toán.</div></a>
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-4 space-y-3"><div class="font-bold"><i class="fa-solid fa-display text-amber-500 mr-2"></i>Bố cục</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${lbtn('phone', 'fa-mobile-screen', 'Chế độ Điện thoại', 'Menu dưới đáy, thẻ to dễ bấm')}${lbtn('pc', 'fa-desktop', 'Chế độ Máy tính (PC)', 'Menu dọc bên trái, bảng rộng, biểu đồ')}</div>
                     <div class="text-[11px] opacity-60">Mỗi máy nhớ lựa chọn riêng.</div></div>
@@ -5084,8 +5086,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 140;
+        const APP_VER = 141;
         const APP_NOTES = {
+            141: ['Hướng dẫn sử dụng có hình ảnh: menu Thêm → Hướng dẫn sử dụng (12 phần: cài app, Hôm nay, Điểm bán, Bán hàng, Bản đồ, Kho, Báo cáo, Nộp tiền, Đặt hàng, Đồng bộ, Kế toán, Hỏi đáp); có tìm kiếm, mục lục, In / PDF, đọc được khi mất mạng'],
             140: ['Báo cáo khoảng ngày → bảng Tồn đầu | Nhập | Bán | Trả kho | Tồn cuối: chọn Mẫu sản phẩm (gộp mọi màu, ví dụ Đồng hồ Picom P60) hoặc Gộp theo mẫu toàn kho; bấm số Tổng nhập / Tổng bán / Trả kho / Tồn cuối xem lịch sử theo dõi (tồn chạy, bấm đơn mở bill)'],
             139: ['Kế toán gọn còn 4 mục: Chờ xử lý (bill bán + phiếu xuất, có thẻ tóm tắt hôm nay) · Báo cáo (bán + xuất chung 1 bộ lọc, có Chênh lệch) · Tồn kho · Cài đặt', 'Trung tâm thông báo mới: việc cần làm + lịch sử cập nhật dạng dòng thời gian', 'Phiên bản & cập nhật chuyển vào Cài đặt'],
             138: ['Kế toán: giao diện mới sang trọng hơn – 2 bố cục Chế độ Điện thoại (menu dưới đáy) và Chế độ Máy tính (menu dọc bên trái), chọn trong Cài đặt', 'Kế toán: chuông thông báo cập nhật ứng dụng + việc đang chờ; bấm chip phiên bản xem chi tiết bản cập nhật', 'Thanh báo có bản mới hiện tên phiên bản (v2.x) thay vì số build'],

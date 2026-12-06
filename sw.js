@@ -5,6 +5,7 @@
    - KHÔNG lưu dữ liệu đồng bộ (Google Apps Script) và ảnh bản đồ nền. */
 const SW_VER = 'hd-sw-70';
 const PAGE_CACHE = 'hd-page-v1';
+const GUIDE_CACHE = 'hd-guide-v1';   // v2.8: trang Hướng dẫn sử dụng + ảnh (đọc được khi mất mạng)
 const LIB_CACHE = 'hd-lib-' + SW_VER;
 const LIBS = [
   'https://cdn.tailwindcss.com/3.4.17',
@@ -43,7 +44,7 @@ self.addEventListener('install', ev => {
 
 self.addEventListener('activate', ev => {
   ev.waitUntil((async () => {
-    const keep = new Set([PAGE_CACHE, LIB_CACHE]);
+    const keep = new Set([PAGE_CACHE, LIB_CACHE, GUIDE_CACHE]);
     for (const k of await caches.keys()) if (k.startsWith('hd-') && !keep.has(k)) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -77,11 +78,26 @@ async function pageResponse(req) {
   return net;   // chưa từng lưu: đành chờ mạng
 }
 
+async function guideResponse(req) {   // mạng trước (tối đa 6 giây), mất mạng thì mở bản đã lưu
+  const c = await caches.open(GUIDE_CACHE), key = req.url.split('#')[0].split('?')[0];
+  try {
+    const r = await Promise.race([fetch(req, { cache: 'no-store' }), new Promise(res => setTimeout(() => res(null), 6000))]);
+    if (r && r.ok) { c.put(key, r.clone()).catch(() => {}); return r; }
+  } catch (e) {}
+  return (await c.match(key)) || fetch(req);
+}
+
 self.addEventListener('fetch', ev => {
   const req = ev.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return;   // dữ liệu đồng bộ: luôn đi mạng
+  if (url.origin === self.location.origin && /\/huong-dan(\.html|\/)/.test(url.pathname)) {   // v2.8: trang hướng dẫn riêng, không đè lên trang app
+    ev.respondWith(req.mode === 'navigate' ? guideResponse(req) : (async () => {
+      const c = await caches.open(GUIDE_CACHE), hit = await c.match(req.url); if (hit) return hit;
+      const r = await fetch(req); if (r && r.ok) c.put(req.url, r.clone()).catch(() => {}); return r; })());
+    return;
+  }
   if (req.mode === 'navigate' && url.origin === self.location.origin) { ev.respondWith(pageResponse(req)); return; }
   if (LIB_HOSTS.includes(url.hostname)) {
     ev.respondWith((async () => {

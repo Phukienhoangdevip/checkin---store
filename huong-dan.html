@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<title>Hướng dẫn sử dụng · Phụ Kiện Hoàng Đế</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#0b1120;--card:#111827;--card2:#0f172a;--line:#1f2937;--text:#e5e7eb;--sub:#94a3b8;--gold:#f59e0b;--gold2:#fbbf24;--ok:#10b981;--sky:#38bdf8;--rose:#fb7185;--violet:#a78bfa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--gold2)}
+.top{position:sticky;top:0;z-index:20;background:rgba(11,17,32,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.top .row{max-width:1040px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.back{flex:none;height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700;font-size:14px;cursor:pointer}
+.logo{flex:none;width:38px;height:38px;border-radius:11px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;color:#111827;font-size:15px}
+.ttl{min-width:0;flex:1}.ttl b{display:block;font-size:15px;line-height:1.2}.ttl span{display:block;font-size:12px;color:var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prt{flex:none;height:38px;padding:0 12px;border-radius:12px;border:0;background:var(--gold);color:#111827;font-weight:800;font-size:13px;cursor:pointer}
+.search{max-width:1040px;margin:10px auto 0;position:relative}
+.search input{width:100%;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 14px 0 38px;font-size:15px;outline:none}
+.search input:focus{border-color:var(--gold)}
+.search:before{content:"";position:absolute;left:14px;top:13px;width:11px;height:11px;border:2px solid var(--sub);border-radius:50%}
+.search:after{content:"";position:absolute;left:25px;top:25px;width:6px;height:2px;background:var(--sub);transform:rotate(45deg)}
+.toc{max-width:1040px;margin:8px auto 0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.toc::-webkit-scrollbar{display:none}
+.toc a{flex:none;text-decoration:none;color:var(--text);font-size:12.5px;font-weight:700;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 11px;white-space:nowrap}
+.toc a.on{background:var(--gold);color:#111827;border-color:var(--gold)}
+main{max-width:1040px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+.hero{border:1px solid rgba(245,158,11,.35);background:radial-gradient(120% 140% at 100% 0,rgba(245,158,11,.22),transparent 55%),var(--card);border-radius:22px;padding:22px 20px;margin-bottom:18px}
+.hero small{color:var(--gold2);font-weight:800;letter-spacing:.14em;font-size:11px}
+.hero h1{margin:4px 0 6px;font-size:26px;line-height:1.2}
+.hero p{margin:0;color:var(--sub)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+.chips a{display:flex;gap:8px;align-items:center;text-decoration:none;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 11px;font-size:13.5px;font-weight:700}
+.chips a i{font-style:normal;width:28px;height:28px;flex:none;border-radius:9px;background:rgba(245,158,11,.15);display:flex;align-items:center;justify-content:center}
+section{scroll-margin-top:150px;margin-top:26px}
+section>h2{display:flex;align-items:center;gap:10px;font-size:20px;margin:0 0 4px}
+section>h2 .n{width:32px;height:32px;flex:none;border-radius:10px;background:var(--gold);color:#111827;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900}
+section>p.lead{margin:0 0 12px;color:var(--sub)}
+.step{display:grid;grid-template-columns:1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px;margin-top:12px}
+@media(min-width:760px){.step{grid-template-columns:300px 1fr;padding:18px;gap:22px}.step.rev{grid-template-columns:1fr 300px}.step.rev .phone{order:2}}
+.phone{justify-self:center;width:100%;max-width:290px;border-radius:34px;padding:9px;background:linear-gradient(160deg,#2b3446,#0b0f19);box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.08);position:relative}
+.phone img{display:block;width:100%;height:auto;border-radius:26px;background:#0b1120}
+.txt h3{margin:2px 0 6px;font-size:17px}
+.txt p{margin:6px 0;color:#cbd5e1}
+ol.marks{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+ol.marks li{display:flex;gap:10px;align-items:flex-start;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:9px 11px}
+ol.marks li b.k{flex:none;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#111827;display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:900;border:2px solid #111827;box-shadow:0 0 0 2px var(--gold)}
+ol.marks li span{min-width:0}
+.tip,.warn,.note{border-radius:14px;padding:10px 12px;margin-top:10px;font-size:14px}
+.tip{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.35)}
+.warn{background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.4)}
+.note{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35)}
+.tip b,.warn b,.note b{color:#fff}
+kbd{display:inline-block;border:1px solid var(--line);background:var(--card2);border-radius:7px;padding:0 6px;font:600 13px/1.6 inherit;color:var(--gold2)}
+/* mô phỏng */
+.mock{justify-self:center;width:100%;max-width:290px;border-radius:26px;border:1px solid var(--line);background:#0d1526;overflow:hidden}
+.ios{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin-top:10px}
+.ios div{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center;font-size:13px}
+.ios .ic{width:46px;height:46px;border-radius:13px;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font-size:22px;background:#1e293b}
+.map{position:relative;height:360px;background:#e9e3d2;background-image:linear-gradient(28deg,transparent 47%,#f7b6a3 47%,#f7b6a3 50%,transparent 50%),linear-gradient(-62deg,transparent 60%,#f4c27a 60%,#f4c27a 62.5%,transparent 62.5%),linear-gradient(95deg,transparent 30%,#cfd8c4 30%,#cfd8c4 31.5%,transparent 31.5%),radial-gradient(circle at 75% 80%,#b9d7ea 0 16%,transparent 16.5%)}
+.clu{position:absolute;width:46px;height:46px;border-radius:50%;background:#475569;color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.clu small{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);background:#fff;color:#0f172a;font-size:11px;font-weight:800;border-radius:9px;padding:0 6px;white-space:nowrap}
+.dot{position:absolute;width:16px;height:16px;border-radius:50%;background:#f59e0b;border:2px solid #fff}
+.pop{position:absolute;left:14px;right:14px;top:14px;background:#fff;color:#0f172a;border-radius:14px;padding:10px 12px;font-size:12px;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.pop .car{margin:5px 0;background:#eff6ff;color:#1d4ed8;font-weight:800;border-radius:8px;padding:4px 8px}
+.pop .r{display:flex;justify-content:space-between;border-bottom:1px dashed #e2e8f0;padding:3px 0}
+.pop .g{color:#059669;font-weight:800}
+.pop .btn{margin-top:6px;background:#f59e0b;border-radius:8px;text-align:center;font-weight:800;padding:6px}
+.badge{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--gold);color:#111827;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid #111827;z-index:3}
+.faq details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:8px}
+.faq summary{cursor:pointer;font-weight:800;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:before{content:"＋ ";color:var(--gold)}
+.faq details[open] summary:before{content:"－ "}
+.faq p{margin:8px 0 0;color:#cbd5e1}
+mark{background:rgba(245,158,11,.45);color:#fff;border-radius:3px;padding:0 1px}
+.empty{display:none;text-align:center;color:var(--sub);padding:30px 10px}
+footer{max-width:1040px;margin:26px auto 0;color:var(--sub);font-size:12.5px;text-align:center;border-top:1px solid var(--line);padding-top:14px}
+.hide{display:none!important}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  :root{--bg:#fff;--card:#fff;--card2:#f8fafc;--line:#cbd5e1;--text:#0f172a;--sub:#475569}
+  body{background:#fff;color:#0f172a;font-size:12.5px}
+  .top{position:static;background:#fff;border:0;padding:0}.back,.prt,.search,.toc{display:none!important}
+  .hero{background:#fff;border:2px solid #f59e0b}
+  .txt p,.faq p{color:#1f2937}.tip b,.warn b,.note b{color:#0f172a}
+  .step{break-inside:avoid;grid-template-columns:200px 1fr!important;gap:16px;padding:12px}
+  .step.rev .phone,.step.rev .mock{order:0}
+  .phone{max-width:200px;box-shadow:none}
+  section{break-before:auto}.faq details{break-inside:avoid}
+  .faq details:not([open]) p{display:block}
+  @page{size:A4;margin:12mm}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <button class="back" onclick="goBack()" aria-label="Quay lại app">← App</button>
+    <div class="logo">HĐ</div>
+    <div class="ttl"><b>Hướng dẫn sử dụng</b><span>Quản lý Thị trường &amp; Sales · v2.8</span></div>
+    <button class="prt" onclick="window.print()">In / PDF</button>
+  </div>
+  <div class="search"><input id="q" type="search" placeholder="Tìm trong hướng dẫn… (ví dụ: trả kho, nộp tiền)" oninput="doSearch(this.value)" autocomplete="off"></div>
+  <nav class="toc" id="toc">
+    <a href="#bat-dau">1 · Bắt đầu</a><a href="#hom-nay">2 · Hôm nay</a><a href="#diem-ban">3 · Điểm bán</a><a href="#ban-hang">4 · Bán hàng</a><a href="#ban-do">5 · Bản đồ</a><a href="#kho">6 · Kho</a><a href="#bao-cao">7 · Báo cáo</a><a href="#nop-tien">8 · Nộp tiền</a><a href="#dat-hang">9 · Đặt hàng</a><a href="#dong-bo">10 · Đồng bộ</a><a href="#ke-toan">11 · Kế toán</a><a href="#hoi-dap">12 · Hỏi đáp</a>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="hero" data-s>
+    <small>PHỤ KIỆN HOÀNG ĐẾ</small>
+    <h1>Hướng dẫn sử dụng app Thị trường &amp; Sales</h1>
+    <p>Từ lúc cài app, đi thị trường, check-in, bán hàng, quản lý kho đến báo cáo và nộp tiền công ty. Số trên ảnh <b style="color:var(--gold2)">①②③</b> tương ứng với từng bước bên cạnh. Ảnh minh họa dùng <b>dữ liệu mẫu</b> (tên tiệm, số điện thoại, số tiền đều là giả).</p>
+    <div class="chips">
+      <a href="#bat-dau"><i>📲</i>Cài app &amp; đăng nhập</a>
+      <a href="#diem-ban"><i>📍</i>Tạo điểm bán GPS</a>
+      <a href="#ban-hang"><i>🛒</i>Bán hàng &amp; bill</a>
+      <a href="#kho"><i>📦</i>Kho &amp; kiểm kho A4</a>
+      <a href="#bao-cao"><i>📊</i>Báo cáo &amp; Excel</a>
+      <a href="#nop-tien"><i>💵</i>Nộp tiền công ty</a>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <section id="bat-dau" data-s>
+    <h2><span class="n">1</span>Bắt đầu: cài app lên iPhone</h2>
+    <p class="lead">Làm 1 lần trên mỗi máy. Sau khi cài, app mở toàn màn hình như app thật và tự cập nhật bản mới.</p>
+    <div class="step rev" data-s>
+      <div class="txt">
+        <h3>Thêm app vào màn hình chính</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Mở <b>Safari</b> (không dùng Chrome/Zalo), vào địa chỉ app công ty gửi.</span></li>
+          <li><b class="k">2</b><span>Bấm nút <b>Chia sẻ</b> <kbd>⬆︎</kbd> ở thanh dưới Safari.</span></li>
+          <li><b class="k">3</b><span>Chọn <b>Thêm vào MH chính</b> → <b>Thêm</b>. Biểu tượng vương miện vàng <b>Hoàng Đế</b> xuất hiện trên màn hình.</span></li>
+          <li><b class="k">4</b><span>Luôn mở app từ biểu tượng này. Lần đầu nhập <b>mã kết nối</b> do quản trị viên cấp (xem phần <a href="#dong-bo">Đồng bộ</a>).</span></li>
+        </ol>
+        <div class="warn"><b>Không chia sẻ mã kết nối</b> qua tin nhắn nhóm. Ai có mã là xem được dữ liệu khách hàng. Lộ mã → báo quản trị viên đổi mã mới.</div>
+      </div>
+      <div class="mock" style="padding:16px">
+        <div style="text-align:center;font-weight:800;margin-bottom:6px">Safari trên iPhone</div>
+        <div class="ios">
+          <div><div class="ic">🧭</div>① Mở Safari</div>
+          <div><div class="ic">⬆︎</div>② Chia sẻ</div>
+          <div><div class="ic">➕</div>③ Thêm vào MH chính</div>
+        </div>
+        <div style="margin-top:14px;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px">
+          <div style="width:52px;height:52px;border-radius:14px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:26px">♛</div>
+          <div><b>Hoàng Đế</b><div style="font-size:12px;color:var(--sub)">Biểu tượng trên màn hình chính</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/a02_terms.jpg" alt="Màn hình Điều khoản sử dụng"></div>
+      <div class="txt">
+        <h3>Đọc và đồng ý Điều khoản sử dụng</h3>
+        <p>Lần đầu đăng nhập (hoặc khi điều khoản thay đổi), app hiện màn hình Điều khoản.</p>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Đọc hết các điều, rồi tích ô <b>Tôi đã đọc, hiểu và đồng ý…</b></span></li>
+          <li><b class="k">2</b><span>Bấm <b>Tôi đã đọc và đồng ý</b> để vào app. Bấm <b>Đăng xuất</b> nếu không đồng ý.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="hom-nay" data-s>
+    <h2><span class="n">2</span>Màn hình Hôm nay</h2>
+    <p class="lead">Mở app là thấy ngay việc cần làm trong ngày và tiền phải nộp.</p>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/b01_today.jpg" alt="Màn hình Hôm nay"></div>
+      <div class="txt">
+        <h3>Tổng quan trong ngày</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Lộ trình hôm nay</b>: các tiệm cần ghé theo Lịch ghé thăm, thanh tiến độ và nút <b>Tiếp tục hành trình</b>.</span></li>
+          <li><b class="k">2</b><span><b>Doanh thu hôm nay</b> (Net = thực thu), so với hôm qua, hôm qua và cả tháng. Các nút Tháng này / Tháng trước / Tùy chỉnh để xem kỳ khác.</span></li>
+          <li><b class="k">3</b><span><b>Chốt nộp tiền</b>: khi nộp tiền mặt cho công ty (xem <a href="#nop-tien">phần 8</a>).</span></li>
+          <li><b class="k">4</b><span>Thanh menu: <b>Hôm nay · Điểm bán · Bản đồ · Kho · Thêm</b>.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/b02_today2.jpg" alt="Phần dưới màn hình Hôm nay"></div>
+      <div class="txt">
+        <h3>Tiền mặt &amp; số liệu nhanh</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Ô <b>Tiền mặt phải nộp công ty</b>: cộng dồn mọi đơn tiền mặt chưa nộp. Bấm vào để xem <b>Lịch sử nộp tiền</b>.</span></li>
+          <li><b class="k">2</b><span>Ba ô <b>Thêm mới · Đã check-in · Đã bán hàng</b> của hôm nay.</span></li>
+          <li><b class="k">3</b><span><b>Báo cáo ngày</b>: tạo báo cáo trong ngày để gửi Zalo (xem <a href="#bao-cao">phần 7</a>).</span></li>
+        </ol>
+        <div class="tip"><b>Mẹo:</b> chỉ đơn <b>Tiền mặt</b> mới phải nộp. Đơn <b>Chuyển khoản</b> đã vào tài khoản công ty nên không tính.</div>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/b03_more.jpg" alt="Menu Thêm"></div>
+      <div class="txt">
+        <h3>Menu Thêm</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Đơn đặt hàng</b>, trả hàng hẹn.</span></li>
+          <li><b class="k">2</b><span><b>Báo cáo &amp; Lịch sử</b>: xem lại mọi ngày, báo cáo khoảng ngày.</span></li>
+          <li><b class="k">3</b><span><b>Cài đặt chung</b>: đồng bộ, vị trí công ty, sao lưu. Cuối menu có <b>📘 Hướng dẫn sử dụng</b> (trang này).</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="diem-ban" data-s>
+    <h2><span class="n">3</span>Điểm bán: tạo tiệm, check-in</h2>
+    <p class="lead">Danh sách tiệm, tìm kiếm, sắp theo khoảng cách và lịch ghé thăm.</p>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/c01_stores.jpg" alt="Tab Điểm bán"></div>
+      <div class="txt">
+        <h3>Tab Điểm bán</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Thêm điểm bán</b>: tạo tiệm mới.</span></li>
+          <li><b class="k">2</b><span>Ô tìm: gõ tên tiệm, tên chủ, số điện thoại hoặc <b>#mã</b>.</span></li>
+          <li><b class="k">3</b><span><b>Lịch ghé thăm</b>: app tự chia vòng ghé các tiệm theo ngày.</span></li>
+          <li><b class="k">4</b><span>Sắp xếp: <b>Theo lộ trình hôm nay · Gần tôi · Tên A–Z</b>.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/c03_add.jpg" alt="Thêm điểm bán"></div>
+      <div class="txt">
+        <h3>Tạo điểm bán lấy GPS 1 chạm</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Lấy GPS tại chỗ</b>: đứng ngay cửa tiệm, bấm 1 lần là app lấy tọa độ thật. Điền tên tiệm, chủ, số điện thoại, chụp ảnh biển hiệu.</span></li>
+          <li><b class="k">2</b><span><b>Nhập tay (Admin)</b>: thêm tiệm từ xa bằng địa chỉ hoặc tọa độ.</span></li>
+        </ol>
+        <div class="tip"><b>Tiệm vừa tạo</b> tự tính là đã ghé hôm nay, không cần check-in lại.</div>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/c02_card.jpg" alt="Thẻ cửa hàng"></div>
+      <div class="txt">
+        <h3>Thẻ cửa hàng</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Mua gần nhất · Đơn lớn nhất · Đã ghé</b>. Bấm ô Mua gần nhất / Đơn lớn nhất để xem <b>toàn bộ lịch sử mua hàng</b>.</span></li>
+          <li><b class="k">2</b><span><b>Cách bạn</b>: khoảng cách GPS hiện tại. Đủ gần thì hiện <b>Đủ điều kiện check-in</b>.</span></li>
+          <li><b class="k">3</b><span><b>Check-in ảnh</b>: chụp ảnh tại tiệm để ghi nhận đã ghé.</span></li>
+          <li><b class="k">4</b><span><b>Bán hàng</b>: lên đơn cho tiệm (xem <a href="#ban-hang">phần 4</a>).</span></li>
+          <li><b class="k">5</b><span>Hàng nút phụ: Đặt hàng · Đẩy mạnh · Bảo hành · So doanh thu · <b>Chỉ đường</b> (mở Google Maps).</span></li>
+        </ol>
+        <div class="note"><b>Check-in bị khóa?</b> Bạn đang ở quá xa tiệm. Đến gần cửa tiệm và bật định vị chính xác cho Safari.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="ban-hang" data-s>
+    <h2><span class="n">4</span>Bán hàng, bill &amp; lịch sử mua</h2>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/c04_sale.jpg" alt="Lên đơn"></div>
+      <div class="txt">
+        <h3>Lên đơn cho tiệm</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Chọn sản phẩm</b> từ bảng tổng, nhập số lượng (giá lấy sẵn, sửa được).</span></li>
+          <li><b class="k">2</b><span><b>Chụp ảnh sản phẩm bán</b> (tối đa 3 ảnh) làm bằng chứng.</span></li>
+          <li><b class="k">3</b><span><b>Chiết khấu đơn hàng</b>: theo % hoặc số tiền VNĐ.</span></li>
+          <li><b class="k">4</b><span><b>Hình thức thanh toán</b> (bắt buộc): Tiền mặt hoặc Chuyển khoản. Tích <b>Xuất VAT</b> nếu khách lấy hóa đơn.</span></li>
+        </ol>
+        <div class="tip">Bán xong, kho <b>tự trừ</b> số lượng và tiệm được tính là đã ghé.</div>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/c05_bill.jpg" alt="Bill"></div>
+      <div class="txt">
+        <h3>Bill gửi khách</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Tổng thanh toán</b> sau chiết khấu.</span></li>
+          <li><b class="k">2</b><span><b>Tải ảnh JPG</b> về máy.</span></li>
+          <li><b class="k">3</b><span><b>Gửi ảnh sang Zalo</b> cho khách hoặc nhóm công ty.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/c06_buyhist.jpg" alt="Lịch sử mua hàng"></div>
+      <div class="txt">
+        <h3>Lịch sử mua hàng của 1 tiệm</h3>
+        <p>Bấm ô <b>Đơn lớn nhất</b> hoặc <b>Mua gần nhất</b> trên thẻ cửa hàng.</p>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Tổng đã mua</b>, trung bình mỗi đơn.</span></li>
+          <li><b class="k">2</b><span><b>👑 Đơn lớn nhất</b> và lần mua gần nhất.</span></li>
+          <li><b class="k">3</b><span>Danh sách đơn theo tháng. <b>Bấm vào đơn</b> để mở bill chi tiết.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="ban-do" data-s>
+    <h2><span class="n">5</span>Bản đồ &amp; lịch ghé thăm</h2>
+    <div class="step rev" data-s>
+      <div class="mock">
+        <div class="map">
+          <div class="pop"><b>Cụm 3 – Lê Lợi</b><div style="color:#475569">Đã đi 1/4 tiệm</div>
+            <div class="car">🚗 Cách anh 4,2 km đường ô tô</div>
+            <div class="r"><span class="g">✅ Minh Anh Mobile · 775.000 đ</span><span>4,1 km</span></div>
+            <div class="r"><span>⚪ Hải Long Store</span><span>4,4 km</span></div>
+            <div class="r"><span>⚪ Bảo Châu Phụ Kiện</span><span>4,6 km</span></div>
+            <div class="btn">Chọn 3 tiệm chưa đi</div></div>
+          <div class="clu" style="left:46%;top:250px">3<small>1/4</small></div>
+          <div class="clu" style="left:16%;top:300px;background:#64748b">5<small>0/5</small></div>
+          <div class="clu" style="left:76%;top:235px;background:#64748b">2<small>0/2</small></div>
+          <div class="dot" style="left:38%;top:262px"></div><div class="dot" style="left:60%;top:268px"></div>
+          <div class="badge" style="left:58%;top:232px">1</div>
+          <div class="badge" style="right:22px;top:66px">2</div>
+          <div class="badge" style="left:8px;top:110px">3</div>
+          <div class="badge" style="left:8px;top:200px">4</div>
+        </div>
+        <div style="padding:8px 12px;font-size:12px;color:var(--sub)">Hình minh họa</div>
+      </div>
+      <div class="txt">
+        <h3>Bản đồ cụm tiệm</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Mỗi vòng tròn là một <b>cụm tiệm gần nhau</b>, số dưới là số tiệm đã đi / tổng. Bấm vào cụm để mở bảng.</span></li>
+          <li><b class="k">2</b><span><b>Quãng đường ô tô</b> từ chỗ đang đứng tới cụm và tới từng tiệm.</span></li>
+          <li><b class="k">3</b><span>Tiệm <b style="color:#34d399">chữ xanh</b> = đã có đơn (kèm số tiền đơn gần nhất). <b>Bấm vào tiệm</b> để xem thông tin ngay trong bảng, bấm ✕ để đóng.</span></li>
+          <li><b class="k">4</b><span><b>Chọn … tiệm chưa đi</b> để đưa vào tuyến hôm nay. Nút <b>Trở về công ty</b> dẫn đường về.</span></li>
+        </ol>
+        <div class="note">Mở bảng cụm thì nút +/− và khung chọn nền bản đồ tạm ẩn cho đỡ che.</div>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/g01_visit.jpg" alt="Lịch ghé thăm"></div>
+      <div class="txt">
+        <h3>Lịch ghé thăm</h3>
+        <p>App xếp các tiệm theo cụm, ghép thành từng ngày đi (tối đa khoảng 30 tiệm/ngày) để ghé đủ cả vòng.</p>
+        <ol class="marks"><li><b class="k">1</b><span><b>Tạo lịch ghé thăm</b>. Cần đặt <b>vị trí công ty</b> trong Cài đặt trước để app tính tuyến đi – về.</span></li></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section id="kho" data-s>
+    <h2><span class="n">6</span>Kho: nhập, trả, kiểm kho A4</h2>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/d01_kho.jpg" alt="Tab Kho"></div>
+      <div class="txt">
+        <h3>Tab Kho</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Nhập hàng</b>: nhập từng sản phẩm hoặc thêm sản phẩm mới.</span></li>
+          <li><b class="k">2</b><span><b>Nhập nhanh (file / ảnh)</b>: đọc phiếu xuất PDF / Excel của công ty để nhập hàng loạt.</span></li>
+          <li><b class="k">3</b><span><b>Trả hàng về kho</b>: trả hàng còn dư về công ty.</span></li>
+          <li><b class="k">4</b><span><b>Phiếu kiểm kho A4</b>: in hoặc gửi kế toán.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/d02_import.jpg" alt="Nhập hàng"></div>
+      <div class="txt">
+        <h3>Nhập hàng vào kho</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Nhập thủ công sản phẩm mới</b>: tên, nhóm, giá, số lượng, ảnh.</span></li>
+          <li><b class="k">2</b><span>Hoặc tìm sản phẩm có sẵn, bấm <b>+Nhập</b> và điền số lượng.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/d03_return.jpg" alt="Trả hàng về kho"></div>
+      <div class="txt">
+        <h3>Trả hàng về kho công ty</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Chọn tất cả</b> để trả hết, hoặc chọn từng mã.</span></li>
+          <li><b class="k">2</b><span>Nút <b>Tất cả</b> ở từng dòng: trả hết số đang tồn của mã đó, hoặc gõ số lượng vào ô SL.</span></li>
+          <li><b class="k">3</b><span>Điền người nhận rồi bấm <b>Xác nhận trả hàng về kho</b>. Kho tự trừ.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/d04_ks.jpg" alt="Phiếu kiểm kho A4"></div>
+      <div class="txt">
+        <h3>Phiếu kiểm kho A4</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Chọn kỳ: <b>Hôm nay · Hôm qua · Tháng này · Tháng trước</b> hoặc tự chọn Từ ngày – Đến ngày.</span></li>
+          <li><b class="k">2</b><span><b>Xuất phiếu</b>: bảng chia theo danh mục (Sạc dự phòng, Cáp sạc, Tai nghe…), có Tồn đầu · Nhập · Xuất · Trả · Còn lại, cột <b>Thực tế / Chênh lệch</b> để ghi tay và 3 ô ký.</span></li>
+          <li><b class="k">3</b><span><b>In ngay</b> ra giấy A4.</span></li>
+          <li><b class="k">4</b><span><b>Gửi kế toán</b>: chia sẻ file PDF qua Zalo, kế toán mở là in được.</span></li>
+        </ol>
+        <div class="tip">Chọn ngày cuối là <b>hôm nay</b> thì cột <b>Còn lại</b> đúng bằng tồn kho hiện tại.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section id="bao-cao" data-s>
+    <h2><span class="n">7</span>Báo cáo &amp; lịch sử</h2>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/e01_history.jpg" alt="Báo cáo & Lịch sử"></div>
+      <div class="txt">
+        <h3>Báo cáo &amp; Lịch sử (menu Thêm)</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Chọn <b>một ngày</b> rồi bấm <b>Xem báo cáo</b>: ra đúng mẫu <b>Báo cáo trong ngày</b> của ngày đó.</span></li>
+          <li><b class="k">2</b><span><b>Báo cáo khoảng ngày</b>: tổng hợp nhiều ngày (tuần, tháng…).</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/e02_report_day.jpg" alt="Báo cáo trong ngày"></div>
+      <div class="txt">
+        <h3>Gửi và lưu báo cáo</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Gửi ảnh qua Zalo</b>: gửi cả bộ trang báo cáo.</span></li>
+          <li><b class="k">2</b><span><b>Tải ảnh JPG</b> về máy.</span></li>
+          <li><b class="k">3</b><span><b>Sao lưu Excel</b>: file Excel đầy đủ dữ liệu, nên làm mỗi ngày.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/e03_span_tbl.jpg" alt="Bảng tồn kho trong báo cáo"></div>
+      <div class="txt">
+        <h3>Bảng Tồn đầu · Nhập · Bán · Trả kho · Tồn cuối</h3>
+        <ol class="marks"><li><b class="k">1</b><span>Ô <b>🔎 Mẫu sản phẩm</b>: chọn một mẫu (ví dụ Đồng hồ Picom P60) để <b>gộp mọi màu</b>, hoặc “Gộp theo mẫu” để xem toàn kho. Bấm tên sản phẩm để xem đã bán cho tiệm nào.</span></li></ol>
+        <div class="note">Ô chọn mẫu chỉ hiện trên màn hình, ảnh JPG và Excel vẫn đầy đủ.</div>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/e04_kt.jpg" alt="Theo dõi kho theo mẫu"></div>
+      <div class="txt">
+        <h3>Theo dõi kho theo mẫu</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Chọn mẫu sản phẩm. Mỗi màu một dòng.</span></li>
+          <li><b class="k">2</b><span>Dòng <b>TỔNG</b> cộng tất cả màu. <b>Bấm vào bất kỳ con số</b> gạch chân để xem lịch sử.</span></li>
+        </ol>
+      </div>
+    </div>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/e05_kt_hist.jpg" alt="Lịch sử theo dõi"></div>
+      <div class="txt">
+        <h3>Lịch sử theo dõi từng con số</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Tồn đầu kỳ</b>.</span></li>
+          <li><b class="k">2</b><span><b>Tồn cuối kỳ</b>. Bên dưới là từng lần Nhập / Bán / Trả / Điều chỉnh theo thời gian, kèm <b>“còn …”</b> sau mỗi lần. Bấm dòng Bán để mở bill.</span></li>
+        </ol>
+        <div class="tip">Bấm số <b>Nhập / Bán / Trả</b> sẽ có ô đối chiếu <b>“Con số trên bảng” = “Cộng lịch sử” ✓</b>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section id="nop-tien" data-s>
+    <h2><span class="n">8</span>Nộp tiền mặt cho công ty</h2>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/f01_payout.jpg" alt="Chốt nộp tiền"></div>
+      <div class="txt">
+        <h3>Chốt nộp tiền</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Kỳ cần chốt (Từ ngày – Đến ngày).</span></li>
+          <li><b class="k">2</b><span><b>Tổng tiền mặt phải nộp</b>, đã gồm các ngày trước chưa nộp.</span></li>
+          <li><b class="k">3</b><span>Người nhận (bắt buộc), số tiền thực nộp, ghi chú.</span></li>
+          <li><b class="k">4</b><span><b>Xác nhận đã nộp</b>. Các đơn được đánh dấu đã nộp, số phải nộp về 0.</span></li>
+        </ol>
+        <div class="note">Nộp nhầm? Mở lịch sử, bấm <b>Hủy phiếu</b> trong bảng Chốt nộp tiền.</div>
+      </div>
+    </div>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/f02_payhist.jpg" alt="Lịch sử nộp tiền"></div>
+      <div class="txt">
+        <h3>Lịch sử nộp tiền</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span>Tháng này <b>đã nộp</b> bao nhiêu, mấy lần.</span></li>
+          <li><b class="k">2</b><span><b>Đang chưa nộp</b>: số tiền và số đơn.</span></li>
+          <li><b class="k">3</b><span>Danh sách đơn theo ngày, giờ, tiệm, số tiền. Bấm từng lần nộp bên dưới để xem toàn bộ đơn của lần đó.</span></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section id="dat-hang" data-s>
+    <h2><span class="n">9</span>Đặt hàng · trả hàng hẹn · bảo hành</h2>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/g02_prelist.jpg" alt="Đơn đặt hàng"></div>
+      <div class="txt">
+        <h3>Đơn đặt hàng</h3>
+        <p>Khi tiệm đặt hàng chưa có sẵn, bấm <b>Đặt hàng</b> trên thẻ cửa hàng, hẹn ngày giao.</p>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Chưa trả</b>: đơn còn nợ hàng.</span></li>
+          <li><b class="k">2</b><span><b>Sắp tới</b>: đơn hẹn giao trong mấy ngày tới, để chuẩn bị hàng mang theo.</span></li>
+        </ol>
+        <p>Nút <b>Bảo hành</b> trên thẻ cửa hàng: nhận máy bảo hành, theo dõi trạng thái và in phiếu bảo hành.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section id="dong-bo" data-s>
+    <h2><span class="n">10</span>Đồng bộ &amp; sao lưu dữ liệu</h2>
+    <div class="step rev" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/h01_settings.jpg" alt="Cài đặt"></div>
+      <div class="txt">
+        <h3>Cài đặt chung</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Chuẩn hóa địa chỉ</b> Tỉnh – Huyện – Xã cho các tiệm để lọc đúng khu vực.</span></li>
+          <li><b class="k">2</b><span><b>Đồng bộ ngay</b>: đẩy và lấy dữ liệu mới nhất giữa các máy. App cũng tự đồng bộ khi có mạng.</span></li>
+          <li><b class="k">3</b><span><b>Nhập / đổi mã kết nối</b>: mã do quản trị viên cấp, nhập 1 lần trên mỗi máy.</span></li>
+        </ol>
+        <div class="warn"><b>Sao lưu:</b> mỗi ngày bấm <b>Sao lưu Excel</b> (thanh vàng trên cùng app nhắc nếu chưa làm). Mỗi tuần cất 1 file ra máy tính hoặc ổ riêng.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 -->
+  <section id="ke-toan" data-s>
+    <h2><span class="n">11</span>Dành cho Kế toán</h2>
+    <p class="lead">Tài khoản vai trò Kế toán chỉ thấy phần nhận bill, phiếu xuất, báo cáo và tồn kho.</p>
+    <div class="step" data-s>
+      <div class="phone"><img loading="lazy" src="huong-dan/k01_ketoan.jpg" alt="Màn hình Kế toán"></div>
+      <div class="txt">
+        <h3>Chờ xử lý</h3>
+        <ol class="marks">
+          <li><b class="k">1</b><span><b>Bill bán</b>: các bill sales vừa gửi, kiểm tra từng bill.</span></li>
+          <li><b class="k">2</b><span><b>Phiếu xuất</b> kho của công ty.</span></li>
+          <li><b class="k">3</b><span><b>Chuyển tất cả</b> (hoặc từng bill) sang <b>Tổng bán</b> sau khi kiểm tra xong.</span></li>
+          <li><b class="k">4</b><span>Menu Kế toán: <b>Chờ xử lý · Báo cáo · Tồn kho · Cài đặt</b>.</span></li>
+        </ol>
+        <div class="tip">Phiếu kiểm kho A4 do sales gửi qua Zalo: mở file PDF và in, đếm thực tế rồi ghi vào cột <b>Thực tế / Chênh lệch</b>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 -->
+  <section id="hoi-dap" class="faq" data-s>
+    <h2><span class="n">12</span>Hỏi đáp &amp; lỗi thường gặp</h2>
+    <details data-s><summary>Không thấy bản mới / tính năng mới?</summary><p>Vuốt tắt hẳn app (vuốt lên từ đáy, gạt app đi) rồi mở lại. Bản mới tự tải sau 1–2 phút. Phiên bản hiện ở góc trên (ví dụ v2.8).</p></details>
+    <details data-s><summary>Máy khác chưa thấy đơn vừa bán?</summary><p>Kiểm tra máy đã có mạng; vào Cài đặt bấm <b>Đồng bộ ngay</b> trên cả 2 máy. Nút trạng thái ở góc trên màu đỏ ⚠ thường là chưa đồng bộ được, bấm vào để xem lý do.</p></details>
+    <details data-s><summary>GPS sai, khoảng cách lệch nhiều?</summary><p>Cài đặt iPhone → Quyền riêng tư → Dịch vụ định vị → Safari / Hoàng Đế: chọn <b>Khi dùng app</b> và bật <b>Vị trí chính xác</b>. Ra chỗ thoáng, chờ vài giây rồi thử lại.</p></details>
+    <details data-s><summary>Tồn kho bị âm hoặc lệch?</summary><p>Mở báo cáo khoảng ngày → bảng tồn kho → bấm số <b>Tồn cuối</b> của sản phẩm để xem toàn bộ phát sinh và tồn chạy, tìm lần nhập thiếu hoặc bán nhầm. Âm thường do bán trước khi nhập phiếu.</p></details>
+    <details data-s><summary>Quên xuất báo cáo hôm qua?</summary><p>Thêm → Báo cáo &amp; Lịch sử → chọn ngày hôm qua → Xem báo cáo. Báo cáo ra đúng như ngày đó.</p></details>
+    <details data-s><summary>Thanh trắng ở đáy màn hình iPhone?</summary><p>Đó là thanh vuốt của iPhone, không tắt được. App đã chừa chỗ để không che menu.</p></details>
+    <details data-s><summary>Lỡ tay xóa / sửa sai?</summary><p>Báo ngay quản trị viên. Máy chủ giữ bản sao lưu mỗi giờ (24 giờ) và mỗi ngày (14 ngày) để khôi phục.</p></details>
+  </section>
+  <div class="empty" id="empty">Không tìm thấy nội dung phù hợp. Thử từ khác, ví dụ “kho”, “bill”, “GPS”.</div>
+
+  <footer>Phụ Kiện Hoàng Đế · Hướng dẫn sử dụng app Thị trường &amp; Sales · cập nhật v2.8 (06/12/2026)<br>Ảnh minh họa dùng dữ liệu mẫu.</footer>
+</main>
+
+<script>
+function goBack(){ if(document.referrer && history.length>1) history.back(); else location.href='./'; }
+// Mục lục: tô sáng mục đang xem
+(function(){ var links=[].slice.call(document.querySelectorAll('#toc a')), secs=links.map(function(a){return document.querySelector(a.getAttribute('href'));});
+  function on(){ var y=window.scrollY+170, cur=0; secs.forEach(function(s,i){ if(s && s.offsetTop<=y) cur=i; }); links.forEach(function(a,i){ a.classList.toggle('on', i===cur); });
+    var a=links[cur]; if(a && a.scrollIntoView && !window.__tocLock){ var t=document.getElementById('toc'); t.scrollTo({left:a.offsetLeft-t.clientWidth/2+a.clientWidth/2,behavior:'smooth'}); } }
+  window.addEventListener('scroll', function(){ clearTimeout(window.__t); window.__t=setTimeout(on,80); }, {passive:true}); on(); })();
+// Tìm kiếm: ẩn bước không khớp, tô vàng từ khóa
+var ORIG=new Map();
+function norm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d'); }
+function doSearch(q){
+  var k=norm(q.trim()), any=false;
+  document.querySelectorAll('.txt,.faq details,.hero p').forEach(function(el){ if(ORIG.has(el)) el.innerHTML=ORIG.get(el); });
+  document.querySelectorAll('section').forEach(function(sec){
+    var units=sec.querySelectorAll('.step,details'), hit=0;
+    if(!k){ sec.classList.remove('hide'); units.forEach(function(u){u.classList.remove('hide');}); return; }
+    var head=norm(sec.querySelector('h2').textContent).indexOf(k)>=0;
+    units.forEach(function(u){ var ok=head||norm(u.textContent).indexOf(k)>=0; u.classList.toggle('hide',!ok); if(ok){ hit++; if(u.tagName==='DETAILS') u.open=true; mark(u.querySelector('.txt')||u,q.trim()); } });
+    sec.classList.toggle('hide', !hit && !head); if(hit||head) any=true;
+  });
+  document.querySelector('.hero').classList.toggle('hide', !!k);
+  document.getElementById('empty').style.display = (k && !any) ? 'block' : 'none';
+  if(k) window.scrollTo({top:0});
+}
+function mark(el,q){ if(!el||!q) return; if(!ORIG.has(el)) ORIG.set(el, el.innerHTML); var k=norm(q);
+  var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null), nodes=[]; while(w.nextNode()) nodes.push(w.currentNode);
+  nodes.forEach(function(n){ var t=n.nodeValue, nt=norm(t), i=nt.indexOf(k); if(i<0) return; var sp=document.createElement('span');
+    sp.innerHTML=t.slice(0,i).replace(/</g,'&lt;')+'<mark>'+t.slice(i,i+q.length).replace(/</g,'&lt;')+'</mark>'+t.slice(i+q.length).replace(/</g,'&lt;'); n.parentNode.replaceChild(sp,n); }); }
+</script>
+</body>
+</html>
