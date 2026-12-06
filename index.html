@@ -5084,8 +5084,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 139;
+        const APP_VER = 140;
         const APP_NOTES = {
+            140: ['Báo cáo khoảng ngày → bảng Tồn đầu | Nhập | Bán | Trả kho | Tồn cuối: chọn Mẫu sản phẩm (gộp mọi màu, ví dụ Đồng hồ Picom P60) hoặc Gộp theo mẫu toàn kho; bấm số Tổng nhập / Tổng bán / Trả kho / Tồn cuối xem lịch sử theo dõi (tồn chạy, bấm đơn mở bill)'],
             139: ['Kế toán gọn còn 4 mục: Chờ xử lý (bill bán + phiếu xuất, có thẻ tóm tắt hôm nay) · Báo cáo (bán + xuất chung 1 bộ lọc, có Chênh lệch) · Tồn kho · Cài đặt', 'Trung tâm thông báo mới: việc cần làm + lịch sử cập nhật dạng dòng thời gian', 'Phiên bản & cập nhật chuyển vào Cài đặt'],
             138: ['Kế toán: giao diện mới sang trọng hơn – 2 bố cục Chế độ Điện thoại (menu dưới đáy) và Chế độ Máy tính (menu dọc bên trái), chọn trong Cài đặt', 'Kế toán: chuông thông báo cập nhật ứng dụng + việc đang chờ; bấm chip phiên bản xem chi tiết bản cập nhật', 'Thanh báo có bản mới hiện tên phiên bản (v2.x) thay vì số build'],
             137: ['Sửa lỗi: đang đọc Điều khoản bị nhảy lên đầu, đang gõ mật khẩu mới bị xóa (do app tự đồng bộ vẽ lại màn hình)'],
@@ -5742,6 +5743,86 @@
                         ${(idx >= 0 || aidx >= 0) && !rpHist.pick ? `<button onclick="rpHistBill(${idx >= 0 ? idx : aidx}, ${idx < 0})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold whitespace-nowrap"><i class="fa-solid fa-receipt mr-1"></i>Xem bill</button>` : ''}</div></div>`;
                 }).join('') : `<div class="p-6 text-center opacity-70">Chưa bán cho cửa hàng nào ${rpHist.all ? '' : 'trong kỳ này'}.</div>`}</div>`}</div>`;
         }
+        // ===== v2.7 (Bản 140): Theo dõi kho theo MẪU (gộp mọi màu) + bấm từng số xem lịch sử theo dõi =====
+        const KT_COLOR_W = new Set(('đen trắng hồng tím xanh đỏ vàng cam bạc xám ghi nâu be kem gold titan mint navy rose ngọc dương lá đậm nhạt pastel sữa than rêu biển bích lam lục '
+            + 'ruby sapphire cẩm thạch sẫm tươi trong suốt black white pink purple blue red yellow orange silver gray grey green màu').split(' '));
+        const ktIsColor = t => { const w = String(t || '').toLowerCase().normalize('NFC').split(/\s+/).filter(Boolean); return w.length > 0 && w.length <= 4 && w.every(x => KT_COLOR_W.has(x)); };
+        function ktModelOf(n) {
+            let s0 = String(n || '').trim().replace(/\s*(?:\(\s*)?mặc định(?:\s*\))?\s*$/i, '').trim();
+            for (let k = 0; k < 3; k++) { const m = s0.match(/^(.*\S)\s*[\(\[]([^()\[\]]+)[\)\]]\s*$/); if (m && ktIsColor(m[2])) s0 = m[1].trim(); else break; }
+            const m2 = s0.match(/^(.*\S)\s*[-–]\s*([^-–()]+)$/); if (m2 && ktIsColor(m2[2])) s0 = m2[1].trim();
+            return s0 || String(n || '');
+        }
+        function ktRows(D) {   // mọi sản phẩm có phát sinh trong kỳ hoặc còn tồn cuối kỳ
+            const byN = new Map(D.inv.map(x => [x.n, x]));
+            (db.productsMaster || []).forEach(p => { if (!p.name || byN.has(p.name)) return; const c = Number(D.closeOf(p.name)) || 0; if (c) byN.set(p.name, { n: p.name, open: c, imp: 0, sold: 0, ret: 0, adj: 0, stock: c }); });
+            return [...byN.values()];
+        }
+        function ktModels(D) {
+            const M = new Map(); ktRows(D).forEach(r => { const nm = ktModelOf(r.n), k = normTxt(nm); let g = M.get(k); if (!g) M.set(k, g = { k, name: nm, names: [], rows: [] }); g.names.push(r.n); g.rows.push(r); });
+            return [...M.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+        }
+        let KT = { model: '', hist: null };
+        function ktOpen(modelKey) { KT = { model: modelKey || '', hist: null }; let m = document.getElementById('kt-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'kt-modal'; m.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            m.classList.remove('hidden'); ktDraw(); }
+        function ktSum(rows) { const t = { open: 0, imp: 0, sold: 0, ret: 0, adj: 0, stock: 0 }; rows.forEach(r => Object.keys(t).forEach(k => t[k] += Number(r[k]) || 0)); return t; }
+        function ktEvents(names, D) {   // mọi phát sinh kho của các sản phẩm trong kỳ, theo thời gian
+            const RES = prodResolver(), set = new Set(names), E = [], inT = t => { const k = dayKeyOf(t); if (!k) return false; const v = parseDayKey(k); return v >= D.a && v < D.b; };
+            const nm = (raw, pid) => { const p = (pid != null ? db.productsMaster.find(z => String(z.id) === String(pid)) : null) || RES(raw); return p ? p.name : raw; };
+            const uName = u => ((db.users || []).find(x => x.username === u) || {}).fullname || u || '';
+            allImports().filter(i => inT(i.time)).forEach(i => { const n = nm(i.productName); if (set.has(n)) E.push({ k: 'imp', ts: recTs(i) || 0, time: i.time, n, q: Number(i.qty) || 0, who: uName(i.username), txt: 'Nhập kho' + (i.src === 'pdf' ? ' (PDF)' : i.src === 'tay' ? ' (nhập tay)' : '') }); });
+            const SH = db.salesHistory || [], AR = ((db.historyArchive || {}).sales) || [];
+            allSales().filter(h => inT(h.time) && !h.noStock).forEach(h => { const q = {}; saleItemsOf(h).forEach(it => { const n = nm(it.name); if (set.has(n)) q[n] = (q[n] || 0) + (Number(it.q) || 0); });
+                Object.keys(q).forEach(n => { const i1 = SH.indexOf(h), i2 = i1 < 0 ? AR.indexOf(h) : -1; E.push({ k: 'sold', ts: recTs(h) || 0, time: h.time, n, q: q[n], who: h.saleName || uName(h.username), txt: 'Bán cho ' + (stLabelOfRec(h) || h.storeName || ''), bill: i1 >= 0 ? [i1, false] : i2 >= 0 ? [i2, true] : null }); }); });
+            (db.returnHistory || []).filter(h => inT(h.time)).forEach(h => (h.items || []).forEach(it => { const n = nm(it.name, it.productId); if (set.has(n)) E.push({ k: 'ret', ts: recTs(h) || 0, time: h.time, n, q: Number(it.q) || 0, who: uName(h.username), txt: 'Trả kho' + (h.note ? ' · ' + h.note : '') }); }));
+            (db.stockLog || []).filter(l => l.ts >= D.a && l.ts < D.b && STOCK_ADJ_TYPES.includes(l.type)).forEach(l => { const n = nm(l.productName, l.productId); if (set.has(n)) E.push({ k: 'adj', ts: l.ts || 0, time: l.time || '', n, q: Number(l.delta) || 0, who: uName(l.username), txt: ({ reset: 'Đặt lại tồn', delete: 'Xóa', manual: 'Sửa tồn tay', warranty_out: 'Xuất bảo hành' })[l.type] || 'Điều chỉnh' }); });
+            return E.sort((a, b) => a.ts - b.ts);
+        }
+        function ktHist(kind, idx) { KT.hist = { kind, idx }; ktDraw(); const b = document.getElementById('kt-body'); if (b) b.scrollTop = 0; }
+        function ktBill(i, arch) { const bm = document.getElementById('bill-modal'); if (bm) bm.style.zIndex = '80'; viewSavedBill(i, arch); }
+        function ktDraw() {
+            const m = document.getElementById('kt-modal'); if (!m) return;
+            const D = spanData(), mods = ktModels(D), money = v => Number(v || 0).toLocaleString('vi-VN');
+            const cur = KT.model ? mods.find(x => x.k === KT.model) : null;
+            const td = 'px-1 py-2 border border-theme-border text-right whitespace-nowrap';
+            const numBtn = (v, kind, idx, cls) => `<button type="button" onclick="ktHist('${kind}', ${idx})" class="w-full text-right font-bold underline decoration-dotted underline-offset-2 ${cls || ''}">${money(v)}</button>`;
+            // các nhóm dòng: chế độ mẫu → từng màu; chế độ gộp → từng mẫu
+            const lines = cur ? cur.rows.slice().sort((a, b) => a.n.localeCompare(b.n, 'vi')).map(r => ({ label: (r.n.replace(cur.name, '').replace(/^[\s\-–]+/, '').replace(/^\((.*)\)$/, '$1').replace(/\)\s*\(/g, ' · ') || 'Mặc định'), full: r.n, names: [r.n], v: r })) : mods.map(g => ({ label: g.name, names: g.names, v: ktSum(g.rows), mk: g.k, cnt: g.names.length }));
+            const allNames = cur ? cur.names : mods.reduce((a, g) => a.concat(g.names), []), tot = ktSum(cur ? cur.rows : mods.reduce((a, g) => a.concat(g.rows), []));
+            KT.lines = lines; KT.allNames = allNames;
+            const row = (L, i) => `<tr><td class="px-2 py-2 border border-theme-border text-left break-words">${L.mk != null ? `<button type="button" onclick="KT.model='${escHtml(L.mk)}';KT.hist=null;ktDraw()" class="text-left font-semibold text-sky-400">${escHtml(L.label)} <span class="opacity-60 font-normal">(${L.cnt} màu) ›</span></button>` : `<span class="font-semibold">${escHtml(L.label)}</span>`}</td>
+                <td class="${td} opacity-75">${money(L.v.open)}</td><td class="${td}">${numBtn(L.v.imp, 'imp', i, 'text-amber-500')}</td><td class="${td}">${numBtn(L.v.sold, 'sold', i, 'text-emerald-400')}</td><td class="${td}">${numBtn(L.v.ret, 'ret', i, 'text-violet-400')}</td><td class="${td}">${numBtn(L.v.stock, 'all', i, L.v.stock < 0 ? 'text-rose-400' : 'text-sky-400')}</td></tr>`;
+            const selOpts = `<option value="" ${!cur ? 'selected' : ''}>📊 Gộp theo mẫu – toàn kho (${mods.length} mẫu)</option>` + mods.map(g => `<option value="${escHtml(g.k)}" ${cur && cur.k === g.k ? 'selected' : ''}>${escHtml(g.name)} (${g.names.length} màu)</option>`).join('');
+            let histHtml = '';
+            if (KT.hist) {
+                const H = KT.hist, names = H.idx < 0 ? allNames : (lines[H.idx] || {}).names || [], ttl = H.idx < 0 ? (cur ? 'TỔNG ' + cur.name : 'TỔNG toàn kho') : (lines[H.idx].full || lines[H.idx].label);
+                const ev = ktEvents(names, D), list = H.kind === 'all' ? ev : ev.filter(e => e.k === H.kind);
+                const vv = H.idx < 0 ? tot : lines[H.idx].v, KN = { imp: ['📦 Nhập', 'text-amber-500', vv.imp], sold: ['🧾 Bán', 'text-emerald-400', vv.sold], ret: ['↩️ Trả kho', 'text-violet-400', vv.ret], all: ['📋 Toàn bộ phát sinh (tồn chạy)', 'text-sky-400', vv.stock] }[H.kind];
+                let run = Number(vv.open) || 0;
+                const sign = e => e.k === 'imp' ? e.q : e.k === 'adj' ? e.q : -e.q;
+                const tag = { imp: ['Nhập', 'bg-amber-500/15 text-amber-500'], sold: ['Bán', 'bg-emerald-500/15 text-emerald-400'], ret: ['Trả', 'bg-violet-500/15 text-violet-400'], adj: ['Đ.chỉnh', 'bg-slate-500/20'] };
+                const sumList = list.reduce((a, e) => a + e.q, 0);
+                histHtml = `<div class="p-3 rounded-2xl border border-amber-500/50 bg-theme-input/40 space-y-2">
+                    <div class="flex justify-between items-start gap-2"><div class="min-w-0"><b class="${KN[1]}">${KN[0]}</b><div class="opacity-80 break-words">${escHtml(ttl)} · ${escHtml(D.label)}</div></div><button onclick="KT.hist=null;ktDraw()" class="px-2.5 py-1 rounded-lg bg-theme-input border border-theme-border font-bold shrink-0">✕</button></div>
+                    <div class="grid grid-cols-2 gap-2">${H.kind === 'all' ? `<div class="p-2 rounded-xl bg-theme-card border border-theme-border"><div class="opacity-70">Tồn đầu kỳ</div><b>${money(vv.open)}</b></div><div class="p-2 rounded-xl bg-theme-card border border-theme-border"><div class="opacity-70">Tồn cuối kỳ</div><b class="text-sky-400">${money(vv.stock)}</b></div>`
+                        : `<div class="p-2 rounded-xl bg-theme-card border border-theme-border"><div class="opacity-70">Con số trên bảng</div><b class="${KN[1]}">${money(KN[2])}</b></div><div class="p-2 rounded-xl bg-theme-card border border-theme-border"><div class="opacity-70">Cộng lịch sử (${list.length} lần)</div><b class="${sumList === KN[2] ? 'text-emerald-400' : 'text-rose-400'}">${money(sumList)} ${sumList === KN[2] ? '✓' : '≠'}</b></div>`}</div>
+                    <div class="space-y-1.5">${list.length ? list.map(e => { if (H.kind === 'all') run += sign(e);
+                        return `<div ${e.bill ? `onclick="ktBill(${e.bill[0]}, ${e.bill[1]})"` : ''} class="p-2 rounded-xl bg-theme-card border border-theme-border flex items-start gap-2 ${e.bill ? 'cursor-pointer active:opacity-70' : ''}">
+                            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${tag[e.k][1]}">${tag[e.k][0]}</span>
+                            <span class="flex-1 min-w-0"><span class="block font-semibold break-words">${escHtml(e.txt)}</span><span class="block opacity-70 text-[11px]">🕒 ${escHtml(e.time || tsToVN(e.ts))}${e.who ? ' · ' + escHtml(e.who) : ''}${names.length > 1 ? ' · ' + escHtml(e.n) : ''}${e.bill ? ' · <span class="text-sky-400">Xem bill ›</span>' : ''}</span></span>
+                            <span class="text-right whitespace-nowrap"><b>${e.k === 'adj' ? (e.q > 0 ? '+' : '') + money(e.q) : (e.k === 'imp' ? '+' : '−') + money(e.q)}</b>${H.kind === 'all' ? `<span class="block text-[10px] opacity-70">còn ${money(run)}</span>` : ''}</span></div>`; }).join('') : '<div class="p-4 text-center opacity-70">Không có phát sinh trong kỳ.</div>'}</div></div>`;
+            }
+            m.innerHTML = `<div class="bg-theme-card border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col text-theme-text text-xs">
+                <div class="p-4 border-b border-theme-border flex justify-between items-start gap-2"><div class="min-w-0"><b class="text-sm"><i class="fa-solid fa-boxes-stacked text-amber-500 mr-2"></i>Theo dõi kho theo mẫu</b><div class="opacity-70">Kỳ: ${escHtml(D.label)}</div></div><button onclick="document.getElementById('kt-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold shrink-0">Đóng</button></div>
+                <div id="kt-body" class="p-4 overflow-y-auto space-y-3" style="padding-bottom:max(16px, env(safe-area-inset-bottom))">
+                    <select onchange="KT.model=this.value;KT.hist=null;ktDraw()" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-amber-500/50 text-theme-text font-bold text-sm">${selOpts}</select>
+                    ${histHtml}
+                    <div class="overflow-x-auto"><table class="w-full border-collapse text-[11px]" style="table-layout:fixed"><colgroup><col><col style="width:13%"><col style="width:13%"><col style="width:12%"><col style="width:11%"><col style="width:14%"></colgroup><thead><tr class="bg-amber-500/20 text-amber-500 font-bold"><th class="px-2 py-2 border border-theme-border text-left">${cur ? 'Màu' : 'Mẫu sản phẩm'}</th><th class="${td}">Tồn đầu</th><th class="${td}">Nhập</th><th class="${td}">Bán</th><th class="${td}">Trả</th><th class="${td}">Tồn cuối</th></tr></thead>
+                        <tbody>${lines.map(row).join('')}<tr class="bg-amber-500/10 font-extrabold"><td class="px-2 py-2 border border-theme-border">TỔNG ${cur ? escHtml(cur.name) + ' (' + cur.names.length + ' màu)' : '(' + mods.length + ' mẫu)'}</td><td class="${td}">${money(tot.open)}</td><td class="${td}">${numBtn(tot.imp, 'imp', -1, 'text-amber-500')}</td><td class="${td}">${numBtn(tot.sold, 'sold', -1, 'text-emerald-400')}</td><td class="${td}">${numBtn(tot.ret, 'ret', -1, 'text-violet-400')}</td><td class="${td}">${numBtn(tot.stock, 'all', -1, 'text-sky-400')}</td></tr></tbody></table></div>
+                    <div class="text-[10.5px] opacity-65">👆 Bấm số ở cột Tổng nhập / Tổng bán / Trả kho để xem từng lần; bấm số Tồn cuối để xem toàn bộ phát sinh kèm tồn chạy. Bấm dòng bán để mở bill. Tồn cuối = Tồn đầu + Nhập − Bán − Trả ± điều chỉnh.</div>
+                </div></div>`;
+        }
         // ===== Bản 95: lịch sử nhập hàng của 1 sản phẩm (PDF / nhập tay / file khác) =====
         const IMP_SRC = { pdf: ['📄', 'PDF'], tay: ['✋', 'Nhập tay'], excel: ['📊', 'Excel'], text: ['📝', 'Dán chữ'], file: ['📄', 'File'] };
         const impGroup = k => k === 'pdf' || k === 'file' ? 'pdf' : k === 'tay' ? 'tay' : 'khac';
@@ -5912,13 +5993,16 @@
             st.push(rpLine(`<b style="color:#94a3b8">⛔ Chưa từng bán (0%)</b>: ${D.never.length} sản phẩm${D.never.length ? ' — ' + escHtml(D.never.slice(0, 25).map(x => x.n).join(', ')) + (D.never.length > 25 ? ' …' : '') : ''}`));
             rpSection(`📊 Thống kê bán ra (tổng ${D.totalSold} cái)`, st, '').forEach(b => blocks.push(b));
             const th = 'padding:4px 5px;border:1px solid rgba(148,163,184,.35);font-size:9.5px', tr = (c, bg) => `<table style="width:100%;border-collapse:collapse;table-layout:fixed;color:#e2e8f0${bg ? ';background:' + bg : ''}"><colgroup><col style="width:30%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:12%"></colgroup><tr>${c}</tr></table>`;
-            const items = [tr(`<td style="${th};font-weight:800;color:#111;background:#fbbf24">Sản phẩm</td><td style="${th};font-weight:800;color:#111;background:#e2e8f0;text-align:center">Tồn đầu</td><td style="${th};font-weight:800;color:#111;background:#fbbf24;text-align:center">Nhập</td><td style="${th};font-weight:800;color:#111;background:#34d399;text-align:center">Đã bán</td><td style="${th};font-weight:800;color:#111;background:#c4b5fd;text-align:center">Trả kho</td><td style="${th};font-weight:800;color:#111;background:#60a5fa;text-align:center">Tồn cuối</td><td style="${th};font-weight:800;color:#111;background:#86efac;text-align:center">K.tra</td>`)]
+            const ktMods = ktModels(D);   // v2.7: chọn mẫu sản phẩm (gộp mọi màu) – chỉ hiện trên màn hình
+            const items = [`<div data-html2canvas-ignore="true" style="display:flex;gap:6px;align-items:center;margin:2px 0 6px"><span style="font-size:10px;color:#fde68a;font-weight:800;white-space:nowrap">🔎 Mẫu sản phẩm:</span><select onchange="if(this.value!=='-')ktOpen(this.value==='*'?'':this.value);this.value='-'" style="flex:1;min-width:0;height:30px;border-radius:8px;background:#0f172a;color:#fde68a;border:1px solid rgba(251,191,36,.5);font-size:11px;font-weight:700;padding:0 6px"><option value="-">Tất cả (bấm để chọn mẫu, gộp mọi màu) ▾</option><option value="*">📊 Gộp theo mẫu – xem toàn kho</option>${ktMods.map(m => `<option value="${escHtml(m.k)}">${escHtml(m.name)} (${m.names.length} màu)</option>`).join('')}</select></div>`,
+                tr(`<td style="${th};font-weight:800;color:#111;background:#fbbf24">Sản phẩm</td><td style="${th};font-weight:800;color:#111;background:#e2e8f0;text-align:center">Tồn đầu</td><td style="${th};font-weight:800;color:#111;background:#fbbf24;text-align:center">Nhập</td><td style="${th};font-weight:800;color:#111;background:#34d399;text-align:center">Đã bán</td><td style="${th};font-weight:800;color:#111;background:#c4b5fd;text-align:center">Trả kho</td><td style="${th};font-weight:800;color:#111;background:#60a5fa;text-align:center">Tồn cuối</td><td style="${th};font-weight:800;color:#111;background:#86efac;text-align:center">K.tra</td>`)]
                 .concat(D.inv.map((x, xi) => tr(`<td style="${th}"><span style="color:#93c5fd">${escHtml(x.n)}</span> <span style="color:#94a3b8">›</span></td><td style="${th};text-align:right;color:#cbd5e1">${x.open}c</td><td style="${th};text-align:right">${x.imp}c</td><td style="${th};text-align:right">${x.sold}c</td><td style="${th};text-align:right">${x.ret}c</td><td style="${th};text-align:right;${x.stock < 5 ? 'color:#fda4af;font-weight:800' : ''}">${x.stock}c</td><td style="${th};text-align:right;${x.lech ? 'color:#fff;background:#e11d48;font-weight:800' : 'color:#34d399'}">${x.lech ? 'thiếu' : '✓'}</td>`, x.lech ? 'rgba(225,29,72,.15)' : 'rgba(0,0,0,.3)').replace('<table ', `<table onclick="rpProdHist(${xi})" `)));
             RP_INV_NAMES = D.inv.map(x => x.n);   // Bản 87
             const ti = D.inv.reduce((s, x) => s + x.imp, 0), ts = D.inv.reduce((s, x) => s + x.stock, 0), tsold = D.inv.reduce((s, x) => s + x.sold, 0), tret = D.inv.reduce((s, x) => s + x.ret, 0);
             const to = D.inv.reduce((s, x) => s + x.open, 0);
-            items.push(tr(`<td style="${th};font-weight:900;color:#fde68a">TỔNG (${D.inv.length} SP)</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${to}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${ti}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${tsold}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${tret}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${ts}c</td><td style="${th};text-align:right;font-weight:900;color:${D.inv.some(x => x.lech) ? '#fda4af' : '#34d399'}">${D.inv.filter(x => x.lech).length || '✓'}</td>`, 'rgba(245,158,11,.18)'));
-            items.push(`<div data-html2canvas-ignore="true" style="font-size:9px;color:#93c5fd;margin-top:4px">👆 Bấm vào tên sản phẩm để xem đã bán cho cửa hàng nào (từng bill, địa chỉ, ngày giờ).</div>`);
+            items.push(tr(`<td style="${th};font-weight:900;color:#fde68a">TỔNG (${D.inv.length} SP) <span data-html2canvas-ignore="true" style="color:#93c5fd;font-weight:700">›</span></td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${to}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${ti}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${tsold}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${tret}c</td><td style="${th};text-align:right;font-weight:900;color:#fde68a">${ts}c</td><td style="${th};text-align:right;font-weight:900;color:${D.inv.some(x => x.lech) ? '#fda4af' : '#34d399'}">${D.inv.filter(x => x.lech).length || '✓'}</td>`, 'rgba(245,158,11,.18)'));
+            { const last = items.length - 1; items[last] = items[last].replace('<table ', '<table onclick="ktOpen(\'\')" '); }
+            items.push(`<div data-html2canvas-ignore="true" style="font-size:9px;color:#93c5fd;margin-top:4px">👆 Bấm vào tên sản phẩm để xem đã bán cho cửa hàng nào (từng bill, địa chỉ, ngày giờ). Chọn "Mẫu sản phẩm" hoặc bấm dòng TỔNG để xem gộp mọi màu và lịch sử theo dõi từng số.</div>`);
             items.push(`<div style="font-size:9px;color:#cbd5e1;margin-top:4px">Chỉ liệt kê sản phẩm có nhập / bán / trả / điều chỉnh trong kỳ. Tồn đầu = tồn lúc bắt đầu kỳ, Tồn cuối = Tồn đầu + Nhập − Bán − Trả ± điều chỉnh (app tự tính lùi từ tồn hiện tại). K.tra "thiếu" = tồn đầu bị âm → có hàng bán/trả mà chưa có phiếu nhập.</div>`);
             items.push(rpLine(`<b style="color:#93c5fd">📦 Tồn kho hiện tại toàn bộ: ${D.stockAll.toLocaleString('vi-VN')} cái (${D.stockN} sản phẩm còn hàng)</b>`));
             rpSection('📦 Tồn đầu | Nhập | Bán | Trả kho | Tồn cuối', items, 'Không có phát sinh kho trong kỳ.').forEach(b => blocks.push(b));
