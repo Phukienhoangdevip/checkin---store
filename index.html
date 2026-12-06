@@ -4610,7 +4610,7 @@
         // Bill/phiếu đã chuyển được đánh dấu h.kt = { at, by, sig }. Bill bị sửa sau khi chuyển (sig khác) tự hiện lại để kế toán xem.
         const verLabel = v => v >= 133 ? 'v2.' + (v - 133) : 'v1.' + v;
         const isKetoan = u => !!u && u.role === 'ketoan';
-        let ktTab = 'cho', ktInbox = 'bill', ktRep = 'ban', ktSale = 'all', ktFrom = '', ktTo = '', ktShowN = 20;
+        let ktTab = 'tongquan', ktInbox = 'bill', ktRep = 'ban', ktSale = 'all', ktFrom = '', ktTo = '', ktShowN = 20;
         function ktSinceTs() {
             const s = (db.settings || {}).ktSince; if (!s) return 0;
             const m = String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0;
@@ -4738,6 +4738,69 @@
                 <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} phiếu đã chuyển</summary><div class="mt-3 grid gap-3 xl:grid-cols-2">${L.slice(0, 60).map(g => ktImpCard(g, true)).join('')}</div></details></div>`;
         }
 
+        // ===== v2.9: TỔNG QUAN HÔM NAY (kế toán) – đồng hồ giờ Hồ Chí Minh, câu chào theo khung giờ, số liệu trong ngày, tự reset lúc 00:00 =====
+        function ktGreet(role) {
+            const h = vnParts().H, u = getCurrentUser(), n = (u && (u.fullname || u.username)) || '';
+            if (h >= 5 && h < 12) return ['fa-sun', 'Chào buổi sáng, ' + n + '!', 'Chúc ' + role + ' buổi sáng nhiều năng lượng ☀️', 'from-amber-500/30'];
+            if (h >= 12 && h < 18) return ['fa-cloud-sun', 'Chào buổi chiều, ' + n + '!', 'Hãy giữ vững năng lượng, tập trung nhé 💪', 'from-orange-500/30'];
+            return ['fa-moon', 'Chào buổi tối, ' + n + '!', 'Những chú ong chăm chỉ 🐝', 'from-indigo-500/30'];
+        }
+        function ktClockText() { const p = vnParts(), w = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(p.y, p.m - 1, p.d).getDay()]; return [String(p.H).padStart(2, '0') + ':' + String(p.M).padStart(2, '0') + ':' + String(p.S).padStart(2, '0'), w + ', ' + String(p.d).padStart(2, '0') + '/' + String(p.m).padStart(2, '0') + '/' + p.y]; }
+        function ktDayStats(dayOffset) {
+            const p = vnParts(), a = new Date(p.y, p.m - 1, p.d + dayOffset).getTime(), b = a + 864e5;
+            const S = allSales().filter(h => { const t = recTs(h); return t >= a && t < b; });
+            const I = allImports().filter(r => { const t = recTs(r); return r && t >= a && t < b; });
+            const batches = new Set(I.map(r => r.batch || (r.username + '|' + (r.file || r.src || '') + '|' + String(r.time || '').replace(/:\d{2}(\s)/, '$1'))));
+            return { S, I, rev: S.reduce((s, h) => s + saleNet(h), 0), orders: S.length, xVal: I.reduce((s, r) => s + (Number(r.amount) || 0), 0), xQty: I.reduce((s, r) => s + (Number(r.qty) || 0), 0), xDocs: batches.size, stores: new Set(S.map(h => h.storeName)).size };
+        }
+        function ktCmp(cur, prev) {
+            if (!prev && !cur) return '<span class="opacity-60">Hôm qua cũng chưa có</span>';
+            if (!prev) return '<span class="opacity-60">Hôm qua: 0</span>';
+            const pct = Math.round((cur - prev) / prev * 100);
+            return `<span class="${pct >= 0 ? 'text-emerald-500' : 'text-rose-500'} font-bold"><i class="fa-solid ${pct >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'} mr-1"></i>${pct >= 0 ? '+' : ''}${pct}%</span> <span class="opacity-60">so với hôm qua</span>`;
+        }
+        function ktViewOverview() {
+            const T = ktDayStats(0), Y = ktDayStats(-1), g = ktGreet('Kế toán'), ck = ktClockText(), c = ktCounts();
+            const hours = Array.from({ length: 24 }, () => 0); T.S.forEach(h => { hours[new Date(recTs(h)).getHours()] += saleNet(h); });
+            const H0 = 6, H1 = 22, hv = hours.slice(H0, H1 + 1), mx = Math.max(1, ...hv), nowH = vnParts().H;
+            const bySale = new Map(); const ent = un => { if (!bySale.has(un)) bySale.set(un, { un, n: 0, rev: 0, xq: 0 }); return bySale.get(un); };
+            T.S.forEach(h => { const e = ent(h.username); e.n++; e.rev += saleNet(h); }); T.I.forEach(r => { ent(r.username).xq += Number(r.qty) || 0; });
+            const sales = [...bySale.values()].sort((a, b) => b.rev - a.rev);
+            const prod = new Map(); T.S.forEach(h => (h.items || []).forEach(i => { const o = prod.get(i.name) || { n: i.name, q: 0, a: 0 }; o.q += Number(i.q) || 0; o.a += (Number(i.q) || 0) * (Number(i.price) || 0); prod.set(i.name, o); }));
+            const top = [...prod.values()].sort((a, b) => b.q - a.q).slice(0, 5), tmax = Math.max(1, ...top.map(x => x.q));
+            return `<div class="space-y-4">
+                <div class="relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white shadow-xl">
+                    <div class="absolute inset-0 bg-gradient-to-br ${g[3]} via-transparent to-transparent pointer-events-none"></div><div class="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-amber-500/20 blur-3xl"></div>
+                    <div class="relative flex flex-wrap items-start gap-4">
+                        <div class="min-w-0 flex-1"><div class="flex items-center gap-2 text-amber-300 text-sm font-bold" id="kt-greet-ic"><i class="fa-solid ${g[0]}"></i><span id="kt-greet-1">${escHtml(g[1])}</span></div>
+                            <div class="mt-1 text-lg sm:text-xl font-black leading-snug" id="kt-greet-2">${escHtml(g[2])}</div></div>
+                        <div class="text-right"><div id="kt-clock" class="text-3xl sm:text-4xl font-black tabular-nums tracking-tight bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">${ck[0]}</div><div id="kt-date" class="text-xs text-slate-300 mt-0.5">${ck[1]}</div><div class="text-[10px] text-slate-500 mt-0.5">Giờ Việt Nam (GMT+7)</div></div></div></div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    ${ktKpi('Tổng doanh thu hôm nay', ktMoney(T.rev) + ' đ', 'fa-sack-dollar', 'amber', ktCmp(T.rev, Y.rev))}
+                    ${ktKpi('Tổng đơn bán', ktMoney(T.orders) + ' đơn', 'fa-receipt', 'rose', T.stores + ' cửa hàng · ' + ktCmp(T.orders, Y.orders))}
+                    ${ktKpi('Tổng xuất kho (công ty → sales)', ktMoney(T.xVal) + ' đ', 'fa-truck-ramp-box', 'sky', ktMoney(T.xQty) + ' sản phẩm · ' + T.xDocs + ' phiếu · ' + ktCmp(T.xVal, Y.xVal))}</div>
+                ${c.bill + c.xuat ? `<button onclick="ktTab='cho';ktInbox='${c.bill ? 'bill' : 'xuat'}';render();window.scrollTo(0,0)" class="w-full p-3.5 rounded-2xl border border-rose-500/30 bg-rose-500/10 flex items-center gap-3 text-left"><i class="fa-solid fa-inbox text-rose-500 text-lg"></i><span class="flex-1 text-sm"><b>${c.bill + c.xuat} chứng từ đang chờ xử lý</b> <span class="opacity-70">(${c.bill} bill · ${c.xuat} phiếu xuất)</span></span><i class="fa-solid fa-chevron-right text-xs opacity-60"></i></button>` : ''}
+                <div class="grid gap-4 lg:grid-cols-5">
+                    <div class="lg:col-span-3 bg-theme-card border border-theme-border rounded-3xl p-4"><div class="flex items-center justify-between mb-3"><div class="font-bold text-sm">Doanh thu theo giờ</div><div class="text-[11px] opacity-60">${H0}h – ${H1}h</div></div>
+                        <div class="h-40 flex items-end gap-1">${hv.map((v, i) => `<div class="flex-1 min-w-0 h-full flex flex-col justify-end" title="${H0 + i}h: ${ktMoney(v)} đ"><div class="w-full rounded-t-md ${v ? 'bg-gradient-to-t from-amber-600 to-amber-400' : H0 + i === nowH ? 'bg-amber-500/30' : 'bg-slate-500/15'}" style="height:${v ? Math.max(4, v / mx * 100) : 3}%"></div></div>`).join('')}</div>
+                        <div class="flex gap-1 mt-1.5 text-[9px] opacity-50 tabular-nums">${hv.map((v, i) => `<div class="flex-1 min-w-0 text-center ${H0 + i === nowH ? 'text-amber-500 font-bold opacity-100' : ''}">${(H0 + i) % 2 === 0 ? H0 + i : ''}</div>`).join('')}</div></div>
+                    <div class="lg:col-span-2 bg-theme-card border border-theme-border rounded-3xl p-4"><div class="font-bold text-sm mb-3">Top 5 sản phẩm bán chạy</div>
+                        ${top.map((x, i) => `<div class="mb-2.5"><div class="flex items-center gap-2 text-xs"><b class="w-5 text-amber-500">${i + 1}</b><span class="flex-1 truncate">${escHtml(x.n)}</span><b class="tabular-nums">${ktMoney(x.q)}</b></div><div class="ml-7 mt-1 h-1.5 rounded-full bg-slate-500/15 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-600" style="width:${x.q / tmax * 100}%"></div></div></div>`).join('') || '<div class="text-xs opacity-60 py-6 text-center">Chưa có đơn bán hôm nay</div>'}</div></div>
+                <div class="bg-theme-card border border-theme-border rounded-3xl overflow-hidden"><div class="p-4 pb-2 font-bold text-sm">Theo từng sales hôm nay</div>
+                    <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="bg-amber-500/10 text-amber-700 dark:text-amber-300"><th class="p-2.5 text-left">Sales</th><th class="p-2.5 text-right">Đơn</th><th class="p-2.5 text-right">Doanh thu</th><th class="p-2.5 text-right">Nhận hàng</th></tr></thead>
+                    <tbody>${sales.map(e => `<tr class="border-t border-theme-border"><td class="p-2.5"><div class="flex items-center gap-2"><span class="w-7 h-7 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-slate-950 text-[10px] font-black flex items-center justify-center flex-shrink-0">${escHtml(ktInitials(ktSaleName(e.un)))}</span><b class="truncate">${escHtml(ktSaleName(e.un))}</b></div></td><td class="p-2.5 text-right font-bold">${e.n}</td><td class="p-2.5 text-right whitespace-nowrap font-bold text-amber-500">${ktMoney(e.rev)}</td><td class="p-2.5 text-right">${e.xq ? ktMoney(e.xq) + ' sp' : '<span class="opacity-30">–</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="p-6 text-center opacity-60">Hôm nay chưa có hoạt động</td></tr>'}</tbody></table></div></div>
+                <div class="text-center text-[11px] opacity-50"><i class="fa-solid fa-rotate mr-1"></i>Số liệu tự về 0 và bắt đầu ngày mới lúc 00:00 (giờ Việt Nam)</div></div>`;
+        }
+        // đồng hồ chạy từng giây; đổi khung giờ thì đổi câu chào; sang ngày mới thì vẽ lại (số liệu tự reset)
+        let ktDayKey = '', ktSlot = '';
+        setInterval(() => {
+            const u = getCurrentUser(); if (!isKetoan(u) || ktTab !== 'tongquan') return;
+            const ck = ktClockText(), a = document.getElementById('kt-clock'), b = document.getElementById('kt-date');
+            if (a) a.textContent = ck[0]; if (b) b.textContent = ck[1];
+            const p = vnParts(), day = p.y + '-' + p.m + '-' + p.d, slot = ktGreet('Kế toán')[1];
+            if ((ktDayKey && ktDayKey !== day) || (ktSlot && ktSlot !== slot)) { ktDayKey = day; ktSlot = slot; safeRender(); return; }
+            ktDayKey = day; ktSlot = slot;
+        }, 1000);
         // ===== v2.6: gộp 4 tab – Chờ xử lý (bill + phiếu xuất) · Báo cáo (bán + xuất) · Tồn kho · Cài đặt =====
         const ktSeg = (opts, cur, setter) => `<div class="inline-flex p-1 rounded-2xl bg-theme-input border border-theme-border w-full sm:w-auto">${opts.map(([k, t, n, tone]) => `<button onclick="${setter}='${k}';ktShowN=20;render()" class="flex-1 sm:flex-none h-10 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition ${cur === k ? 'bg-theme-card shadow text-amber-500 ring-1 ring-amber-500/40' : 'opacity-70'}">${t}${n != null ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] flex items-center justify-center ${n ? tone + ' text-white' : 'bg-slate-500/20'}">${n}</span>` : ''}</button>`).join('')}</div>`;
         function ktViewInbox() {
@@ -4765,6 +4828,7 @@
         // ===== v2.5: GIAO DIỆN KẾ TOÁN MỚI – 2 bố cục Điện thoại / Máy tính (PC), chuông cập nhật, thẻ phiên bản =====
         const APP_BUILD_DATE = '06/12/2026';
         const KT_PAGES = {
+            tongquan: ['fa-house', 'Tổng quan hôm nay', 'Tổng quan', 'Doanh thu, đơn bán và xuất kho trong ngày – tự reset lúc 00:00'],
             cho: ['fa-inbox', 'Chờ xử lý', 'Chờ xử lý', 'Bill bán và phiếu xuất mới – kiểm tra rồi chuyển vào báo cáo'],
             baocao: ['fa-chart-column', 'Báo cáo', 'Báo cáo', 'Tổng bán và tổng xuất đã ghi nhận theo khoảng ngày'],
             ton: ['fa-warehouse', 'Tồn kho', 'Tồn kho', 'Tồn đầu · nhập · bán · trả · tồn cuối của kho đội thị trường'],
@@ -4843,9 +4907,9 @@
                     <div class="mt-4 text-center text-[10px] opacity-40">Developer: Nhat Nguyen</div></div></div>`);
         }
         const ktVerChip = dark => `<button onclick="ktVerOpen()" class="h-7 px-2.5 rounded-full text-[11px] font-bold border ${dark ? 'border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20' : 'border-amber-500/40 text-amber-600 bg-amber-500/10'}">${verLabel(APP_VER)}</button>`;
-        function ktPageBody() { if (!KT_PAGES[ktTab]) ktTab = 'cho'; return ktTab === 'ton' ? ktViewTon() : ktTab === 'caidat' ? ktViewSettings() : ktTab === 'baocao' ? ktViewReport() : ktViewInbox(); }
+        function ktPageBody() { if (!KT_PAGES[ktTab]) ktTab = 'tongquan'; return ktTab === 'tongquan' ? ktViewOverview() : ktTab === 'ton' ? ktViewTon() : ktTab === 'caidat' ? ktViewSettings() : ktTab === 'baocao' ? ktViewReport() : ktViewInbox(); }
         function renderKetoanLayout() {
-            if (!KT_PAGES[ktTab]) ktTab = 'cho';
+            if (!KT_PAGES[ktTab]) ktTab = 'tongquan';
             const user = getCurrentUser(), c = ktCounts(), mode = ktLayoutMode(), P = KT_PAGES[ktTab];
             const cnt = k => k === 'cho' ? c.bill + c.xuat : 0;
             const go = k => `ktTab='${k}';ktSale='all';ktShowN=20;render();window.scrollTo(0,0)`;
@@ -5086,8 +5150,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 141;
+        const APP_VER = 142;
         const APP_NOTES = {
+            142: ['Kế toán: trang Tổng quan hôm nay (mở đầu tiên) – đồng hồ giờ Việt Nam, câu chào theo buổi sáng / chiều / tối, tổng doanh thu, tổng đơn bán, tổng xuất kho so với hôm qua, doanh thu theo giờ, top 5 sản phẩm, theo từng sales; tự reset lúc 00:00'],
             141: ['Hướng dẫn sử dụng có hình ảnh: menu Thêm → Hướng dẫn sử dụng (12 phần: cài app, Hôm nay, Điểm bán, Bán hàng, Bản đồ, Kho, Báo cáo, Nộp tiền, Đặt hàng, Đồng bộ, Kế toán, Hỏi đáp); có tìm kiếm, mục lục, In / PDF, đọc được khi mất mạng'],
             140: ['Báo cáo khoảng ngày → bảng Tồn đầu | Nhập | Bán | Trả kho | Tồn cuối: chọn Mẫu sản phẩm (gộp mọi màu, ví dụ Đồng hồ Picom P60) hoặc Gộp theo mẫu toàn kho; bấm số Tổng nhập / Tổng bán / Trả kho / Tồn cuối xem lịch sử theo dõi (tồn chạy, bấm đơn mở bill)'],
             139: ['Kế toán gọn còn 4 mục: Chờ xử lý (bill bán + phiếu xuất, có thẻ tóm tắt hôm nay) · Báo cáo (bán + xuất chung 1 bộ lọc, có Chênh lệch) · Tồn kho · Cài đặt', 'Trung tâm thông báo mới: việc cần làm + lịch sử cập nhật dạng dòng thời gian', 'Phiên bản & cập nhật chuyển vào Cài đặt'],
