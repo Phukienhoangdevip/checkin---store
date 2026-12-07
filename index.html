@@ -2764,8 +2764,23 @@
             const n = normTxt(String(name || '')).trim(); if (!n) return null;
             return db.productsMaster.find(p => normTxt(p.name).trim() === n) || db.productsMaster.find(p => (p.aliases || []).some(a => normTxt(a).trim() === n)) || null;
         }
-        const invQtyMap = items => { const m = {}; (items || []).forEach(i => { const p = invProd(i.name); const k = p ? String(p.id) : '?' + i.name; m[k] = (m[k] || 0) + (Number(i.q) || 0); }); return m; };
-        function invDelta(oldItems, newItems) { const a = invQtyMap(oldItems), b = invQtyMap(newItems), d = {}; new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { const v = (b[k] || 0) - (a[k] || 0); if (v) d[k] = v; }); return d; }
+        // v3.5: tìm sản phẩm kỹ hơn cho hóa đơn cũ (tên cũ / SKU / bỏ "(VT)", khác dấu cách) – chỉ nhận khi khớp duy nhất
+        function invProdLoose(name) {
+            const p0 = invProd(name); if (p0) return p0;
+            const raw = String(name || '').trim(); if (!raw) return null;
+            const key = t => normTxt(String(t || '')).replace(/đ/g, 'd').replace(/\(\s*vt\s*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
+            const k = key(raw); if (!k) return null;
+            const byKey = db.productsMaster.filter(p => key(p.name) === k || (p.aliases || []).some(a => key(a) === k)); if (byKey.length === 1) return byKey[0];
+            const code = (raw.match(/\b(PVN\d{3,}|PC\d{3,}|\d{4})\b/i) || [])[1]; if (code) { const byCode = db.productsMaster.filter(p => String(prodCode(p) || '').toUpperCase() === code.toUpperCase()); if (byCode.length === 1) return byCode[0]; }
+            return null;
+        }
+        const invQtyMap = (items, map) => { const m = {}; (items || []).forEach(i => { const mp = map && map[i.name]; if (mp === '__skip__') return; const p = mp ? invProd(mp) : invProdLoose(i.name); const k = p ? String(p.id) : '?' + i.name; m[k] = (m[k] || 0) + (Number(i.q) || 0); }); return m; };
+        function invOldUnresolved(S) {   // sản phẩm trên hóa đơn gốc không còn tìm thấy trong danh mục
+            if (!S || S.mode !== 'edit' || S.noStock || S.legacy) return [];
+            const f = invFind(S.key); if (!f || !Array.isArray(f.h.items)) return [];
+            const seen = new Set(); return f.h.items.filter(i => !invProdLoose(i.name) && !seen.has(i.name) && seen.add(i.name));
+        }
+        function invDelta(oldItems, newItems, oldMap) { const a = invQtyMap(oldItems, oldMap), b = invQtyMap(newItems), d = {}; new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { const v = (b[k] || 0) - (a[k] || 0); if (v) d[k] = v; }); return d; }
         function invStockProblems(delta) {
             const out = [];
             Object.keys(delta).forEach(k => {
@@ -2804,6 +2819,8 @@
             const pct = /^(\d+)%/.exec(h.discountStr || '');
             invState = { mode: 'edit', key, storeName: h.storeName, time: h.time, items: (h.items || []).map(i => ({ name: i.name, q: Number(i.q) || 0, price: Number(i.price) || 0 })), discType: pct ? 'percent' : 'vnd', discVal: pct ? Number(pct[1]) : (Number(h.discountAmount) || 0), pay: h.pay || (/(Chuyển khoản)/.test(h.note || '') ? 'Chuyển khoản' : 'Tiền mặt'), vat: !!h.vat, reason: '', legacy: !Array.isArray(h.items), noStock: !!h.noStock };
             if (!invState.items.length) invState.items.push({ name: '', q: 1, price: 0 });
+            invState.items.forEach(it => { const p = invProdLoose(it.name); if (p) { it.pid = String(p.id); it.name = p.name; } });   // v3.5: tên cũ khớp được thì đổi về tên chuẩn trong danh mục
+            invState.noStock = !!h.noStock; invState.oldMap = {};
             invRender();
         }
         function openInvOffline() {
@@ -2816,17 +2833,22 @@
         function invSync() {
             const m = document.getElementById('inv-modal'); if (!m || !invState) return;
             const g = id => { const e = m.querySelector('#' + id); return e ? e.value : ''; };
-            invState.items = [...m.querySelectorAll('[data-inv-row]')].map(r => ({ name: r.querySelector('[data-f="name"]').value.trim(), q: parseInt(r.querySelector('[data-f="q"]').value) || 0, price: parseInt(String(r.querySelector('[data-f="price"]').value).replace(/\D/g, '')) || 0 }));
+            invState.items = [...m.querySelectorAll('[data-inv-row]')].map((r, idx) => ({ ...(invState.items[idx] || {}), name: r.querySelector('[data-f="name"]').value.trim(), q: parseInt(r.querySelector('[data-f="q"]').value) || 0, price: parseInt(String(r.querySelector('[data-f="price"]').value).replace(/\D/g, '')) || 0 }));
             invState.discType = g('inv-disc-type') || 'vnd'; invState.discVal = parseInt(g('inv-disc')) || 0;
             const pay = m.querySelector('input[name="inv-pay"]:checked'); invState.pay = pay ? pay.value : '';
             { const v = m.querySelector('#inv-vat'); if (v) invState.vat = v.checked; }   // Bản 80
+            m.querySelectorAll('[data-inv-old]').forEach(e => { invState.oldMap = invState.oldMap || {}; invState.oldMap[e.dataset.invOld] = e.value; });   // v3.5
             invState.reason = g('inv-reason').trim();
             if (invState.mode === 'offline') {
                 invState.storeName = g('inv-store').trim(); invState.date = g('inv-date'); invState.clock = g('inv-clock');
                 const dd = m.querySelector('input[name="inv-deduct"]:checked'); invState.deduct = dd ? dd.value === '1' : null;
             }
         }
-        function invPickName(i, el) { invSync(); const p = invProd(el.value); if (p && !(invState.items[i].price > 0)) invState.items[i].price = Number(p.price) || 0; if (p) invState.items[i].name = p.name; invRender(); }
+        function invPickName(i, el) {   // v3.5: đổi sang sản phẩm khác thì giá tự đổi theo sản phẩm mới (vẫn sửa tay được)
+            invSync(); const it = invState.items[i], p = invProd(el.value);
+            if (p) { if (String(it.pid || '') !== String(p.id) || !(it.price > 0)) it.price = Number(p.price) || 0; it.pid = String(p.id); it.name = p.name; }
+            invRender();
+        }
         function invAddRow() { invSync(); invState.items.push({ name: '', q: 1, price: 0 }); invRender(); }
         function invDelRow(i) { invSync(); invState.items.splice(i, 1); if (!invState.items.length) invState.items.push({ name: '', q: 1, price: 0 }); invRender(); }
         function invRender() {
@@ -2847,6 +2869,8 @@
                         <div class="opacity-60">Chỉ được lùi tối đa ${INV_DAYS} ngày (giờ Việt Nam), không chọn ngày tương lai.</div>`
                     : `<div class="p-2.5 rounded-xl bg-theme-input border border-theme-border"><b>${escHtml(S.storeName)}</b><br><span class="opacity-70">${escHtml(S.time)}</span></div>
                        ${S.legacy ? '<div class="text-amber-500">Đơn cũ chưa lưu chi tiết sản phẩm – sửa đơn này sẽ KHÔNG tự điều chỉnh tồn kho.</div>' : S.noStock ? '<div class="opacity-70">Đơn này không trừ kho nên sửa cũng không đụng tồn kho.</div>' : '<div class="opacity-70">Tồn kho tự điều chỉnh theo phần chênh lệch số lượng.</div>'}`}
+                    ${(() => { const U = invOldUnresolved(S); if (!U.length) return ''; return `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 space-y-2"><div class="font-bold text-rose-400"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Sản phẩm trên hóa đơn gốc không còn trong danh mục – chọn sản phẩm để cộng lại kho</div>
+                        ${U.map(i => `<label class="block"><span class="font-semibold">${escHtml(i.name)}</span> <span class="opacity-70">(SL ${i.q})</span><select data-inv-old="${escHtml(i.name)}" class="${inp} mt-1"><option value="">— Chọn sản phẩm để cộng lại kho —</option><option value="__skip__" ${(S.oldMap || {})[i.name] === '__skip__' ? 'selected' : ''}>Không cộng lại kho (hàng không về kho)</option>${db.productsMaster.slice().sort((a, b) => a.name.localeCompare(b.name, 'vi')).map(p => `<option value="${escHtml(p.name)}" ${(S.oldMap || {})[i.name] === p.name ? 'selected' : ''}>${escHtml(p.name)}${prodCode(p) ? ' · ' + escHtml(prodCode(p)) : ''}</option>`).join('')}</select></label>`).join('')}</div>`; })()}
                     <div class="font-semibold uppercase opacity-70">Sản phẩm</div>
                     <datalist id="inv-prods">${db.productsMaster.map(p => `<option value="${escHtml(p.name)}"></option>`).join('')}</datalist>
                     ${S.items.map((it, i) => `<div data-inv-row class="p-2.5 rounded-xl border border-theme-border space-y-2">
@@ -2869,6 +2893,7 @@
             const items = S.items.filter(i => i.name || i.q);
             if (!items.length) return 'Chọn ít nhất 1 sản phẩm.';
             for (const i of items) { if (!i.name) return 'Có dòng sản phẩm chưa nhập tên.'; if (!(i.q > 0)) return 'Số lượng của "' + i.name + '" phải lớn hơn 0.'; if (!invProd(i.name)) return '"' + i.name + '" không có trong kho sản phẩm. Hãy chọn sản phẩm từ danh sách gợi ý.'; }
+            { const U = invOldUnresolved(S), miss = U.filter(i => !(S.oldMap || {})[i.name]); if (miss.length) return 'Hãy chọn sản phẩm để cộng lại kho cho: ' + miss.map(i => '"' + i.name + '"').join(', ') + ' (ô đỏ phía trên).'; }   // v3.5
             if (!S.pay) return 'Chọn phương thức thanh toán (Tiền mặt / Chuyển khoản).';
             if ((S.reason || '').length < 3) return S.mode === 'offline' ? 'Đơn bổ sung bắt buộc phải có lý do.' : 'Hãy ghi lý do sửa hóa đơn.';
             if (S.mode === 'offline') {
@@ -2885,6 +2910,14 @@
             invSync(); const S = invState; const err = invValidate(S); if (err) { alert(err); return; }
             const u = getCurrentUser();
             const data = JSON.parse(JSON.stringify(S));
+            if (S.mode === 'edit') {   // v3.5: xem trước thay đổi tồn kho
+                const f = invFind(S.key);
+                if (f && !f.h.noStock && Array.isArray(f.h.items)) {
+                    const items = S.items.map(i => { const p = invProd(i.name); return { name: p ? p.name : i.name, q: i.q, price: i.price }; }), delta = invDelta(f.h.items, items, S.oldMap);
+                    const lines = Object.keys(delta).filter(k => !k.startsWith('?')).map(k => { const p = db.productsMaster.find(x => String(x.id) === k), st = p ? dupStock(p) : 0, ch = -delta[k]; return `${ch > 0 ? '➕' : '➖'} ${p ? p.name : k}: ${st} → ${st + ch} (${ch > 0 ? '+' : ''}${ch})`; });
+                    if (!confirm((lines.length ? (u.role === 'admin' ? 'Lưu hóa đơn, tồn kho sẽ thay đổi:' : 'Gửi Admin duyệt. Khi được duyệt, tồn kho sẽ thay đổi:') + '\n\n' + lines.join('\n') : 'Tồn kho không thay đổi (chỉ sửa giá / thanh toán / chiết khấu).') + '\n\nBấm OK để tiếp tục.')) return;
+                }
+            }
             if (u.role !== 'admin') {
                 db.pendingSales = db.pendingSales || [];
                 db.pendingSales.unshift({ id: Date.now() + '' + Math.floor(Math.random() * 1000), type: S.mode, key: S.key || '', by: u.username, byName: u.fullname || u.username, created: vnNowStr(), data, status: 'pending' });
@@ -2911,7 +2944,7 @@
             }
             const f = invFind(d.key); if (!f) return 'Không tìm thấy đơn hàng gốc (có thể đã bị xóa).';
             const h = f.h;
-            if (!h.noStock && Array.isArray(h.items)) { const delta = invDelta(h.items, items), pr = invStockProblems(delta); if (pr.length) return 'Không đủ hàng tồn cho phần tăng thêm:\n' + pr.join('\n'); invApplyStock(delta); }
+            if (!h.noStock && Array.isArray(h.items)) { const delta = invDelta(h.items, items, d.oldMap), pr = invStockProblems(delta); if (pr.length) return 'Không đủ hàng tồn cho phần tăng thêm:\n' + pr.join('\n'); invApplyStock(delta); }
             (h.editLog = h.editLog || []).push({ time: vnNowStr(), by: owner, approvedBy: approver, reason: d.reason, before: { note: h.note, net: saleNet(h), pay: h.pay || '', discountStr: h.discountStr || '' } });
             Object.assign(h, { items, gross: c.gross, net: c.net, discountAmount: c.amt, discountStr: c.str, pay: d.pay, vat: d.vat ? true : undefined, edited: true, note: invNote(h.supplement ? 'Đơn bổ sung' : 'Bán đơn hàng', d.pay, items, c.net, h.supplement ? h.reason : '') });
             return '';
@@ -5177,8 +5210,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 147;
+        const APP_VER = 148;
         const APP_NOTES = {
+            148: ['Sửa hóa đơn: đổi sang sản phẩm khác thì giá tự đổi theo sản phẩm mới (vẫn sửa tay được)', 'Sửa hóa đơn: sản phẩm cũ được cộng lại kho chắc chắn hơn (dò theo tên cũ / SKU / bỏ (VT)); nếu sản phẩm cũ không còn trong danh mục thì bắt chọn sản phẩm để cộng lại kho, không bỏ qua âm thầm', 'Trước khi lưu hiện bảng xem trước tồn kho thay đổi: ➕ / ➖ từng sản phẩm'],
             147: ['Điện thoại: thêm nút Sửa hóa đơn (Admin) / Yêu cầu sửa (nhân viên) ngay trên thẻ đơn hàng ở Bán hàng hôm nay và Lịch sử – trước đây chỉ có trên giao diện máy tính. Giữ nguyên quy tắc: sửa trong 30 ngày, nhân viên chỉ sửa đơn của mình, tồn kho tự điều chỉnh theo phần chênh lệch.'],
             146: ['Bản đồ: nút ⛶ phóng to toàn màn hình; nút ✍️ Tự vẽ tuyến – chạm từng chấm theo thứ tự (hiện số 1, 2, 3…) hoặc 👆 Vuốt nối lướt ngón tay qua các chấm, Hoàn tác / Xóa hết, Dùng tuyến này → đi đúng thứ tự đã vẽ, tính km đường ô tô, chia chặng Google Maps'],
             145: ['Lịch sử trả kho: nút chính đổi thành Xuất Excel CÁC PHIẾU ĐÃ TICK (hiện số phiếu đang tick), app tự vẽ lại không làm mất tick; nút Xuất toàn bộ để riêng', 'Sửa phiếu trả kho: sửa được ngày và giờ trả (không cho tương lai), kế toán nhận; Admin sửa mọi phiếu, sales sửa phiếu của mình; ghi lại người sửa và thời gian cũ'],
