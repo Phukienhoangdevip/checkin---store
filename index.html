@@ -5280,8 +5280,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 151;
+        const APP_VER = 152;
         const APP_NOTES = {
+            152: ['Báo cáo ngày → Sao lưu Excel: chọn ngày nào thì sheet Thị trường làm đúng ngày đó (làm mới sheet ngày đó, file thuộc đúng tháng của ngày) và mở đầu tiên khi mở file – không còn nhảy sang hôm nay'],
             151: ['[KT] Giao diện Kế toán: chữ chế độ PC to & nét hơn, bỏ chữ mờ, cân lại màu Sáng / Vàng / Tối', 'Thông báo cập nhật chỉ hiện những thay đổi dành cho tài khoản của bạn (Admin xem được tất cả)'],
             150: ['Kho → Chốt tồn (Admin): chọn ngày chốt (hôm nay = đúng lúc bấm), sửa tồn thực tế đã chốt với kế toán hoặc lấy từ file Excel phiếu kiểm kho, mã lệch tự điều chỉnh tại mốc chốt; tồn chốt thành tồn đầu kỳ sau', 'Khóa kỳ đã chốt: không tạo / sửa / xóa bill, phiếu nhập, phiếu trả có thời gian đến mốc chốt; Admin mở khóa phải ghi lý do (lưu nhật ký)', 'Xuất Biên bản chốt tồn ra Excel (ô ký Admin & Kế toán), xem lịch sử các lần chốt'],
             149: ['[KT] Kế toán – Báo cáo: lấy TOÀN BỘ bill bán và phiếu nhập trong khoảng ngày (kể cả bill chưa chuyển, bill trước ngày bắt đầu nhận); thẻ ghi rõ bao nhiêu đã chuyển / chưa chuyển', '[KT] Bỏ thẻ Chênh lệch (xuất − bán), thay bằng thẻ Số lượng hàng (bán / nhận)'],
@@ -11421,12 +11422,14 @@
             // 3) Sheet "Thị trường" từng ngày trong tháng: ngày nào CHƯA có trong file thì thêm; ngày HÔM NAY thì làm mới
             const days = [...new Set(allSales().concat(allCheckins()).map(h => dayKeyOf(h.time)).filter(k => k && bkInMonth('00:00:00 ' + k, mk)))];
             const today = vnDayKey(); if (mk === vnMonthKey() && !days.includes(today)) days.push(today);
+            const focus = opts.day ? (([y, m, d]) => +d + '/' + +m + '/' + y)(opts.day.split('-')) : '';   // v3.9: ngày đã chọn trong Báo cáo ngày
+            if (focus && bkInMonth('00:00:00 ' + focus, mk) && !days.includes(focus)) days.push(focus);
             days.sort((a, b) => parseDayKey(a) - parseDayKey(b));
             let mAdded = 0;
             for (const dk of days) {
                 const [d, m, y] = dk.split('/'), nm = `Thị trường ${+d}-${+m}-${String(y).slice(2)}`;
                 const ex = B.sheets.find(s => s.name === nm);
-                if (ex && dk !== today) continue;              // ngày cũ đã có: giữ nguyên tuyệt đối
+                if (ex && dk !== today && dk !== focus) continue;              // ngày cũ đã có: giữ nguyên tuyệt đối (trừ ngày đang chọn trong Báo cáo ngày → làm mới)
                 const sp = await bkMarketSpec(dk, T);
                 if (ex) { // làm mới sheet hôm nay: thay nội dung + ảnh của riêng sheet này
                     const rp = xbRelsPath(ex.path), rf = zip.file(rp);
@@ -11438,6 +11441,19 @@
                     const rid = await xbAttachImages(zip, sh.path, sp.imgs, ct, 'tt' + (+d) + '_' + (+m));
                     zip.file(sh.path, xbSheetXml(Object.assign({}, sp, { drawingRid: rid })));
                     mAdded++;
+                }
+            }
+            // v3.9: mở file là thấy ngay sheet "Thị trường" của ngày đã chọn
+            if (focus) {
+                const [fd, fm, fy] = focus.split('/'), fnm = xbEsc(`Thị trường ${+fd}-${+fm}-${String(fy).slice(2)}`);
+                const names = [...B.wbXml.matchAll(/<sheet\b[^>]*\bname="([^"]*)"/g)].map(x => x[1]), idx = names.indexOf(fnm);
+                if (idx >= 0) {
+                    B.wbXml = /<workbookView\b/.test(B.wbXml)
+                        ? B.wbXml.replace(/<workbookView\b([^>]*?)\s*\/>/, (m0, a) => `<workbookView${a.replace(/\s(activeTab|firstSheet)="\d+"/g, '')} activeTab="${idx}"/>`)
+                        : B.wbXml.replace(/<sheets>/, `<bookViews><workbookView activeTab="${idx}"/></bookViews><sheets>`);
+                    for (const sh of B.sheets.concat()) { const f = zip.file(sh.path); if (!f) continue; let x = await f.async('string'); if (/tabSelected="1"/.test(x)) zip.file(sh.path, x.replace(/\s*tabSelected="1"/g, '')); }
+                    const fsh = B.sheets.find(z => z.name === `Thị trường ${+fd}-${+fm}-${String(fy).slice(2)}`) || null;
+                    if (fsh) { const f = zip.file(fsh.path); if (f) { let x = await f.async('string'); x = /<sheetView\b/.test(x) ? x.replace(/<sheetView\b/, '<sheetView tabSelected="1"') : x; zip.file(fsh.path, x); } }
                 }
             }
             // 4) Ghi lại các phần mục lục (chỉ thêm khai báo cho phần mới)
@@ -11459,6 +11475,8 @@
 
         function openBackupModal(reason) {
             bk = { reason: reason || 'manual', status: 'choose', name: '', saved: false, blob: null, error: '' };
+            // v3.9: mở từ Báo cáo ngày đã chọn ngày cũ → sheet "Thị trường" làm đúng ngày đó, mở đầu tiên
+            bk.day = (reason === 'report' && reportMode === 'day') ? (rpDayIso || invTodayIso()) : '';
             document.getElementById('backup-modal').classList.remove('hidden');
             renderBackupModal();
         }
@@ -11470,6 +11488,7 @@
             if (bk.status === 'choose') {
                 el.innerHTML = `
                     <p class="opacity-80 leading-relaxed">File Excel gồm: tổng quan, lịch sử bán hàng, check-in, nhập kho, cửa hàng, sản phẩm & tồn kho, và <b class="text-amber-500">sheet "Thị trường ngày..." kèm ảnh cửa hàng</b> của hôm nay.${bk.reason === 'clear' ? '<br><b class="text-rose-400">Bạn phải xuất và lưu file Excel trước thì mới xóa được bộ nhớ đệm. Việc này chỉ xóa ảnh lịch sử, dữ liệu chữ được giữ nguyên.</b>' : ''}${bk.reason === 'report' ? '<br><b class="text-amber-500">Hãy sao lưu sau khi gửi báo cáo để không mất dữ liệu.</b>' : ''}</p>
+                    ${bk.day ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/40"><b class="text-amber-500">📅 Báo cáo ngày ${bk.day.split('-').reverse().join('/')}</b><div class="text-[11px] opacity-80 mt-0.5">Sheet <b>"Thị trường ${+bk.day.split('-')[2]}-${+bk.day.split('-')[1]}-${bk.day.slice(2, 4)}"</b> của đúng ngày này sẽ được làm mới và <b>mở đầu tiên</b> khi mở file. File thuộc <b>tháng ${bk.day.split('-')[1]}/${bk.day.slice(0, 4)}</b>.</div></div>` : ''}
                     <button onclick="backupCreate(null, BK_NAME)" class="${btn}bg-emerald-600 hover:bg-emerald-700 text-white"><i class="fa-solid fa-file-circle-plus"></i><span>Tạo file Excel tháng mới</span></button>
                     <button onclick="backupPickOld()" class="${btn}bg-blue-600 hover:bg-blue-700 text-white"><i class="fa-solid fa-layer-group"></i><span>Cộng dồn vào file tháng này (chọn từ Tệp)</span></button>
                     <p class="text-[11px] opacity-75 leading-relaxed">Cộng dồn = <b>chỉ thêm</b> dữ liệu mới vào cuối các sheet lịch sử và thêm sheet "Thị trường" của ngày mới (có ảnh cửa hàng + ảnh hóa đơn). <b>Các sheet, dòng và ảnh cũ trong file được giữ nguyên.</b> Mỗi tháng (giờ Việt Nam) dùng 1 file riêng.</p>
@@ -11492,7 +11511,8 @@
         async function backupCreate(buf, name, opts) {
             bk.status = 'working'; renderBackupModal();
             try {
-                if (!buf && (!name || name === BK_NAME)) name = bkMonthName(vnMonthKey());
+                if (bk.day) opts = Object.assign({ day: bk.day, month: bk.day.slice(0, 7) }, opts);
+                if (!buf && (!name || name === BK_NAME)) name = bkMonthName((opts && opts.month) || vnMonthKey());
                 bk.blob = await buildBackup(buf, opts); bk.name = name; bk.saved = false; bk.status = 'ready'; bk.stats = bkLastStats;
             }
             catch (e) {
