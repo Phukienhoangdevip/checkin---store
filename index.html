@@ -5280,8 +5280,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 152;
+        const APP_VER = 153;
         const APP_NOTES = {
+            153: ['Gửi qua Zalo nhẹ hơn để tránh treo "Đang gửi...": ảnh được nén gọn (rộng tối đa 1080px), chỉ gửi file không kèm chữ, vẫn gửi 1 lần tất cả ảnh', 'Sao lưu Excel: tên file tự đổi theo ngày – Tổng Data dd_mm_yy (ngày đã chọn trong Báo cáo ngày, hoặc hôm nay theo giờ Việt Nam), cả khi tạo mới lẫn cộng dồn'],
             152: ['Báo cáo ngày → Sao lưu Excel: chọn ngày nào thì chỉ thêm / làm mới sheet Thị trường của đúng ngày đó (không tự thêm hôm nay hay ngày khác), file thuộc đúng tháng của ngày, mở file là thấy ngay sheet đó'],
             151: ['[KT] Giao diện Kế toán: chữ chế độ PC to & nét hơn, bỏ chữ mờ, cân lại màu Sáng / Vàng / Tối', 'Thông báo cập nhật chỉ hiện những thay đổi dành cho tài khoản của bạn (Admin xem được tất cả)'],
             150: ['Kho → Chốt tồn (Admin): chọn ngày chốt (hôm nay = đúng lúc bấm), sửa tồn thực tế đã chốt với kế toán hoặc lấy từ file Excel phiếu kiểm kho, mã lệch tự điều chỉnh tại mốc chốt; tồn chốt thành tồn đầu kỳ sau', 'Khóa kỳ đã chốt: không tạo / sửa / xóa bill, phiếu nhập, phiếu trả có thời gian đến mốc chốt; Admin mở khóa phải ghi lý do (lưu nhật ký)', 'Xuất Biên bản chốt tồn ra Excel (ô ký Admin & Kế toán), xem lịch sử các lần chốt'],
@@ -6158,7 +6159,7 @@
             if (!out.length) return;
             const files = out.map(o => o.file);
             if (share) {
-                if (navigator.canShare && navigator.canShare({ files })) { navigator.share({ files }).catch(err => { if (!(err && err.name === 'AbortError')) showImagesViewer(out); }); }
+                if (navigator.canShare && navigator.canShare({ files: files.slice(0, 1) })) { zShare(files, () => showImagesViewer(out)); }
                 else showImagesViewer(out, 'Thiết bị chưa hỗ trợ chia sẻ trực tiếp. Nhấn giữ vào từng ảnh → Lưu ảnh / Chia sẻ, rồi chọn Zalo để gửi.');
                 return;
             }
@@ -6364,7 +6365,7 @@
                 const pages = rtDraw(h), imgs = [];
                 for (const cv of pages) { const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); imgs.push({ u8: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height }); cv.width = 0; cv.height = 0; }
                 const f = new File([ksPdf(imgs)], 'Phieu-tra-hang_' + rtDocNo(h) + '.pdf', { type: 'application/pdf' });
-                try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+                try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
                 kpiDl(f, f.name);
             } catch (e) { console.warn(e); alert('Không tạo được PDF: ' + (e && e.message || e)); }
         }
@@ -6712,7 +6713,7 @@
         async function ksSend() {
             if (!KS || !KS.pdf) return;
             const f = KS.pdf;
-            try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; } }
+            try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } }
             catch (e) { if (e && e.name === 'AbortError') return; }
             kpiDl(f, f.name);
         }
@@ -7970,7 +7971,7 @@
         function kpiSaveBlob(blob, name) {
             try {
                 const file = new File([blob], name, { type: blob.type });
-                if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(err => { if (!(err && err.name === 'AbortError')) kpiDl(blob, name); }); return; }
+                if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(err => { if (!(err && err.name === 'AbortError')) kpiDl(blob, name); }); return; }
             } catch (e) {}
             kpiDl(blob, name);
         }
@@ -8634,10 +8635,7 @@
             const c = shareCache[key];
             if (!c) { alert('Ảnh đang được tạo, vui lòng đợi 1-2 giây rồi bấm lại.'); return; }
             if (navigator.canShare && navigator.canShare({ files: [c.file] })) {
-                navigator.share({ files: [c.file], title: title, text: text }).catch(err => {
-                    if (err && err.name === 'AbortError') return;
-                    showImageViewer(c.dataUrl);
-                });
+                zShare([c.file], () => showImageViewer(c.dataUrl));   // v4.0: chỉ gửi ảnh, không kèm chữ (Zalo hay treo khi kèm chữ)
             } else {
                 showImageViewer(c.dataUrl, 'Thiết bị chưa hỗ trợ chia sẻ trực tiếp. Nhấn giữ vào ảnh → Lưu ảnh / Chia sẻ, rồi chọn Zalo để gửi.');
             }
@@ -8665,13 +8663,29 @@
             setTimeout(() => { alert(`Đã tải ${reportImages.length} ảnh báo cáo vào thư mục Tải xuống.`); openBackupModal('report'); }, reportImages.length * 500 + 300);
         }
 
+        // ===== v4.0: chia sẻ sang Zalo – ảnh nén gọn (≤1080px), chỉ gửi file (không kèm chữ/tiêu đề), vẫn gửi 1 lần tất cả =====
+        async function zShrinkFile(f) {
+            if (!f || !/^image\/(jpeg|png|webp)$/i.test(f.type)) return f;
+            try {
+                const bmp = await createImageBitmap(f), W = 1080, k = Math.min(1, W / bmp.width);
+                if (k >= 1 && f.size < 400 * 1024) { bmp.close && bmp.close(); return f; }
+                const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+                const g = cv.getContext('2d'); g.fillStyle = '#0b1120'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+                const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.8)); cv.width = 0; cv.height = 0;
+                return b ? new File([b], f.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg', { type: 'image/jpeg' }) : f;
+            } catch (e) { return f; }
+        }
+        async function zShare(files, onFail) {   // gửi 1 lần tất cả file (ảnh đã nén gọn), không kèm chữ / tiêu đề
+            files = (files || []).filter(Boolean); if (!files.length) return;
+            const sm = []; for (const f of files) sm.push(await zShrinkFile(f));
+            if (!(navigator.canShare && navigator.canShare({ files: sm }))) { if (onFail) onFail(); return; }
+            try { await navigator.share({ files: sm }); } catch (e) { if (!(e && e.name === 'AbortError') && onFail) onFail(); }
+        }
         function shareReportToZalo() {
             if (!reportImages.length) { alert('Ảnh báo cáo đang được tạo, vui lòng đợi vài giây rồi bấm lại.'); return; }
             const files = reportImages.map(i => i.file);
-            if (navigator.canShare && navigator.canShare({ files })) {
-                navigator.share({ files })
-                    .catch(err => { if (!(err && err.name === 'AbortError')) showImagesViewer(reportImages); })
-                    .finally(() => openBackupModal('report'));
+            if (navigator.canShare && navigator.canShare({ files: files.slice(0, 1) })) {
+                zShare(files, () => showImagesViewer(reportImages, 'Zalo chưa nhận được ảnh. Nhấn giữ vào từng ảnh → Lưu ảnh, rồi mở Zalo gửi từ thư viện ảnh.')).finally(() => openBackupModal('report'));
             } else {
                 showImagesViewer(reportImages, 'Thiết bị chưa hỗ trợ chia sẻ trực tiếp. Nhấn giữ vào từng ảnh → Lưu ảnh / Chia sẻ, rồi chọn Zalo để gửi.');
                 openBackupModal('report');
@@ -8835,7 +8849,7 @@
                 ${s.push ? `<button onclick="pushUnset('${escHtml(String(s.id))}')" class="w-full h-10 rounded-xl border border-rose-500/40 text-rose-300 font-bold text-xs">Bỏ đánh dấu Đẩy mạnh sale</button>` : ''}</div>`;
         }
         function pushShare() { const f = window.PUSH_FILES || []; if (!f.length) return;
-            if (navigator.canShare && navigator.canShare({ files: f })) navigator.share({ files: f }).catch(() => { });
+            if (navigator.canShare && navigator.canShare({ files: f.slice(0, 1) })) zShare(f);
             else f.forEach((x, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(x); a.download = x.name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1500); }, i * 400)); }
         function closeAdminAddStoreModal() { document.getElementById('admin-add-store-modal').classList.add('hidden'); }
         function handleAdminAddStore() {
@@ -10917,6 +10931,7 @@
 
         const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
         const BK_NAME = 'Sao-Luu-Hoang-De-TONG.xlsx';
+        const bkDayName = iso => { const [y, m, d] = String(iso || invTodayIso()).split('-'); return `Tổng Data ${d}_${m}_${y.slice(2)}.xlsx`; };   // v4.0: tên file theo ngày (giờ Việt Nam)
         let bk = { reason: 'manual', status: 'choose', name: '', saved: false, blob: null, error: '' };
 
         function exportBackupExcel() { openBackupModal('manual'); }
@@ -11489,6 +11504,7 @@
                 el.innerHTML = `
                     <p class="opacity-80 leading-relaxed">File Excel gồm: tổng quan, lịch sử bán hàng, check-in, nhập kho, cửa hàng, sản phẩm & tồn kho, và <b class="text-amber-500">sheet "Thị trường ngày..." kèm ảnh cửa hàng</b> của hôm nay.${bk.reason === 'clear' ? '<br><b class="text-rose-400">Bạn phải xuất và lưu file Excel trước thì mới xóa được bộ nhớ đệm. Việc này chỉ xóa ảnh lịch sử, dữ liệu chữ được giữ nguyên.</b>' : ''}${bk.reason === 'report' ? '<br><b class="text-amber-500">Hãy sao lưu sau khi gửi báo cáo để không mất dữ liệu.</b>' : ''}</p>
                     ${bk.day ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/40"><b class="text-amber-500">📅 Báo cáo ngày ${bk.day.split('-').reverse().join('/')}</b><div class="text-[11px] opacity-80 mt-0.5">Sheet <b>"Thị trường ${+bk.day.split('-')[2]}-${+bk.day.split('-')[1]}-${bk.day.slice(2, 4)}"</b> của đúng ngày này sẽ được thêm (hoặc làm mới) và <b>mở đầu tiên</b> khi mở file. <b>Không tự thêm sheet ngày khác</b> (kể cả hôm nay). File thuộc <b>tháng ${bk.day.split('-')[1]}/${bk.day.slice(0, 4)}</b>.</div></div>` : ''}
+                    <div class="text-[11px] opacity-80">📄 Tên file khi xuất: <b class="text-amber-500">${escHtml(bkDayName(bk.day || invTodayIso()))}</b> (theo ngày ${bk.day ? 'đã chọn' : 'hôm nay'}, giờ Việt Nam)</div>
                     <button onclick="backupCreate(null, BK_NAME)" class="${btn}bg-emerald-600 hover:bg-emerald-700 text-white"><i class="fa-solid fa-file-circle-plus"></i><span>Tạo file Excel tháng mới</span></button>
                     <button onclick="backupPickOld()" class="${btn}bg-blue-600 hover:bg-blue-700 text-white"><i class="fa-solid fa-layer-group"></i><span>Cộng dồn vào file tháng này (chọn từ Tệp)</span></button>
                     <p class="text-[11px] opacity-75 leading-relaxed">Cộng dồn = <b>chỉ thêm</b> dữ liệu mới vào cuối các sheet lịch sử và thêm sheet "Thị trường" của ngày mới (có ảnh cửa hàng + ảnh hóa đơn). <b>Các sheet, dòng và ảnh cũ trong file được giữ nguyên.</b> Mỗi tháng (giờ Việt Nam) dùng 1 file riêng.</p>
@@ -11513,7 +11529,7 @@
             try {
                 if (bk.day) opts = Object.assign({ day: bk.day, month: bk.day.slice(0, 7) }, opts);
                 if (!buf && (!name || name === BK_NAME)) name = bkMonthName((opts && opts.month) || vnMonthKey());
-                bk.blob = await buildBackup(buf, opts); bk.name = name; bk.saved = false; bk.status = 'ready'; bk.stats = bkLastStats;
+                bk.blob = await buildBackup(buf, opts); bk.name = bkDayName(bk.day || invTodayIso()); bk.saved = false;   // v4.0: luôn đặt tên Tổng Data dd_mm_yy bk.status = 'ready'; bk.stats = bkLastStats;
             }
             catch (e) {
                 if (e && e.code === 'MONTH') {
@@ -11551,7 +11567,7 @@
             if (!bk.blob) return;
             const file = new File([bk.blob], bk.name, { type: XLSX_MIME });
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                navigator.share({ files: [file], title: bk.name }).then(backupMarkSaved).catch(err => { if (!(err && err.name === 'AbortError')) backupDownload(); });
+                navigator.share({ files: [file] }).then(backupMarkSaved).catch(err => { if (!(err && err.name === 'AbortError')) backupDownload(); });
             } else backupDownload();
         }
         function backupDownload() {
@@ -12462,7 +12478,7 @@
         }
         function trkJpgShare() {
             const f = window.TRK_FILE; if (!f) return;
-            if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(() => {});
+            if (navigator.canShare && navigator.canShare({ files: [f] })) zShare([f]);
             else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1500); }
         }
         function mapToggleStore(id) {
