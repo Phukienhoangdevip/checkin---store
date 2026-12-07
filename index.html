@@ -91,6 +91,18 @@
             #ks-print .ks-pg { break-after: page; page-break-after: always; box-shadow: none !important; }
             #ks-print .ks-pg:last-child { break-after: auto; page-break-after: auto; }
         }
+            /* v3.3: bản đồ toàn màn hình + tự vẽ tuyến */
+        #map-box.map-fs { position: fixed !important; inset: 0 !important; z-index: 58 !important; height: 100vh !important; height: 100dvh !important; min-height: 0 !important; border-radius: 0 !important; border: 0 !important; }
+        #map-box.map-fs .leaflet-top { top: env(safe-area-inset-top); }
+        #map-box.md-swipe, #map-box.md-swipe .leaflet-container { touch-action: none; cursor: crosshair; }
+        .md-ctl { display: flex; flex-direction: column; gap: 6px; }
+        .md-ctl button { width: 40px; height: 40px; border-radius: 10px; border: 2px solid rgba(0,0,0,.25); background: #fff; color: #0f172a; font-size: 18px; font-weight: 800; box-shadow: 0 1px 5px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; }
+        .md-ctl button.on { background: #8b5cf6; color: #fff; border-color: #6d28d9; }
+        #md-bar { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 1000; background: rgba(15,23,42,.94); color: #e5e7eb; border: 1px solid rgba(139,92,246,.6); border-radius: 16px; padding: 8px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+        #md-bar button { height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(148,163,184,.35); background: #1e293b; color: #e5e7eb; font-weight: 800; font-size: 12px; white-space: nowrap; }
+        #md-bar button.pri { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+        #md-bar button.on { background: #8b5cf6; border-color: #8b5cf6; color: #fff; }
+        #md-bar button:disabled { opacity: .4; }
     </style>
 </head>
 <body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
@@ -5165,8 +5177,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 145;
+        const APP_VER = 146;
         const APP_NOTES = {
+            146: ['Bản đồ: nút ⛶ phóng to toàn màn hình; nút ✍️ Tự vẽ tuyến – chạm từng chấm theo thứ tự (hiện số 1, 2, 3…) hoặc 👆 Vuốt nối lướt ngón tay qua các chấm, Hoàn tác / Xóa hết, Dùng tuyến này → đi đúng thứ tự đã vẽ, tính km đường ô tô, chia chặng Google Maps'],
             145: ['Lịch sử trả kho: nút chính đổi thành Xuất Excel CÁC PHIẾU ĐÃ TICK (hiện số phiếu đang tick), app tự vẽ lại không làm mất tick; nút Xuất toàn bộ để riêng', 'Sửa phiếu trả kho: sửa được ngày và giờ trả (không cho tương lai), kế toán nhận; Admin sửa mọi phiếu, sales sửa phiếu của mình; ghi lại người sửa và thời gian cũ'],
             144: ['Lịch sử trả kho: mọi tài khoản tick chọn được phiếu (có ô Tick tất cả) và bấm Xuất Excel các phiếu đã tick – sheet Chi tiết (lọc được, TỔNG CỘNG theo bộ lọc) + sheet Tổng theo sản phẩm. Nút Xóa vẫn chỉ Admin'],
             143: ['Trả hàng về kho: bắt buộc nhập tên kế toán nhận hàng (gợi ý sẵn các nick Kế toán), chọn được ngày giờ trả (mặc định là bây giờ, không cho chọn giờ tương lai)', 'Trả hàng xong xuất ngay file PDF Phiếu trả hàng A4 (Tồn trước · SL trả · Tồn sau, ô ký tên); Lịch sử trả kho có nút PDF cho từng phiếu', 'Phiếu kiểm kho: thêm nút Xuất Excel – có công thức Tồn cuối / Chênh lệch / Giá trị tồn, nút lọc ở mọi cột, TỔNG CỘNG tự cộng theo bộ lọc'],
@@ -11434,7 +11447,7 @@
                 const road = mapState.road && mapState.road.key === rk ? mapState.road : null;
                 routeCard = `
                 <div class="bg-theme-card border border-amber-500/40 p-4 rounded-2xl shadow-sm space-y-3">
-                    <h3 class="font-bold text-sm flex items-center space-x-2"><i class="fa-solid fa-route text-amber-500"></i><span>Tuyến đường tối ưu: ${mapState.order.length} điểm</span></h3>
+                    <h3 class="font-bold text-sm flex items-center space-x-2"><i class="fa-solid fa-route text-amber-500"></i><span>${mapState.manual ? 'Tuyến tự vẽ' : 'Tuyến đường tối ưu'}: ${mapState.order.length} điểm</span></h3>
                     <div class="text-xs space-y-0.5">
                         ${mapState.drive ? `<div>Quãng đường ô tô: <b class="text-amber-500">${kmText(mapState.total)}</b>${mapState.round ? ' (có về điểm xuất phát)' : ' (từ điểm xuất phát tới điểm cuối)'}</div>`
                             : `<div class="text-rose-400 font-semibold">Chưa lấy được quãng đường ô tô (mất mạng hoặc máy chủ bản đồ đang bận).</div><button onclick="mapRetryDrive()" class="mt-1 px-3 py-2 rounded-lg bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-car mr-1"></i>Tính lại đường ô tô</button>`}
@@ -11580,11 +11593,92 @@
             // Bản 77: mở app từ file trên máy tính thì OpenStreetMap chặn (403) → dùng nền CARTO
             useBase(mapBaseIdx != null ? mapBaseIdx : (location.protocol === 'file:' ? 1 : 0)); schedule();
             mapLayer = L.layerGroup().addTo(map);
+            mdInitMap(map, box);   // v3.3: nút Phóng to + Tự vẽ tuyến
             if (mapState.view) map.setView(mapState.view.c, mapState.view.z); else mapFit();
             mapDrawAll(); mapDetailInit();
             setTimeout(() => { if (alive()) map.invalidateSize(); }, 250);
         }
 
+        // ===== v3.3 (Bản 146): Bản đồ toàn màn hình + Tự vẽ tuyến (chạm từng điểm theo số thứ tự / vuốt nối điểm) =====
+        const MD = { on: false, swipe: false, fs: false, seq: [], hist: [] };
+        function mdInitMap(map, box) {
+            MD.fs = false; MD.swipe = false; box.classList.remove('map-fs', 'md-swipe'); document.body.style.overflow = '';
+            const Ctl = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
+                const d = L.DomUtil.create('div', 'md-ctl'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+                d.innerHTML = `<button type="button" id="md-fs-btn" title="Phóng to bản đồ" aria-label="Phóng to bản đồ">⛶</button><button type="button" id="md-draw-btn" title="Tự vẽ tuyến" aria-label="Tự vẽ tuyến">✍️</button>`;
+                d.querySelector('#md-fs-btn').onclick = () => mdFs(); d.querySelector('#md-draw-btn').onclick = () => mdToggle(); return d; } });
+            new Ctl().addTo(map);
+            // vuốt nối điểm
+            const C = map.getContainer(); let stroke = null, path = [];
+            const pt = e => { const r = C.getBoundingClientRect(); return L.point(e.clientX - r.left, e.clientY - r.top); };
+            const hit = p => { let best = null, bd = 26; mdStores().forEach(s => { const q = map.latLngToContainerPoint([Number(s.lat), Number(s.lng)]), d = q.distanceTo(p); if (d < bd) { bd = d; best = String(s.id); } }); return best; };
+            C.addEventListener('pointerdown', e => { if (!MD.on || !MD.swipe || e.target.closest('.md-ctl,#md-bar,.leaflet-control')) return; e.preventDefault(); try { C.setPointerCapture(e.pointerId); } catch (x) {}
+                MD.hist.push(MD.seq.slice()); path = [map.containerPointToLatLng(pt(e))]; stroke = L.polyline(path, { color: '#a78bfa', weight: 5, opacity: .7, dashArray: '2 8' }).addTo(mapLayer); mdHit(hit(pt(e))); }, { passive: false });
+            C.addEventListener('pointermove', e => { if (!stroke) return; e.preventDefault(); const p = pt(e); path.push(map.containerPointToLatLng(p)); stroke.setLatLngs(path); mdHit(hit(p)); }, { passive: false });
+            const end = () => { if (!stroke) return; stroke = null; path = []; if (MD.hist.length && MD.hist[MD.hist.length - 1].join() === MD.seq.join()) MD.hist.pop(); mapDrawAll(); mdBar(); };
+            C.addEventListener('pointerup', end); C.addEventListener('pointercancel', end);
+            mdApplyMode(); mdBar();
+        }
+        const mdStores = () => mapStores().filter(mapHasCoord).filter(s => !closedToday(s));
+        function mdHit(id) { if (!id || MD.seq.includes(id)) return; MD.seq.push(id); mdLive(); }
+        function mdLive() {   // vẽ nhanh trong lúc vuốt (không vẽ lại cả bản đồ)
+            ['md-n', 'md-n2'].forEach(k => { const e = document.getElementById(k); if (e) e.textContent = MD.seq.length; });
+            if (!mapLayer) return; if (MD._live) { try { mapLayer.removeLayer(MD._live); } catch (e) {} }
+            const g = L.layerGroup(); const ll = MD.seq.map(mapById).filter(Boolean).map(s => [Number(s.lat), Number(s.lng)]);
+            if (ll.length > 1) L.polyline(ll, { color: '#8b5cf6', weight: 4, opacity: .95 }).addTo(g);
+            MD.seq.forEach((id, i) => { const s = mapById(id); if (s) L.marker([Number(s.lat), Number(s.lng)], { icon: mapIcon('#8b5cf6', 28, i + 1, '#fff'), zIndexOffset: 900, interactive: false }).addTo(g); });
+            g.addTo(mapLayer); MD._live = g;
+        }
+        function mdDrawInto(layer) {
+            MD._live = null;
+            const idx = {}; MD.seq.forEach((id, i) => idx[id] = i + 1);
+            const ll = MD.seq.map(mapById).filter(Boolean).map(s => [Number(s.lat), Number(s.lng)]);
+            if (mapMeOk() && ll.length) L.polyline([[currentLivePos.lat, currentLivePos.lng], ll[0]], { color: '#8b5cf6', weight: 3, opacity: .6, dashArray: '6 8' }).addTo(layer);
+            if (ll.length > 1) L.polyline(ll, { color: '#8b5cf6', weight: 4, opacity: .95 }).addTo(layer);
+            mdStores().forEach(s => { const id = String(s.id), n = idx[id], v = visitedToday(s);
+                const icon = n ? mapIcon('#8b5cf6', 30, n, '#fff') : mapIcon(v ? '#10b981' : (mapState.sel.has(id) ? '#f59e0b' : '#94a3b8'), 22, v ? '✓' : '', '#fff');
+                L.marker([Number(s.lat), Number(s.lng)], { icon, zIndexOffset: n ? 800 : 0, title: stName(s) }).on('click', () => mdTap(id)).addTo(layer); });
+        }
+        function mdTap(id) { if (MD.swipe) return; MD.hist.push(MD.seq.slice()); const i = MD.seq.indexOf(id); if (i >= 0) MD.seq.splice(i, 1); else MD.seq.push(id); mapDrawAll(); mdBar(); }
+        function mdUndo() { if (!MD.hist.length) return; MD.seq = MD.hist.pop(); mapDrawAll(); mdBar(); }
+        function mdClear() { if (!MD.seq.length) return; MD.hist.push(MD.seq.slice()); MD.seq = []; mapDrawAll(); mdBar(); }
+        function mdSwipe() { MD.swipe = !MD.swipe; mdApplyMode(); mdBar(); }
+        function mdApplyMode() {
+            if (!leafMap) return; const box = document.getElementById('map-box'); if (box) box.classList.toggle('md-swipe', MD.on && MD.swipe);
+            if (MD.on && MD.swipe) { leafMap.dragging.disable(); if (leafMap.tap) leafMap.tap.disable(); } else { leafMap.dragging.enable(); if (leafMap.tap) leafMap.tap.enable(); }
+            const b = document.getElementById('md-draw-btn'); if (b) b.classList.toggle('on', MD.on);
+        }
+        function mdToggle() {
+            MD.on = !MD.on; MD.swipe = false; MD.hist = [];
+            if (MD.on) MD.seq = mapState.manual ? mapState.order.slice() : [];
+            if (leafMap) leafMap.closePopup(); mdApplyMode(); mapDrawAll(); mdBar();
+        }
+        function mdFs(force) {
+            const box = document.getElementById('map-box'); if (!box || !leafMap) return;
+            MD.fs = force != null ? force : !MD.fs; box.classList.toggle('map-fs', MD.fs); document.body.style.overflow = MD.fs ? 'hidden' : '';
+            const b = document.getElementById('md-fs-btn'); if (b) { b.textContent = MD.fs ? '✕' : '⛶'; b.title = MD.fs ? 'Thu nhỏ bản đồ' : 'Phóng to bản đồ'; b.classList.toggle('on', MD.fs); }
+            setTimeout(() => { if (leafMap) leafMap.invalidateSize(); }, 60); setTimeout(() => { if (leafMap) leafMap.invalidateSize(); }, 350);
+            if (!MD.fs) { const el = document.getElementById('map-box'); if (el) el.scrollIntoView({ block: 'center' }); }
+        }
+        function mdBar() {
+            const box = document.getElementById('map-box'); if (!box) return; let bar = document.getElementById('md-bar');
+            if (!MD.on) { if (bar) bar.remove(); return; }
+            if (!bar) { bar = document.createElement('div'); bar.id = 'md-bar'; box.appendChild(bar); L.DomEvent.disableClickPropagation(bar); L.DomEvent.disableScrollPropagation(bar); }
+            const n = MD.seq.length;
+            bar.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><b>✍️ Tuyến tự vẽ: <span id="md-n">${n}</span> điểm</b><span style="opacity:.75;font-size:11px;text-align:right">${MD.swipe ? 'Lướt ngón tay qua các chấm' : 'Chạm chấm theo thứ tự · chạm lại để bỏ'}</span></div>
+                <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px"><button type="button" class="${MD.swipe ? 'on' : ''}" onclick="mdSwipe()">👆 Vuốt nối${MD.swipe ? ' ✓' : ''}</button><button type="button" onclick="mdUndo()" ${MD.hist.length ? '' : 'disabled'}>↶ Hoàn tác</button><button type="button" onclick="mdClear()" ${n ? '' : 'disabled'}>Xóa hết</button></div>
+                <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-top:6px"><button type="button" class="pri" onclick="mdUse()" ${n ? '' : 'disabled'}>✓ Dùng tuyến này (<span id="md-n2">${n}</span> điểm)</button><button type="button" onclick="mdToggle()">✕ Thoát</button></div>`;
+        }
+        async function mdUse() {
+            const ids = MD.seq.filter(id => mapById(id)); if (!ids.length) return;
+            mapState.order = ids.slice(); mapState.sel = new Set(ids); mapState.start = 'me'; mapState.manual = true; mapState.chang = 0; mapState.chRoad = {}; mapState.road = null;
+            mapAssignCh(true); mapComputeLegs(); routeDaySave();
+            MD.on = false; MD.swipe = false; MD.hist = []; mdApplyMode(); mdBar(); refreshMapUI();
+            const st = document.getElementById('map-status'); if (st) st.innerHTML = '⏳ Đang lấy đường ô tô theo đúng thứ tự anh vẽ...';
+            const ok = await mapDriveRoute(); routeDaySave(); refreshMapUI();
+            const st2 = document.getElementById('map-status'); if (st2) st2.innerHTML = ok ? '🚗 Tuyến tự vẽ ' + ids.length + ' điểm · ' + kmText(mapState.total) + ' đường ô tô (đi đúng thứ tự đã vẽ).' : '⚠️ Chưa lấy được đường ô tô (mất mạng / máy chủ bận) – đang tạm tính đường chim bay. Bấm Tính lại khi có mạng.';
+            if (MD.fs) mdFs(false);
+        }
         function mapFit() {
             if (!leafMap) return;
             const stores = mapStores().filter(mapHasCoord);
@@ -11630,6 +11724,7 @@
                 mapState.order.forEach(id => { const s = mapById(id); if (s) line.push([Number(s.lat), Number(s.lng)]); });
                 if (mapState.round && line.length > 1) line.push(line[0]);
             }
+            if (MD.on) { mdDrawInto(mapLayer); mapMeMarker = null; mapUpdateMe(); return; }   // v3.3: chế độ tự vẽ tuyến
             cluDrawInto(mapLayer); trkDrawInto(mapLayer);
             if (road) L.polyline(road.coords, { color: '#0ea5e9', weight: 5, opacity: .85 }).addTo(mapLayer);
             else if (line.length > 1) L.polyline(line, { color: '#f59e0b', weight: 4, opacity: .9, dashArray: '8 8' }).addTo(mapLayer);
@@ -11658,7 +11753,7 @@
             if (leafMap) { leafMap.setView([currentLivePos.lat, currentLivePos.lng], 16); mapUpdateMe(); }
         }
 
-        function mapInvalidateRoute() { mapState.order = []; mapState.legs = []; mapState.total = 0; mapState.road = null; }
+        function mapInvalidateRoute() { mapState.order = []; mapState.legs = []; mapState.total = 0; mapState.road = null; mapState.manual = false; }
         // ===== Bản 97: tìm cửa hàng trên bản đồ + điểm xuất phát =====
         const stQ = s => normTxt([stName(s), s.owner, s.phone, s.address, s.ward, s.district, s.city].filter(Boolean).join(' '));
         function mapStartOpts(pts) {
@@ -12215,7 +12310,7 @@
                 if (!mapMeOk()) { alert('Chưa lấy được vị trí của bạn. Hãy bật định vị (GPS) trên điện thoại, hoặc chọn "Điểm xuất phát" là một cửa hàng.'); return; }
                 nodes = [{ lat: currentLivePos.lat, lng: currentLivePos.lng }].concat(sel.map(s => ({ lat: Number(s.lat), lng: Number(s.lng), store: s })));
             }
-            mapState.chang = 0; mapState.chRoad = {};
+            mapState.chang = 0; mapState.chRoad = {}; mapState.manual = false;
             if (nodes.length < 2) { mapState.order = nodes.filter(n => n.store).map(n => String(n.store.id)); mapComputeLegs(); mapState.road = null; refreshMapUI(); mapFit(); return; }
             // Bản 77: quãng đường ô tô thực tế (OSRM), lỗi / mất mạng thì dùng đường chim bay
             const st = document.getElementById('map-status'); if (st) st.innerHTML = '⏳ Đang tính quãng đường ô tô giữa các điểm...';
