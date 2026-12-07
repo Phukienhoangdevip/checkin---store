@@ -692,8 +692,16 @@
         </div>
         <div id="rt-list" class="flex-1 overflow-y-auto px-4 py-3 space-y-2"></div>
         <div class="px-4 py-3 border-t border-theme-border space-y-2" style="padding-bottom:max(12px, env(safe-area-inset-bottom))">
-            <div class="text-[11px] font-bold uppercase opacity-70">Thông tin người nhận ở kho</div>
-            <input type="text" id="rt-name" placeholder="Tên người nhận ở kho *" class="w-full px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm outline-none">
+            <div class="text-[11px] font-bold uppercase opacity-70">Kế toán nhận hàng & thời gian trả</div>
+            <input type="text" id="rt-name" list="rt-kt-list" autocomplete="off" oninput="this.classList.remove('border-rose-500');document.getElementById('rt-name-err').classList.add('hidden')" placeholder="Tên kế toán nhận hàng * (bắt buộc)" class="w-full px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm outline-none">
+            <datalist id="rt-kt-list"></datalist>
+            <div id="rt-name-err" class="hidden text-[11px] font-bold text-rose-500 -mt-1">Bắt buộc nhập tên kế toán nhận hàng</div>
+            <div class="grid grid-cols-[1fr_auto_auto] gap-2 items-center">
+                <input type="date" id="rt-date" oninput="rtWhenTouch()" class="min-w-0 px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm outline-none">
+                <input type="time" id="rt-time" oninput="rtWhenTouch()" class="w-28 px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm outline-none">
+                <button type="button" onclick="rtWhenReset()" class="px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-xs font-bold whitespace-nowrap">Bây giờ</button>
+            </div>
+            <div id="rt-when-note" class="text-[10px] opacity-60 -mt-1">Mặc định: lúc bấm xác nhận</div>
             <div class="grid grid-cols-2 gap-2">
                 <input type="tel" id="rt-phone" placeholder="SĐT người nhận" class="px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm outline-none">
                 <input type="text" id="rt-note" placeholder="Ghi chú / lý do" class="px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm outline-none">
@@ -4477,6 +4485,9 @@
             if (!db.warehouse.some(w => w.qty > 0)) { alert('Kho đang trống, không có hàng để trả.'); return; }
             rtDraft = {};
             ['rt-search', 'rt-name', 'rt-phone', 'rt-note'].forEach(id => document.getElementById(id).value = '');
+            const dl = document.getElementById('rt-kt-list'); if (dl) dl.innerHTML = (db.users || []).filter(u => u.role === 'ketoan' && u.status === 'approved').map(u => `<option value="${escHtml(u.fullname || u.username)}">`).join('');   // v3.0: gợi ý tên kế toán
+            const ne = document.getElementById('rt-name'); if (ne) ne.classList.remove('border-rose-500'); const er = document.getElementById('rt-name-err'); if (er) er.classList.add('hidden');
+            rtWhenReset();
             renderReturnList();
             document.getElementById('return-modal').classList.remove('hidden');
         }
@@ -4516,18 +4527,21 @@
             const ids = Object.keys(rtDraft).filter(id => rtDraft[id] > 0);
             if (!ids.length) { alert('Hãy chọn ít nhất 1 sản phẩm và số lượng cần trả.'); return; }
             const name = document.getElementById('rt-name').value.trim();
-            if (!name) { alert('Hãy nhập tên người nhận ở kho.'); document.getElementById('rt-name').focus(); return; }
+            if (!name) { const el = document.getElementById('rt-name'); el.classList.add('border-rose-500'); document.getElementById('rt-name-err').classList.remove('hidden'); alert('Bắt buộc nhập tên kế toán nhận hàng.'); el.focus(); return; }
+            const when = rtWhenValue(); if (!when) return;   // v3.0: ngày giờ trả (mặc định = bây giờ)
             const items = ids.map(id => { const p = db.productsMaster.find(x => String(x.id) === String(id)); return { productId: id, name: p ? p.name : id, q: Math.min(rtDraft[id], orderStockOf(id)) }; }).filter(i => i.q > 0);
             const total = items.reduce((a, i) => a + i.q, 0);
-            if (!confirm(`Xác nhận trả ${total} cái (${items.length} sản phẩm) về kho?\nNgười nhận: ${name}\n\n` + items.map(i => `- ${i.name} x${i.q}`).join('\n') + '\n\nSố lượng sẽ được trừ khỏi kho tồn.')) return;
-            items.forEach(i => { const w = db.warehouse.find(x => String(x.productId) === String(i.productId)); if (w) { const before = Number(w.qty) || 0; w.qty = Math.max(0, before - i.q); stockLog('return', i.productId, w.qty - before, 'Trả kho cho ' + name); } });
+            if (!confirm(`Xác nhận trả ${total} cái (${items.length} sản phẩm) về kho?\nKế toán nhận: ${name}\nThời gian: ${when}\n\n` + items.map(i => `- ${i.name} x${i.q}`).join('\n') + '\n\nSố lượng sẽ được trừ khỏi kho tồn.')) return;
+            items.forEach(i => { const w = db.warehouse.find(x => String(x.productId) === String(i.productId)); if (w) { const before = Number(w.qty) || 0; w.qty = Math.max(0, before - i.q); i.before = before; i.after = w.qty; stockLog('return', i.productId, w.qty - before, 'Trả kho cho ' + name); } });
             const u = getCurrentUser();
             if (!db.returnHistory) db.returnHistory = [];
-            db.returnHistory.unshift({ id: Date.now().toString(), time: vnNowStr(), username: u.username, byName: u.fullname || u.username, receiverName: name, receiverPhone: document.getElementById('rt-phone').value.trim(), note: document.getElementById('rt-note').value.trim(), items });
+            const rec = { id: Date.now().toString(), time: when, username: u.username, byName: u.fullname || u.username, receiverName: name, receiverPhone: document.getElementById('rt-phone').value.trim(), note: document.getElementById('rt-note').value.trim(), items };
+            if (rtWhenTouched) rec.createdAt = vnNowStr();
+            db.returnHistory.unshift(rec);
             saveData(); rtDraft = {};
             document.getElementById('return-modal').classList.add('hidden');
-            alert(`Đã trả ${total} cái về kho cho ${name}.`);
             render();
+            if (confirm(`Đã trả ${total} cái về kho cho kế toán ${name}.\n\nBấm OK để xuất file PDF phiếu trả hàng.`)) rtPdf(rec);
         }
         // Bản 57: "chưa gặp chủ" = nút Không gặp chủ HOẶC mục quan tâm / ghi chú có chữ "chưa/không gặp chủ"
         const NOOWNER_RE = /(chua|khong|ko|k|chang)\s*(duoc\s*)?gap\s*(duoc\s*)?chu/;
@@ -4826,7 +4840,7 @@
                 ${ktRep === 'xuat' ? ktViewTongXuat() : ktViewTongBan()}</div>`;
         }
         // ===== v2.5: GIAO DIỆN KẾ TOÁN MỚI – 2 bố cục Điện thoại / Máy tính (PC), chuông cập nhật, thẻ phiên bản =====
-        const APP_BUILD_DATE = '06/12/2026';
+        const APP_BUILD_DATE = '07/12/2026';
         const KT_PAGES = {
             tongquan: ['fa-house', 'Tổng quan hôm nay', 'Tổng quan', 'Doanh thu, đơn bán và xuất kho trong ngày – tự reset lúc 00:00'],
             cho: ['fa-inbox', 'Chờ xử lý', 'Chờ xử lý', 'Bill bán và phiếu xuất mới – kiểm tra rồi chuyển vào báo cáo'],
@@ -4972,7 +4986,8 @@
                 ${cats.map(c => { const R = L.filter(r => r.cat === c); return `<tr><td colspan="8" class="p-2 pt-3 font-black text-amber-500 uppercase text-[11px]">${escHtml(c)} · ${R.length} mã</td></tr>` + R.map(row).join('') + sub('Cộng ' + c, R); }).join('') || '<tr><td colspan="8" class="p-6 text-center opacity-60">Không có hàng trong khoảng này</td></tr>'}
                 ${L.length ? sub('TỔNG CỘNG · ' + L.length + ' mã', L) : ''}</tbody></table></div></div></div>`;
         }
-        async function ktTonExcel() {
+        async function ktTonExcel() { const [a, b] = ktIsoRange(); return ksExcel(a, b); }   // v3.0: dùng chung mẫu Excel phiếu kiểm kho (công thức + bộ lọc)
+        async function ktTonExcelOld() {
             if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, vui lòng kiểm tra mạng rồi thử lại.'); return; }
             const D = ktTonData(); if (!D.L.length) { alert('Khoảng ngày này chưa có hàng trong kho.'); return; }
             try {
@@ -5150,8 +5165,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 142;
+        const APP_VER = 143;
         const APP_NOTES = {
+            143: ['Trả hàng về kho: bắt buộc nhập tên kế toán nhận hàng (gợi ý sẵn các nick Kế toán), chọn được ngày giờ trả (mặc định là bây giờ, không cho chọn giờ tương lai)', 'Trả hàng xong xuất ngay file PDF Phiếu trả hàng A4 (Tồn trước · SL trả · Tồn sau, ô ký tên); Lịch sử trả kho có nút PDF cho từng phiếu', 'Phiếu kiểm kho: thêm nút Xuất Excel – có công thức Tồn cuối / Chênh lệch / Giá trị tồn, nút lọc ở mọi cột, TỔNG CỘNG tự cộng theo bộ lọc'],
             142: ['Kế toán: trang Tổng quan hôm nay (mở đầu tiên) – đồng hồ giờ Việt Nam, câu chào theo buổi sáng / chiều / tối, tổng doanh thu, tổng đơn bán, tổng xuất kho so với hôm qua, doanh thu theo giờ, top 5 sản phẩm, theo từng sales; tự reset lúc 00:00'],
             141: ['Hướng dẫn sử dụng có hình ảnh: menu Thêm → Hướng dẫn sử dụng (12 phần: cài app, Hôm nay, Điểm bán, Bán hàng, Bản đồ, Kho, Báo cáo, Nộp tiền, Đặt hàng, Đồng bộ, Kế toán, Hỏi đáp); có tìm kiếm, mục lục, In / PDF, đọc được khi mất mạng'],
             140: ['Báo cáo khoảng ngày → bảng Tồn đầu | Nhập | Bán | Trả kho | Tồn cuối: chọn Mẫu sản phẩm (gộp mọi màu, ví dụ Đồng hồ Picom P60) hoặc Gộp theo mẫu toàn kho; bấm số Tổng nhập / Tổng bán / Trả kho / Tồn cuối xem lịch sử theo dõi (tồn chạy, bấm đơn mở bill)'],
@@ -5513,9 +5529,9 @@
  ${admin ? `<button onclick="openRtRestore()" class="mt-2 w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-bold"><i class="fa-solid fa-trash-arrow-up mr-1"></i>Khôi phục phiếu trả kho đã xóa</button>` : ''}
                 ${admin ? `<button onclick="rtBulkDelete()" class="mt-2 w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold"><i class="fa-solid fa-trash-can mr-1"></i>Xóa các phiếu đã tick (phiếu test)</button>` : ''}
                 <div class="mt-3 overflow-x-auto"><table class="w-full min-w-[720px] border-collapse">
-                    <thead><tr class="bg-amber-500/20 text-amber-500 font-bold">${admin ? `<th class="${td}">✓</th>` : ''}<th class="${td}">Thời gian</th><th class="${td}">Người trả</th><th class="${td}">Người nhận ở kho</th><th class="${td}">SĐT</th><th class="${td}">Sản phẩm</th><th class="${td} text-right">SL</th><th class="${td}">Ghi chú</th>${admin ? `<th class="${td}">Admin</th>` : ''}</tr></thead>
+                    <thead><tr class="bg-amber-500/20 text-amber-500 font-bold">${admin ? `<th class="${td}">✓</th>` : ''}<th class="${td}">Thời gian</th><th class="${td}">Người trả</th><th class="${td}">Kế toán nhận</th><th class="${td}">SĐT</th><th class="${td}">Sản phẩm</th><th class="${td} text-right">SL</th><th class="${td}">Ghi chú</th>${admin ? `<th class="${td}">Admin</th>` : ''}</tr></thead>
                     <tbody>${rows.map(r => { const first = r.k === 0, rs = first ? ` rowspan="${r.n}"` : '', zebra = r.gi % 2 ? 'bg-theme-input/40' : '';
-                        return `<tr class="${zebra}">${first ? `${admin ? `<td class="${td} text-center"${rs}><input type="checkbox" data-rtsel="${r.gi}" class="w-4 h-4 accent-rose-500"></td>` : ''}<td class="${td} whitespace-nowrap"${rs}>${escHtml(r.h.time)}</td><td class="${td} font-semibold"${rs}>${escHtml(r.h.byName || r.h.username || '')}</td><td class="${td} font-semibold"${rs}>${escHtml(r.h.receiverName || '')}</td><td class="${td}"${rs}>${escHtml(r.h.receiverPhone || '')}</td>` : ''}<td class="${td}">${escHtml(r.it.name || '')}</td><td class="${td} text-right font-bold">${r.it.q || ''}</td>${first ? `<td class="${td}"${rs}>${escHtml(r.h.note || '')}${r.h.editedAt ? `<div class="text-[10px] opacity-60">Đã sửa ${escHtml(r.h.editedAt)}</div>` : ''}</td>${admin ? `<td class="${td} whitespace-nowrap"${rs}><button onclick="rtEdit(${r.gi})" class="text-amber-500 font-bold mr-2">Sửa</button><button onclick="deleteReturnRecord(${r.gi})" class="text-rose-400 font-bold">Xóa</button></td>` : ''}` : ''}</tr>`; }).join('')}
+                        return `<tr class="${zebra}">${first ? `${admin ? `<td class="${td} text-center"${rs}><input type="checkbox" data-rtsel="${r.gi}" class="w-4 h-4 accent-rose-500"></td>` : ''}<td class="${td} whitespace-nowrap"${rs}>${escHtml(r.h.time)}<button onclick="rtPdfAt(${r.gi})" class="mt-1.5 block px-2 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-[10px] font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF phiếu</button></td><td class="${td} font-semibold"${rs}>${escHtml(r.h.byName || r.h.username || '')}</td><td class="${td} font-semibold"${rs}>${escHtml(r.h.receiverName || '')}</td><td class="${td}"${rs}>${escHtml(r.h.receiverPhone || '')}</td>` : ''}<td class="${td}">${escHtml(r.it.name || '')}</td><td class="${td} text-right font-bold">${r.it.q || ''}</td>${first ? `<td class="${td}"${rs}>${escHtml(r.h.note || '')}${r.h.editedAt ? `<div class="text-[10px] opacity-60">Đã sửa ${escHtml(r.h.editedAt)}</div>` : ''}</td>${admin ? `<td class="${td} whitespace-nowrap"${rs}><button onclick="rtEdit(${r.gi})" class="text-amber-500 font-bold mr-2">Sửa</button><button onclick="deleteReturnRecord(${r.gi})" class="text-rose-400 font-bold">Xóa</button></td>` : ''}` : ''}</tr>`; }).join('')}
                     <tr class="bg-amber-500/10 font-bold"><td class="${td}" colspan="${admin ? 6 : 5}">TỔNG CỘNG (${list.length} lần trả)</td><td class="${td} text-right">${tot}</td><td class="${td}" colspan="${admin ? 2 : 1}"></td></tr></tbody></table></div></details>`;
         }
         function rtBulkDelete() {
@@ -6089,6 +6105,136 @@
         // ===== Bản 130: Phiếu kiểm kho A4 – in ngay hoặc gửi PDF cho kế toán (không thêm thư viện) =====
         let KS = null;
         const ksD = iso => iso ? iso.split('-').reverse().join('/') : '';
+        // ===== v3.0: PHIẾU TRẢ HÀNG PDF (A4, cùng kiểu phiếu kiểm kho) + PHIẾU KIỂM KHO EXCEL (công thức + bộ lọc) =====
+        function rtDocNo(h) { const m = String(h.time || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/), t = String(h.time || '').match(/^(\d{2}):(\d{2})/); return 'PTK-' + (m ? m[3].slice(2) + m[2].padStart(2, '0') + m[1].padStart(2, '0') : '') + (t ? '-' + t[1] + t[2] : '') + '-' + String(h.id || '').slice(-3).toUpperCase(); }
+        function rtDraw(h) {
+            const S = 2.5, W = 794, H = 1123, M = 34, F = '"Helvetica Neue",Helvetica,Arial,sans-serif';
+            const C = { ink: '#0f172a', sub: '#475569', mute: '#94a3b8', grid: '#cbd5e1', edge: '#334155', gold: '#d97706', goldBg: '#fef3c7', head: '#f1f5f9', zebra: '#f8fafc', subBg: '#eef2f7', totBg: '#e2e8f0', red: '#b91c1c' };
+            const items = (h.items || []).map(it => { const p = db.productsMaster.find(x => String(x.id) === String(it.productId)); return { ...it, code: p ? prodCode(p) : '', g: whGroupOf(it.name) }; });
+            const GO = WH_GROUPS.map(x => x[0]).concat(['Khác']);
+            items.sort((p, q) => (GO.indexOf(p.g) - GO.indexOf(q.g)) || String(p.name).localeCompare(String(q.name), 'vi'));
+            const hasBA = items.some(i => i.before != null);
+            const cols = [{ k: 'stt', t: 'STT', w: 34, al: 'center' }, { k: 'code', t: 'Mã SP', w: 74, al: 'left' }, { k: 'name', t: 'Sản phẩm', w: 0, al: 'left' }, { k: 'before', t: 'Tồn trước', w: 66 }, { k: 'q', t: 'SL trả', w: 62 }, { k: 'after', t: 'Tồn sau', w: 66 }];
+            cols[2].w = W - 2 * M - cols.reduce((x, c) => x + c.w, 0); let xx = M; cols.forEach(c => { c.x = xx; xx += c.w; if (!c.al) c.al = 'right'; });
+            const fmt = v => Number(v || 0).toLocaleString('vi-VN'), pages = []; let cv, g, y;
+            const font = (sz, wt, it) => { g.font = `${it ? 'italic ' : ''}${wt || 400} ${sz}px ${F}`; };
+            const txt = (t, x, yy, al, col) => { g.fillStyle = col || C.ink; g.textAlign = al || 'left'; g.textBaseline = 'middle'; g.fillText(t, x, yy); };
+            const wrap = (t, maxW, maxL) => { const ws = String(t).split(/\s+/), L = []; let cur = ''; ws.forEach(w => { const s2 = cur ? cur + ' ' + w : w; if (g.measureText(s2).width <= maxW || !cur) cur = s2; else { L.push(cur); cur = w; } }); if (cur) L.push(cur); if (L.length > maxL) { L.length = maxL; L[maxL - 1] += '…'; } return L; };
+            const hline = (x1, x2, yy, col, lw) => { g.strokeStyle = col; g.lineWidth = lw || .6; g.beginPath(); g.moveTo(x1, yy); g.lineTo(x2, yy); g.stroke(); };
+            const vgrid = (y1, y2, from) => { g.strokeStyle = C.grid; g.lineWidth = .6; cols.slice(from || 1).forEach(c => { g.beginPath(); g.moveTo(c.x, y1); g.lineTo(c.x, y2); g.stroke(); }); };
+            const head = () => { const hh = 32; g.fillStyle = C.head; g.fillRect(M, y, W - 2 * M, hh); font(9.5, 700); cols.forEach(c => txt(c.t.toUpperCase(), c.al === 'left' ? c.x + 8 : c.al === 'center' ? c.x + c.w / 2 : c.x + c.w - 7, y + hh / 2, c.al === 'left' ? 'left' : c.al === 'center' ? 'center' : 'right')); vgrid(y, y + hh); hline(M, W - M, y, C.edge, 1.2); hline(M, W - M, y + hh, C.gold, 1.6); y += hh; };
+            let tTop = 0; const openT = () => { tTop = y; }, closeT = () => { g.strokeStyle = C.edge; g.lineWidth = 1.2; g.strokeRect(M, tTop - 32, W - 2 * M, y - tTop + 32); };
+            const LIM = H - M - 26, no = rtDocNo(h), tot = items.reduce((s, i) => s + (Number(i.q) || 0), 0);
+            const newPage = noTable => {
+                cv = document.createElement('canvas'); cv.width = Math.round(W * S); cv.height = Math.round(H * S); g = cv.getContext('2d'); g.scale(S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); pages.push(cv); y = M;
+                if (pages.length === 1) {
+                    g.fillStyle = '#f59e0b'; if (g.roundRect) { g.beginPath(); g.roundRect(M, y, 40, 40, 9); g.fill(); } else g.fillRect(M, y, 40, 40);
+                    font(15, 800); txt('HĐ', M + 20, y + 21, 'center', '#111827'); font(14.5, 800); txt('PHỤ KIỆN HOÀNG ĐẾ', M + 52, y + 13); font(9.5, 400); txt('Quản lý Thị trường & Sales · Kho hàng', M + 52, y + 30, 'left', C.sub);
+                    txt('Số phiếu: ' + no, W - M, y + 13, 'right', C.sub); txt('In lúc: ' + vnNowStr(), W - M, y + 30, 'right', C.sub);
+                    y += 52; hline(M, W - M, y, C.edge, 1.2); y += 26; font(22, 800); txt('PHIẾU TRẢ HÀNG VỀ KHO', W / 2, y, 'center'); y += 20; font(11, 400); txt('Thời gian trả: ' + (h.time || ''), W / 2, y, 'center', C.sub); y += 18;
+                    const info = [['Người trả hàng (sales)', h.byName || h.username || ''], ['Kế toán nhận hàng', h.receiverName || ''], ['SĐT người nhận', h.receiverPhone || '—'], ['Ghi chú / lý do', h.note || '—']], cw = (W - 2 * M - 8) / 2;
+                    info.forEach(([l, v], k) => { const x0 = M + (k % 2) * (cw + 8), y0 = y + Math.floor(k / 2) * 42; g.fillStyle = C.zebra; g.fillRect(x0, y0, cw, 36); g.strokeStyle = C.grid; g.lineWidth = .6; g.strokeRect(x0, y0, cw, 36); g.fillStyle = C.gold; g.fillRect(x0, y0, 3, 36); font(8.5, 700); txt(l.toUpperCase(), x0 + 12, y0 + 11, 'left', C.sub); font(11, 700); txt(wrap(v, cw - 24, 1)[0] || '', x0 + 12, y0 + 25); });
+                    y += 84 + 8;
+                    const chips = [['Số mã hàng', fmt(items.length)], ['Tổng số lượng trả', fmt(tot) + ' cái']], cw2 = (W - 2 * M - 8) / 2;
+                    chips.forEach(([l, v], k) => { const x0 = M + k * (cw2 + 8); g.fillStyle = C.goldBg; g.fillRect(x0, y, cw2, 34); g.fillStyle = C.gold; g.fillRect(x0, y, 3, 34); font(8.5, 700); txt(l.toUpperCase(), x0 + 12, y + 17, 'left', C.sub); font(14, 800); txt(v, x0 + cw2 - 12, y + 17, 'right'); });
+                    y += 50;
+                } else { font(9.5, 700); txt('PHỤ KIỆN HOÀNG ĐẾ · PHIẾU TRẢ HÀNG ' + no, M, y + 6); font(9.5, 400); txt('(tiếp theo)', W - M, y + 6, 'right', C.sub); y += 18; hline(M, W - M, y, C.grid, .8); y += 10; }
+                if (!noTable) head();
+            };
+            const ensure = hh => { if (y + hh > LIM) { closeT(); newPage(); openT(); } };
+            newPage(); openT();
+            let curG = null, gq = 0, gn = 0, stt = 0, z = 0;
+            const sumRow = (label, q, bg, big) => { const hh = big ? 28 : 24; ensure(hh); g.fillStyle = bg; g.fillRect(M, y, W - 2 * M, hh); font(big ? 10.5 : 9.5, 800, !big); txt(label, cols[2].x + cols[2].w - 8, y + hh / 2, 'right', big ? C.ink : C.sub); font(big ? 11.5 : 10, 800); txt(fmt(q), cols[4].x + cols[4].w - 7, y + hh / 2, 'right'); vgrid(y, y + hh, 3); hline(M, W - M, y, big ? C.edge : C.mute, big ? 1.2 : .8); y += hh; hline(M, W - M, y, C.grid); };
+            const flush = () => { if (curG != null) sumRow('Cộng ' + curG + ' (' + gn + ' mã)', gq, C.subBg); };
+            items.forEach(it => {
+                if (it.g !== curG) { flush(); curG = it.g; gq = 0; gn = 0; z = 0; ensure(50); g.fillStyle = C.goldBg; g.fillRect(M, y, W - 2 * M, 26); g.fillStyle = C.gold; g.fillRect(M, y, 4, 26); font(10.5, 800); txt(curG.toUpperCase(), M + 14, y + 13); y += 26; hline(M, W - M, y, C.grid); }
+                font(10, 400); const L = wrap(it.name, cols[2].w - 14, 2), hh = Math.max(24, L.length * 12.5 + 10); ensure(hh); stt++; gn++; gq += Number(it.q) || 0;
+                if (z++ % 2) { g.fillStyle = C.zebra; g.fillRect(M, y, W - 2 * M, hh); }
+                const cy = y + hh / 2; font(9.5, 400); txt(String(stt), cols[0].x + cols[0].w / 2, cy, 'center', C.sub); font(9, 400); txt(it.code || '', cols[1].x + 7, cy, 'left', C.sub);
+                font(10, 400); L.forEach((l, k) => txt(l, cols[2].x + 8, cy + (k - (L.length - 1) / 2) * 12.5));
+                font(10, 400); txt(it.before != null ? fmt(it.before) : '–', cols[3].x + cols[3].w - 7, cy, 'right', it.before != null ? C.ink : C.mute);
+                font(10.5, 800); txt(fmt(it.q), cols[4].x + cols[4].w - 7, cy, 'right', C.red);
+                font(10, 400); txt(it.after != null ? fmt(it.after) : '–', cols[5].x + cols[5].w - 7, cy, 'right', it.after != null ? C.ink : C.mute);
+                vgrid(y, y + hh); y += hh; hline(M, W - M, y, C.grid);
+            });
+            flush(); sumRow('TỔNG CỘNG · ' + items.length + ' mã', tot, C.totBg, true); closeT();
+            if (y + 150 > LIM) newPage(true);
+            y += 12; font(8.5, 400, true); txt(hasBA ? 'Tồn trước / Tồn sau: số tồn kho của sales ngay trước và sau khi trả (theo dữ liệu app).' : 'Phiếu lập trước phiên bản v3.0 nên không có số Tồn trước / Tồn sau.', M, y, 'left', C.sub);
+            y += 24; const sw = (W - 2 * M) / 2;
+            [['Người trả hàng', h.byName || h.username || ''], ['Kế toán nhận hàng', h.receiverName || '']].forEach(([t, n], k) => { const cx = M + sw * k + sw / 2; font(11, 800); txt(t, cx, y, 'center'); font(8.5, 400, true); txt('(Ký, ghi rõ họ tên)', cx, y + 15, 'center', C.sub); hline(cx - 80, cx + 80, y + 92, C.mute, .8); font(10, 700); txt(n, cx, y + 106, 'center'); });
+            pages.forEach((p, i) => { const q = p.getContext('2d'); q.setTransform(S, 0, 0, S, 0, 0); q.strokeStyle = C.grid; q.lineWidth = .8; q.beginPath(); q.moveTo(M, H - 26); q.lineTo(W - M, H - 26); q.stroke(); q.font = `400 8.5px ${F}`; q.fillStyle = C.mute; q.textBaseline = 'middle'; q.textAlign = 'left'; q.fillText('Phụ Kiện Hoàng Đế · ' + no, M, H - 15); q.textAlign = 'right'; q.fillText('Trang ' + (i + 1) + '/' + pages.length, W - M, H - 15); });
+            return pages;
+        }
+        async function rtPdf(h) {
+            if (!h) return;
+            try {
+                const pages = rtDraw(h), imgs = [];
+                for (const cv of pages) { const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92)); imgs.push({ u8: new Uint8Array(await blob.arrayBuffer()), w: cv.width, h: cv.height }); cv.width = 0; cv.height = 0; }
+                const f = new File([ksPdf(imgs)], 'Phieu-tra-hang_' + rtDocNo(h) + '.pdf', { type: 'application/pdf' });
+                try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+                kpiDl(f, f.name);
+            } catch (e) { console.warn(e); alert('Không tạo được PDF: ' + (e && e.message || e)); }
+        }
+        function rtPdfAt(i) { rtPdf((db.returnHistory || [])[i]); }
+        // ô ngày giờ trả hàng: mặc định là bây giờ (giờ Việt Nam); không chỉnh thì lấy đúng lúc bấm xác nhận
+        let rtWhenTouched = false;
+        function rtWhenReset() {
+            const p = vnParts(), z = n => String(n).padStart(2, '0'), d = document.getElementById('rt-date'), t = document.getElementById('rt-time');
+            if (d) { d.value = p.y + '-' + z(p.m) + '-' + z(p.d); d.max = d.value; } if (t) t.value = z(p.H) + ':' + z(p.M);
+            rtWhenTouched = false; const n = document.getElementById('rt-when-note'); if (n) n.textContent = 'Mặc định: lúc bấm xác nhận';
+        }
+        function rtWhenTouch() { rtWhenTouched = true; const n = document.getElementById('rt-when-note'); if (n) n.textContent = 'Đã chọn thời gian riêng'; }
+        function rtWhenValue() {   // trả về chuỗi "HH:MM:SS d/m/yyyy" hoặc null nếu lỗi
+            if (!rtWhenTouched) return vnNowStr();
+            const d = (document.getElementById('rt-date').value || '').match(/(\d{4})-(\d{2})-(\d{2})/), t = (document.getElementById('rt-time').value || '').match(/(\d{1,2}):(\d{2})/);
+            if (!d || !t) { alert('Chọn đủ ngày và giờ trả hàng (hoặc bấm "Bây giờ").'); return null; }
+            const p = vnParts(), nowK = p.y * 1e8 + p.m * 1e6 + p.d * 1e4 + p.H * 100 + p.M, k = +d[1] * 1e8 + +d[2] * 1e6 + +d[3] * 1e4 + +t[1] * 100 + +t[2];
+            if (k > nowK) { alert('Không chọn được thời gian trong tương lai.'); return null; }
+            return String(t[1]).padStart(2, '0') + ':' + t[2] + ':00 ' + (+d[3]) + '/' + (+d[2]) + '/' + d[1];
+        }
+        // ===== Phiếu kiểm kho → Excel (công thức + bộ lọc; dòng TỔNG CỘNG dùng SUBTOTAL nên lọc tới đâu cộng tới đó) =====
+        async function ksExcel(a, b) {
+            if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, vui lòng kiểm tra mạng rồi thử lại.'); return; }
+            if (!a && !b) { alert('Chọn khoảng ngày trước (hoặc bấm Hôm nay / Tháng này…).'); return; }
+            if (!a) a = b; if (!b) b = a; if (a > b) [a, b] = [b, a]; if (b > invTodayIso()) b = invTodayIso();
+            try {
+                const GO = WH_GROUPS.map(x => x[0]).concat(['Khác']), pm = new Map((db.productsMaster || []).map(p => [p.name, p]));
+                const rows = ksRows(a, b).map(r => ({ ...r, g: whGroupOf(r.n), p: pm.get(r.n) })).sort((p, q) => (GO.indexOf(p.g) - GO.indexOf(q.g)) || p.n.localeCompare(q.n, 'vi'));
+                if (!rows.length) { alert('Khoảng ngày này không có hàng trong kho.'); return; }
+                const wb = new ExcelJS.Workbook(); wb.creator = 'Phụ Kiện Hoàng Đế'; const ws = wb.addWorksheet('Phiếu kiểm kho', { views: [{ state: 'frozen', ySplit: 5 }] });
+                const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: thin, left: thin, bottom: thin, right: thin }, AR = 'Arial';
+                const head = ['STT', 'Mã SP', 'Sản phẩm', 'Danh mục', 'Tồn đầu', 'Nhập', 'Bán', 'Trả kho', 'Điều chỉnh', 'Tồn cuối', 'Thực tế', 'Chênh lệch', 'Giá bán (đ)', 'Giá trị tồn (đ)', 'Ghi chú'];
+                [6, 12, 44, 15, 9, 9, 9, 9, 10, 10, 10, 11, 12, 15, 22].forEach((w, i) => ws.getColumn(i + 1).width = w);
+                const kyTxt = a === b ? 'Ngày ' + ksD(a) : ksD(a) + ' – ' + ksD(b);
+                ws.mergeCells('A1:O1'); Object.assign(ws.getCell('A1'), { value: 'PHỤ KIỆN HOÀNG ĐẾ – PHIẾU KIỂM KHO' }); ws.getCell('A1').font = { name: AR, size: 15, bold: true }; ws.getCell('A1').alignment = { horizontal: 'center' };
+                ws.mergeCells('A2:O2'); ws.getCell('A2').value = 'Kỳ kiểm: ' + kyTxt; ws.getCell('A2').font = { name: AR, size: 11 }; ws.getCell('A2').alignment = { horizontal: 'center' };
+                ws.mergeCells('A3:O3'); ws.getCell('A3').value = 'Xuất lúc ' + vnNowStr() + ' · Người xuất: ' + ((getCurrentUser() || {}).fullname || '') + ' · Gõ số đếm vào cột Thực tế, cột Chênh lệch tự tính. Dùng nút lọc ▼ ở dòng tiêu đề để lọc sản phẩm.'; ws.getCell('A3').font = { name: AR, size: 9, italic: true, color: { argb: 'FF555555' } }; ws.getCell('A3').alignment = { horizontal: 'center' };
+                const HR = 5, hr = ws.getRow(HR); hr.values = head; hr.height = 30;
+                hr.eachCell(c => { c.font = { name: AR, size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; c.border = B; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+                const r0 = HR + 1;
+                rows.forEach((r, i) => {
+                    const n = r0 + i, open = Number(r.open) || 0, imp = Number(r.imp) || 0, sold = Number(r.sold) || 0, ret = Number(r.ret) || 0, stock = Number(r.stock) || 0, adj = stock - (open + imp - sold - ret), price = r.p ? Number(r.p.price) || 0 : 0;
+                    const row = ws.getRow(n);
+                    row.values = [i + 1, r.p ? prodCode(r.p) : '', r.n, r.g, open, imp, sold, ret, adj, { formula: `E${n}+F${n}-G${n}-H${n}+I${n}`, result: stock }, null, { formula: `IF(K${n}="","",K${n}-J${n})`, result: '' }, price || null, { formula: `J${n}*M${n}`, result: stock * price }, open < 0 ? 'Thiếu phiếu nhập' : (adj ? 'Đ.chỉnh ' + (adj > 0 ? '+' : '') + adj : '')];
+                    row.eachCell({ includeEmpty: true }, c => { c.font = { name: AR, size: 10 }; c.border = B; c.alignment = { vertical: 'middle', wrapText: c.col === 3 }; });
+                    [5, 6, 7, 8, 9, 10, 11, 12, 13, 14].forEach(k => row.getCell(k).numFmt = '#,##0;[Red]-#,##0;"–"');
+                    row.getCell(10).font = { name: AR, size: 10, bold: true }; row.getCell(11).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF9E6' } };
+                    if (i % 2) [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15].forEach(k => row.getCell(k).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7F9FC' } });
+                });
+                const last = r0 + rows.length - 1, T = last + 1, tr = ws.getRow(T);
+                tr.getCell(3).value = 'TỔNG CỘNG (chỉ cộng các dòng đang hiện khi lọc)';
+                ['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'N'].forEach(col => { tr.getCell(col).value = { formula: `SUBTOTAL(109,${col}${r0}:${col}${last})` }; tr.getCell(col).numFmt = '#,##0;[Red]-#,##0;0'; });
+                tr.getCell(1).value = { formula: `SUBTOTAL(103,C${r0}:C${last})` }; tr.getCell(2).value = 'mã';
+                for (let k = 1; k <= 15; k++) { const c = tr.getCell(k); c.font = { name: AR, size: 10.5, bold: true }; c.border = { ...B, top: { style: 'medium', color: { argb: 'FF333333' } } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+                ws.autoFilter = { from: { row: HR, column: 1 }, to: { row: last, column: 15 } };
+                ws.addConditionalFormatting({ ref: `L${r0}:L${last}`, rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], style: { font: { color: { argb: 'FFC00000' }, bold: true }, fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFFE4E4' } } } }, { type: 'cellIs', operator: 'greaterThan', formulae: ['0'], style: { font: { color: { argb: 'FF007A3D' }, bold: true }, fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFE3F6EA' } } } }] });
+                ws.addConditionalFormatting({ ref: `J${r0}:J${last}`, rules: [{ type: 'cellIs', operator: 'lessThan', formulae: ['0'], style: { font: { color: { argb: 'FFC00000' }, bold: true } } }] });
+                const sg = T + 3; [['C', 'Người lập'], ['F', 'Kế toán'], ['L', 'Thủ kho']].forEach(([c, t]) => { ws.getCell(c + sg).value = t; ws.getCell(c + sg).font = { name: AR, size: 11, bold: true }; ws.getCell(c + sg).alignment = { horizontal: 'center' }; ws.getCell(c + (sg + 1)).value = '(Ký, ghi rõ họ tên)'; ws.getCell(c + (sg + 1)).font = { name: AR, size: 9, italic: true }; ws.getCell(c + (sg + 1)).alignment = { horizontal: 'center' }; });
+                ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${HR}:${HR}`, margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } };
+                const buf = await wb.xlsx.writeBuffer();
+                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), 'Phieu-kiem-kho_' + (a === b ? ksD(a) : ksD(a) + '_den_' + ksD(b)).replace(/\//g, '-') + '.xlsx');
+            } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + (e && e.message || e)); }
+        }
         function ksOpen(from, to) {
             let m = document.getElementById('ks-modal');
             if (!m) { m = document.createElement('div'); m.id = 'ks-modal'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
@@ -6099,7 +6245,8 @@
                 <div class="p-4 space-y-3">
                     <div class="grid grid-cols-2 gap-2"><label class="text-xs font-semibold">Từ ngày<input type="date" id="ks-from" value="${escHtml(from || '')}" max="${invTodayIso()}" class="${inp}"></label><label class="text-xs font-semibold">Đến ngày<input type="date" id="ks-to" value="${escHtml(to || '')}" max="${invTodayIso()}" class="${inp}"></label></div>
                     <div class="flex gap-1.5"><button onclick="ksQuick('d0')" class="${chip}">Hôm nay</button><button onclick="ksQuick('d1')" class="${chip}">Hôm qua</button><button onclick="ksQuick('m0')" class="${chip}">Tháng này</button><button onclick="ksQuick('m1')" class="${chip}">Tháng trước</button></div>
-                    <button onclick="ksBuild()" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-file-lines mr-2"></i>Xuất phiếu</button>
+                    <div class="grid grid-cols-2 gap-2"><button onclick="ksBuild()" class="h-12 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm"><i class="fa-solid fa-file-pdf mr-1.5"></i>Xuất phiếu PDF</button><button onclick="ksExcel(document.getElementById('ks-from').value, document.getElementById('ks-to').value)" class="h-12 rounded-xl bg-emerald-600 text-white font-bold text-sm"><i class="fa-solid fa-file-excel mr-1.5"></i>Xuất Excel</button></div>
+                    <div class="text-[11px] opacity-60">Excel có công thức (Tồn cuối, Chênh lệch, Giá trị tồn) và nút lọc ở mọi cột; dòng TỔNG CỘNG chỉ cộng các dòng đang hiện khi lọc.</div>
                     <div id="ks-status" class="text-xs opacity-80"></div>
                     <div id="ks-actions" class="hidden grid grid-cols-2 gap-2"><button onclick="ksPrint()" class="h-12 rounded-xl bg-emerald-600 text-white font-bold text-sm"><i class="fa-solid fa-print mr-1.5"></i>In ngay</button><button onclick="ksSend()" class="h-12 rounded-xl bg-sky-600 text-white font-bold text-sm"><i class="fa-solid fa-paper-plane mr-1.5"></i>Gửi kế toán</button></div>
                     <div id="ks-preview" class="space-y-2"></div>
