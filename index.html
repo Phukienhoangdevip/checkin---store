@@ -5280,9 +5280,10 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 153;
+        const APP_VER = 154;
         const APP_NOTES = {
-            153: ['Gửi qua Zalo nhẹ hơn để tránh treo "Đang gửi...": ảnh được nén gọn (rộng tối đa 1080px), chỉ gửi file không kèm chữ, vẫn gửi 1 lần tất cả ảnh', 'Sao lưu Excel: tên file tự đổi theo ngày – Tổng Data dd_mm_yy (ngày đã chọn trong Báo cáo ngày, hoặc hôm nay theo giờ Việt Nam), cả khi tạo mới lẫn cộng dồn'],
+            154: ['Sửa lỗi Sao lưu Excel / Cộng dồn bị quay "Đang tạo file" mãi không xong (lỗi của bản 153)', 'Gửi qua Zalo bấm là gửi ngay như trước (bỏ bước nén ảnh làm chậm)'],
+            153: ['Gửi qua Zalo: gửi ngay 1 lần tất cả ảnh như cũ, chỉ gửi file không kèm chữ; sửa lỗi Sao lưu Excel / cộng dồn bị quay mãi', 'Sao lưu Excel: tên file tự đổi theo ngày – Tổng Data dd_mm_yy (ngày đã chọn trong Báo cáo ngày, hoặc hôm nay theo giờ Việt Nam), cả khi tạo mới lẫn cộng dồn'],
             152: ['Báo cáo ngày → Sao lưu Excel: chọn ngày nào thì chỉ thêm / làm mới sheet Thị trường của đúng ngày đó (không tự thêm hôm nay hay ngày khác), file thuộc đúng tháng của ngày, mở file là thấy ngay sheet đó'],
             151: ['[KT] Giao diện Kế toán: chữ chế độ PC to & nét hơn, bỏ chữ mờ, cân lại màu Sáng / Vàng / Tối', 'Thông báo cập nhật chỉ hiện những thay đổi dành cho tài khoản của bạn (Admin xem được tất cả)'],
             150: ['Kho → Chốt tồn (Admin): chọn ngày chốt (hôm nay = đúng lúc bấm), sửa tồn thực tế đã chốt với kế toán hoặc lấy từ file Excel phiếu kiểm kho, mã lệch tự điều chỉnh tại mốc chốt; tồn chốt thành tồn đầu kỳ sau', 'Khóa kỳ đã chốt: không tạo / sửa / xóa bill, phiếu nhập, phiếu trả có thời gian đến mốc chốt; Admin mở khóa phải ghi lý do (lưu nhật ký)', 'Xuất Biên bản chốt tồn ra Excel (ô ký Admin & Kế toán), xem lịch sử các lần chốt'],
@@ -8663,7 +8664,7 @@
             setTimeout(() => { alert(`Đã tải ${reportImages.length} ảnh báo cáo vào thư mục Tải xuống.`); openBackupModal('report'); }, reportImages.length * 500 + 300);
         }
 
-        // ===== v4.0: chia sẻ sang Zalo – ảnh nén gọn (≤1080px), chỉ gửi file (không kèm chữ/tiêu đề), vẫn gửi 1 lần tất cả =====
+        // ===== v4.0: chia sẻ sang Zalo – gửi ngay 1 lần tất cả, chỉ gửi file (không kèm chữ/tiêu đề) =====
         async function zShrinkFile(f) {
             if (!f || !/^image\/(jpeg|png|webp)$/i.test(f.type)) return f;
             try {
@@ -8675,11 +8676,10 @@
                 return b ? new File([b], f.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg', { type: 'image/jpeg' }) : f;
             } catch (e) { return f; }
         }
-        async function zShare(files, onFail) {   // gửi 1 lần tất cả file (ảnh đã nén gọn), không kèm chữ / tiêu đề
-            files = (files || []).filter(Boolean); if (!files.length) return;
-            const sm = []; for (const f of files) sm.push(await zShrinkFile(f));
-            if (!(navigator.canShare && navigator.canShare({ files: sm }))) { if (onFail) onFail(); return; }
-            try { await navigator.share({ files: sm }); } catch (e) { if (!(e && e.name === 'AbortError') && onFail) onFail(); }
+        function zShare(files, onFail) {   // gửi NGAY 1 lần tất cả file (không chờ xử lý gì để iPhone không chặn), không kèm chữ / tiêu đề
+            files = (files || []).filter(Boolean); if (!files.length) return Promise.resolve();
+            if (!(navigator.canShare && navigator.canShare({ files }))) { if (onFail) onFail(); return Promise.resolve(); }
+            return navigator.share({ files }).catch(e => { if (!(e && e.name === 'AbortError') && onFail) onFail(); });
         }
         function shareReportToZalo() {
             if (!reportImages.length) { alert('Ảnh báo cáo đang được tạo, vui lòng đợi vài giây rồi bấm lại.'); return; }
@@ -11529,7 +11529,7 @@
             try {
                 if (bk.day) opts = Object.assign({ day: bk.day, month: bk.day.slice(0, 7) }, opts);
                 if (!buf && (!name || name === BK_NAME)) name = bkMonthName((opts && opts.month) || vnMonthKey());
-                bk.blob = await buildBackup(buf, opts); bk.name = bkDayName(bk.day || invTodayIso()); bk.saved = false;   // v4.0: luôn đặt tên Tổng Data dd_mm_yy bk.status = 'ready'; bk.stats = bkLastStats;
+                bk.blob = await buildBackup(buf, opts); bk.name = bkDayName(bk.day || invTodayIso()); bk.saved = false; bk.status = 'ready'; bk.stats = bkLastStats;   // v4.0: luôn đặt tên Tổng Data dd_mm_yy
             }
             catch (e) {
                 if (e && e.code === 'MONTH') {
