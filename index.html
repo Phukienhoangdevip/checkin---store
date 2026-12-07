@@ -1660,6 +1660,7 @@
         }
 
         function render() {
+            document.documentElement.style.fontSize = '';   // v3.8: cỡ chữ PC chỉ dành cho nick Kế toán
             try { loadCustomLists(); } catch (e) {}
             if (resetDailyStatus()) saveData();
             if (leafMap) { try { mapState.view = { c: leafMap.getCenter(), z: leafMap.getZoom() }; leafMap.remove(); } catch (e) {} leafMap = null; mapLayer = null; mapMeMarker = null; }
@@ -4668,6 +4669,61 @@
         }
         const actSeenTs = () => { try { return Number(localStorage.getItem('hoangde_act_seen')) || 0; } catch (e) { return 0; } };
         function actVisible() { const u = getCurrentUser(); if (!u) return []; const L = db.activityLog || []; return u.role === 'admin' ? L : L.filter(e => e.owner === u.username || e.by === u.username); }
+
+        // ===== v3.8: GIAO DIỆN KẾ TOÁN – chữ PC to & nét, bỏ chữ mờ, cân màu Sáng / Vàng / Tối (chỉ áp cho nick Kế toán) =====
+        const ktRootCls = () => 'kt-root kt-' + ktLayoutMode() + ' kt-th-' + (['light', 'sepia'].includes(currentTheme) ? currentTheme : 'dark');
+        function ktStyleEnsure() {
+            if (document.getElementById('kt-style')) return;
+            const P = { light: { bg: '#F3F4F6', card: '#FFFFFF', inp: '#F9FAFB', bd: '#E5E7EB', tx: '#1F2937', mut: '#4B5563', th: '#F3F4F6', thx: '#374151', td: '#EEF0F3', chrome: '#FFFFFF', chx: '#1F2937', chm: '#6B7280', soft: '#F3F4F6', hero: 'linear-gradient(135deg,#FFF7ED 0%,#FFFFFF 70%)', heroBd: '#F3E3CC', gold: 'linear-gradient(90deg,#B45309,#D97706)', amber: '#B45309', sky: '#0369A1', emer: '#047857', rose: '#BE123C' },
+                sepia: { bg: '#F6F1E7', card: '#FBF8F2', inp: '#FFFDF8', bd: '#E6DCC8', tx: '#3A2E1F', mut: '#6B5B45', th: '#F0E7D6', thx: '#5C4B35', td: '#EFE6D6', chrome: '#EFE7D8', chx: '#3A2E1F', chm: '#7A6A55', soft: '#F6EEDF', hero: 'linear-gradient(135deg,#F3E6CC 0%,#FBF8F2 75%)', heroBd: '#E2D2B2', gold: 'linear-gradient(90deg,#8A5A12,#A16207)', amber: '#A16207', sky: '#0E6A8F', emer: '#3F7A4A', rose: '#A8323E' } };
+            let css = `.kt-root{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;font-family:'Be Vietnam Pro',ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif}
+                .kt-th-dark{--kt-mut:#A9B4C6}
+                .kt-root :is(p,span,div,td,th,summary,li,label,small).opacity-50,.kt-root :is(p,span,div,td,th,summary,li,label,small).opacity-60,.kt-root :is(p,span,div,td,th,summary,li,label,small).opacity-70,.kt-root :is(p,span,div,td,th,summary,li,label,small).opacity-80{opacity:1!important;color:var(--kt-mut)!important}
+                .kt-pc .text-\\[9px\\],.kt-pc .text-\\[10px\\]{font-size:12.5px!important}.kt-pc .text-\\[11px\\]{font-size:13px!important}.kt-pc .text-\\[12px\\],.kt-pc .text-\\[12\\.5px\\]{font-size:14px!important}.kt-pc .text-\\[13px\\]{font-size:14.5px!important}
+                .kt-phone .text-\\[9px\\]{font-size:10px!important}`;
+            Object.entries(P).forEach(([k, c]) => {
+                const R = '.kt-th-' + k;
+                css += `${R}{--kt-mut:${c.mut};background:${c.bg};color:${c.tx}}
+                ${R} .bg-theme-card{background:${c.card}!important;border-color:${c.bd}!important;color:${c.tx}!important}
+                ${R} .bg-theme-input{background:${c.inp}!important;border-color:${c.bd}!important;color:${c.tx}!important}
+                ${R} .border-theme-border{border-color:${c.bd}!important}${R} .text-theme-text{color:${c.tx}!important}
+                ${R} table tr th{background:${c.th}!important;color:${c.thx}!important}${R} table tr td{border-color:${c.td}!important}
+                ${R} .text-amber-500,${R} .text-amber-600{color:${c.amber}!important}${R} .text-sky-500,${R} .text-sky-600{color:${c.sky}!important}${R} .text-emerald-500{color:${c.emer}!important}${R} .text-rose-500,${R} .text-rose-400{color:${c.rose}!important}
+                ${R} .kt-glow{opacity:.35}
+                ${R} .kt-chrome{background:${c.chrome}!important;color:${c.chx}!important;border-color:${c.bd}!important;box-shadow:0 1px 0 ${c.bd}}
+                ${R} .kt-hero{background:${c.hero}!important;color:${c.tx}!important;border:1px solid ${c.heroBd};box-shadow:none!important}
+                ${R} :is(.kt-chrome,.kt-hero) :is(.text-white,.text-slate-100,.text-slate-200,.text-slate-300){color:${c.chx}!important}
+                ${R} :is(.kt-chrome,.kt-hero) :is(.text-slate-400,.text-slate-500){color:${c.chm}!important}
+                ${R} :is(.kt-chrome,.kt-hero) :is(.text-amber-200,.text-amber-300,.text-amber-400){color:${c.amber}!important}
+                ${R} :is(.kt-chrome,.kt-hero) :is(.text-rose-300){color:${c.rose}!important}${R} :is(.kt-chrome,.kt-hero) :is(.text-emerald-300){color:${c.emer}!important}
+                ${R} :is(.kt-chrome,.kt-hero) .bg-clip-text{background-image:${c.gold}!important}
+                ${R} :is(.kt-chrome,.kt-hero) :is(.bg-white\\/5,.bg-white\\/10){background:${c.soft}!important}
+                ${R} :is(.kt-chrome,.kt-hero) :is(.border-white\\/5,.border-white\\/10){border-color:${c.bd}!important}
+                ${R} .kt-chrome :is(.hover\\:bg-white\\/5:hover){background:${c.soft}!important}
+                ${R} .kt-hero [class*="blur-2xl"],${R} .kt-hero [class*="blur-3xl"]{opacity:.25}`;
+            });
+            const st = document.createElement('style'); st.id = 'kt-style'; st.textContent = css; document.head.appendChild(st);
+        }
+        // ===== v3.8: ghi chú cập nhật tách theo đối tượng – Kế toán chỉ thấy cập nhật của Kế toán; Sales không thấy cập nhật của Kế toán =====
+        const KT_NOTES = {
+            151: ['Chữ trên máy tính (chế độ PC) to hơn và sắc nét hơn, chữ phụ không còn bị mờ', 'Cân lại màu 3 chế độ: Sáng (trắng ngà, dịu mắt), Vàng (giấy kem, tách lớp rõ), Tối; menu và đầu trang đổi màu theo chế độ', 'Thông báo cập nhật chỉ hiện những thay đổi dành cho Kế toán'],
+            149: ['Báo cáo lấy toàn bộ bill bán và phiếu nhập trong khoảng ngày; thẻ ghi rõ bao nhiêu đã chuyển / chưa chuyển', 'Bỏ thẻ Chênh lệch, thay bằng thẻ Số lượng hàng (bán / nhận)'],
+            142: ['Trang Tổng quan hôm nay: đồng hồ giờ Việt Nam, câu chào theo buổi, doanh thu – đơn bán – xuất kho trong ngày so với hôm qua, doanh thu theo giờ, top 5 sản phẩm, theo từng sales; tự reset lúc 00:00'],
+            139: ['Gọn còn 4 mục: Chờ xử lý (bill bán + phiếu xuất) · Báo cáo · Tồn kho · Cài đặt', 'Trung tâm thông báo mới', 'Phiên bản & cập nhật nằm trong Cài đặt'],
+            138: ['Giao diện mới: chế độ Điện thoại (menu dưới đáy) và Máy tính (menu dọc bên trái), chọn trong Cài đặt', 'Chuông thông báo cập nhật + việc đang chờ'],
+            137: ['Sửa lỗi: đang đọc Điều khoản bị nhảy lên đầu, đang gõ mật khẩu mới bị xóa'],
+            136: ['Điều khoản sử dụng: đọc và bấm Đồng ý khi đăng nhập', 'Tài khoản mới hoặc được cấp lại mật khẩu phải tự đặt mật khẩu riêng (mã hóa, không ai xem được)', 'Nhật ký sửa / xóa hóa đơn và kho'],
+            135: ['Bấm chữ i cạnh dòng Developer để xem Thông báo bản quyền & bảo mật'],
+            134: ['Thêm Tồn kho (tồn đầu, nhập, bán, trả, tổng tồn theo khoảng ngày) + Xuất tồn Excel, Phiếu kiểm kho A4', 'Cài đặt: chế độ Sáng / Vàng / Tối, đổi tên hiển thị'],
+            133: ['Ra mắt tài khoản Kế toán: Nhận bill, Phiếu xuất, Tổng bán, Tổng xuất – bấm 1 nút để chuyển bill / phiếu sang tổng']
+        };
+        const KT_ONLY = v => /^\[KT\]\s*/.test(v);
+        function notesFor(v, aud) {   // aud: 'kt' | 'sale' | 'admin'
+            if (aud === 'kt') return KT_NOTES[v] || [];
+            const L = APP_NOTES[v] || [];
+            return aud === 'admin' ? L.map(x => { if (!KT_ONLY(x)) return x; const t = x.replace(/^\[KT\]\s*/, ''); return /^(Kế toán|Tài khoản K)/i.test(t) ? t : 'Kế toán: ' + t; }) : L.filter(x => !KT_ONLY(x));
+        }
+        const notesVers = aud => Object.keys(aud === 'kt' ? KT_NOTES : APP_NOTES).map(Number).filter(v => v <= APP_VER && notesFor(v, aud).length).sort((a, b) => b - a);
         // ===== v2.0 (build 133): TÀI KHOẢN KẾ TOÁN – nhận bill bán & phiếu nhập kho, 1 nút chuyển sang Tổng bán / Tổng xuất =====
         // Bill/phiếu đã chuyển được đánh dấu h.kt = { at, by, sig }. Bill bị sửa sau khi chuyển (sig khác) tự hiện lại để kế toán xem.
         const verLabel = v => v >= 133 ? 'v' + (2 + Math.floor((v - 133) / 10)) + '.' + ((v - 133) % 10) : 'v1.' + v;   // 133→v2.0 … 142→v2.9, 143→v3.0 …
@@ -4840,8 +4896,8 @@
             const prod = new Map(); T.S.forEach(h => (h.items || []).forEach(i => { const o = prod.get(i.name) || { n: i.name, q: 0, a: 0 }; o.q += Number(i.q) || 0; o.a += (Number(i.q) || 0) * (Number(i.price) || 0); prod.set(i.name, o); }));
             const top = [...prod.values()].sort((a, b) => b.q - a.q).slice(0, 5), tmax = Math.max(1, ...top.map(x => x.q));
             return `<div class="space-y-4">
-                <div class="relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white shadow-xl">
-                    <div class="absolute inset-0 bg-gradient-to-br ${g[3]} via-transparent to-transparent pointer-events-none"></div><div class="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-amber-500/20 blur-3xl"></div>
+                <div class="kt-hero relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white shadow-xl">
+                    <div class="kt-glow absolute inset-0 bg-gradient-to-br ${g[3]} via-transparent to-transparent pointer-events-none"></div><div class="absolute -right-10 -top-10 w-48 h-48 rounded-full bg-amber-500/20 blur-3xl"></div>
                     <div class="relative flex flex-wrap items-start gap-4">
                         <div class="min-w-0 flex-1"><div class="flex items-center gap-2 text-amber-300 text-sm font-bold" id="kt-greet-ic"><i class="fa-solid ${g[0]}"></i><span id="kt-greet-1">${escHtml(g[1])}</span></div>
                             <div class="mt-1 text-lg sm:text-xl font-black leading-snug" id="kt-greet-2">${escHtml(g[2])}</div></div>
@@ -4879,7 +4935,7 @@
             const todayB = allSales().filter(h => recTs(h) >= d0), todaySum = todayB.reduce((s, h) => s + saleNet(h), 0), left = pb.length + pi.length;
             const chipsSrc = (ktInbox === 'xuat' ? pi : pb).map(x => ({ username: x.username }));
             return `<div class="space-y-4">
-                <div class="relative overflow-hidden rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white shadow-xl"><div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-amber-500/20 blur-2xl"></div>
+                <div class="kt-hero relative overflow-hidden rounded-3xl p-4 sm:p-5 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white shadow-xl"><div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-amber-500/20 blur-2xl"></div>
                     <div class="relative text-[10px] font-bold tracking-[.2em] text-amber-400">HÔM NAY · ${p.d}/${p.m}/${p.y}</div>
                     <div class="relative mt-1 flex flex-wrap items-end gap-x-6 gap-y-2"><div><div class="text-3xl font-black tabular-nums bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">${ktMoney(todaySum)} đ</div><div class="text-xs text-slate-300">${todayB.length} bill sales đã xuất hôm nay</div></div>
                     <div class="ml-auto text-right"><div class="text-2xl font-black ${left ? 'text-rose-300' : 'text-emerald-300'}">${left ? left : '<i class="fa-solid fa-circle-check"></i>'}</div><div class="text-xs text-slate-300">${left ? 'chứng từ đang chờ' : 'Đã xử lý hết'}</div></div></div></div>
@@ -4918,7 +4974,7 @@
         };
         function ktKpi(label, value, icon, tone, sub) {
             const T = KT_TONE[tone] || KT_TONE.slate;
-            return `<div class="relative overflow-hidden rounded-2xl p-3.5 sm:p-4 border ${T[1]} bg-theme-card"><div class="absolute inset-0 bg-gradient-to-br ${T[0]} pointer-events-none"></div>
+            return `<div class="relative overflow-hidden rounded-2xl p-3.5 sm:p-4 border ${T[1]} bg-theme-card"><div class="kt-glow absolute inset-0 bg-gradient-to-br ${T[0]} pointer-events-none"></div>
                 <div class="relative flex items-start justify-between gap-2"><span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider opacity-70 leading-tight">${label}</span><span class="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${T[2]}"><i class="fa-solid ${icon} text-[13px]"></i></span></div>
                 <div class="relative mt-1.5 text-lg sm:text-2xl font-black tabular-nums tracking-tight ${T[3]} whitespace-nowrap">${value}</div>${sub ? `<div class="relative text-[11px] opacity-60 mt-0.5">${sub}</div>` : ''}</div>`;
         }
@@ -4933,21 +4989,21 @@
                 <div class="flex gap-[3px] mt-1.5 text-[9px] opacity-50 tabular-nums">${days.map((d, i) => `<div class="flex-1 min-w-0 text-center">${days.length <= 16 || i % Math.ceil(days.length / 10) === 0 ? d.getDate() : ''}</div>`).join('')}</div></div>`;
         }
         // chuông thông báo của kế toán: cập nhật ứng dụng + việc đang chờ
-        const ktBellNew = () => bellSeenVer() < APP_VER ? 1 : 0;
+        const ktBellNew = () => (notesVers('kt')[0] || 0) > bellSeenVer() ? 1 : 0;   // v3.8: chỉ báo khi có cập nhật dành cho Kế toán
         function ktBellBtn(dark) { const n = ktBellNew(); return `<button onclick="ktBellOpen()" aria-label="Thông báo" class="relative w-10 h-10 rounded-xl flex items-center justify-center border ${dark ? 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10' : 'bg-theme-input border-theme-border'}"><i class="fa-solid fa-bell ${n ? 'text-amber-400' : ''}"></i>${n ? '<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-slate-950">' + n + '</span>' : ''}</button>`; }
         function ktModal(id, html) {
             let m = document.getElementById(id);
-            if (!m) { m = document.createElement('div'); m.id = id; m.className = 'fixed inset-0 z-[75] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4'; m.onclick = e => { if (e.target === m) m.classList.add('hidden'); }; document.body.appendChild(m); }
-            m.classList.remove('hidden'); m.innerHTML = html;
+            if (!m) { m = document.createElement('div'); m.id = id; m.className = 'fixed inset-0 z-[75] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4'; m.onclick = e => { if (e.target === m) m.classList.add('hidden'); }; document.body.appendChild(m); }
+            m.classList.remove('hidden'); m.innerHTML = `<div class="${ktRootCls()} contents">${html}</div>`;   // v3.8: modal theo giao diện kế toán
         }
         function ktBellOpen() {
             const c = ktCounts(), isNew = ktBellNew(), jobs = c.bill + c.xuat;
-            const vers = Object.keys(APP_NOTES).map(Number).filter(v => v <= APP_VER).sort((a, b) => b - a).slice(0, 8);
+            const vers = notesVers('kt').slice(0, 8);
             const close = "document.getElementById('kt-bell').classList.add('hidden')";
             const job = (n, t, sub, inbox, ic, grad) => n ? `<button onclick="${close};ktTab='cho';ktInbox='${inbox}';ktSale='all';render();window.scrollTo(0,0)" class="w-full p-3.5 rounded-2xl text-left flex items-center gap-3 text-white bg-gradient-to-r ${grad} shadow-lg active:scale-[.98] transition"><span class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0"><i class="fa-solid ${ic}"></i></span><span class="flex-1 min-w-0"><b class="block text-sm">${n} ${t}</b><span class="text-[11px] opacity-80">${sub}</span></span><i class="fa-solid fa-chevron-right text-xs opacity-70"></i></button>` : '';
             const cur = vers[0], old = vers.slice(1);
             ktModal('kt-bell', `<div class="bg-theme-card text-theme-text w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-theme-border shadow-2xl">
-                <div class="relative p-5 pb-6 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white overflow-hidden"><div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-amber-500/25 blur-2xl"></div>
+                <div class="kt-hero relative p-5 pb-6 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white overflow-hidden"><div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-amber-500/25 blur-2xl"></div>
                     <div class="relative flex items-start gap-3"><div><div class="text-[10px] font-bold tracking-[.25em] text-amber-400">PHỤ KIỆN HOÀNG ĐẾ</div><div class="mt-1.5 text-2xl font-black tracking-tight">Trung tâm thông báo</div>
                         <div class="mt-1 text-xs text-slate-300">${jobs ? jobs + ' việc đang chờ' : 'Không có việc chờ'}${isNew ? ' · <span class="text-amber-300 font-bold">1 cập nhật mới</span>' : ''}</div></div>
                     <button onclick="${close}" aria-label="Đóng" class="ml-auto w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button></div></div>
@@ -4959,18 +5015,18 @@
                         <div class="relative pb-4"><span class="absolute -left-6 top-1.5 w-[15px] h-[15px] rounded-full bg-gradient-to-br from-amber-300 to-amber-600 ring-4 ring-amber-500/20"></span>
                             <div class="rounded-2xl p-4 border border-amber-500/40 bg-gradient-to-br from-amber-500/15 to-transparent"><div class="flex items-center gap-2"><span class="text-2xl font-black bg-gradient-to-r from-amber-300 to-amber-600 bg-clip-text text-transparent">${verLabel(cur)}</span>${isNew ? '<span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">MỚI</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-bold">ĐANG DÙNG</span>'}</div>
                             <div class="text-[11px] opacity-60 mt-0.5">Build ${cur} · ${APP_BUILD_DATE}</div>
-                            <ul class="mt-2.5 space-y-1.5 text-[12.5px]">${(APP_NOTES[cur] || []).map(x => `<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-500 mt-1 text-[10px]"></i><span>${escHtml(x)}</span></li>`).join('')}</ul></div></div>
+                            <ul class="mt-2.5 space-y-1.5 text-[12.5px]">${notesFor(cur, 'kt').map(x => `<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-500 mt-1 text-[10px]"></i><span>${escHtml(x)}</span></li>`).join('')}</ul></div></div>
                         ${old.map(v => `<details class="pb-3 group">
-                            <summary class="relative cursor-pointer list-none flex items-center gap-2 py-1"><span class="absolute -left-6 top-1/2 -translate-y-1/2 w-[15px] h-[15px] rounded-full bg-theme-card border-2 border-amber-500/60"></span><b class="text-sm">${verLabel(v)}</b><span class="text-[11px] opacity-60 truncate flex-1">${escHtml(String((APP_NOTES[v] || [''])[0]).slice(0, 60))}${String((APP_NOTES[v] || [''])[0]).length > 60 ? '…' : ''}</span><i class="fa-solid fa-chevron-down text-[10px] opacity-50 group-open:rotate-180 transition"></i></summary>
-                            <ul class="mt-1.5 mb-1 space-y-1 text-[12px] opacity-85 pl-1">${(APP_NOTES[v] || []).map(x => `<li class="flex gap-2"><span class="text-amber-500">•</span><span>${escHtml(x)}</span></li>`).join('')}</ul></details>`).join('')}</div></div>
+                            <summary class="relative cursor-pointer list-none flex items-center gap-2 py-1"><span class="absolute -left-6 top-1/2 -translate-y-1/2 w-[15px] h-[15px] rounded-full bg-theme-card border-2 border-amber-500/60"></span><b class="text-sm">${verLabel(v)}</b><span class="text-[11px] opacity-60 truncate flex-1">${escHtml(String(notesFor(v, 'kt')[0] || '').slice(0, 60))}${String(notesFor(v, 'kt')[0] || '').length > 60 ? '…' : ''}</span><i class="fa-solid fa-chevron-down text-[10px] opacity-50 group-open:rotate-180 transition"></i></summary>
+                            <ul class="mt-1.5 mb-1 space-y-1 text-[12px] opacity-85 pl-1">${notesFor(v, 'kt').map(x => `<li class="flex gap-2"><span class="text-amber-500">•</span><span>${escHtml(x)}</span></li>`).join('')}</ul></details>`).join('')}</div></div>
                     <button onclick="${close}" class="w-full h-12 rounded-xl bg-gradient-to-r from-amber-400 to-amber-600 text-slate-950 font-black shadow-lg shadow-amber-500/25">Đóng</button>
                     <div class="text-center text-[10px] opacity-40">Developer: Nhat Nguyen</div></div></div>`);
             if (isNew) { try { localStorage.setItem('hoangde_seen_ver', String(APP_VER)); } catch (e) { } render(); }
         }
         function ktVerOpen() {
-            const notes = APP_NOTES[APP_VER] || [];
+            const kv = notesVers('kt')[0] || APP_VER, notes = notesFor(kv, 'kt');   // v3.8: cập nhật gần nhất dành cho Kế toán
             ktModal('kt-ver', `<div class="bg-theme-card text-theme-text w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-theme-border shadow-2xl overflow-hidden">
-                <div class="relative p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white"><div class="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-amber-500/20 blur-2xl"></div>
+                <div class="kt-hero relative p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white"><div class="absolute -right-6 -top-6 w-32 h-32 rounded-full bg-amber-500/20 blur-2xl"></div>
                     <div class="relative text-[10px] font-bold tracking-[.25em] text-amber-400">PHỤ KIỆN HOÀNG ĐẾ</div>
                     <div class="relative mt-2 text-5xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-amber-600 bg-clip-text text-transparent">${verLabel(APP_VER)}</div>
                     <div class="relative mt-2 text-xs text-slate-300">Build ${APP_VER} · Cập nhật ${APP_BUILD_DATE}</div></div>
@@ -4983,6 +5039,7 @@
         function renderKetoanLayout() {
             if (!KT_PAGES[ktTab]) ktTab = 'tongquan';
             const user = getCurrentUser(), c = ktCounts(), mode = ktLayoutMode(), P = KT_PAGES[ktTab];
+            ktStyleEnsure(); document.documentElement.style.fontSize = mode === 'pc' ? '18px' : '';   // v3.8: chữ to hơn ~12% ở chế độ PC
             const cnt = k => k === 'cho' ? c.bill + c.xuat : 0;
             const go = k => `ktTab='${k}';ktSale='all';ktShowN=20;render();window.scrollTo(0,0)`;
             const today = (() => { const p = vnParts(); return ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][new Date(p.y, p.m - 1, p.d).getDay()] + ', ' + p.d + '/' + p.m + '/' + p.y; })();
@@ -4991,28 +5048,28 @@
             const title = `<div class="mb-4 sm:mb-5"><h2 class="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5"><i class="fa-solid ${P[0]} text-amber-500 text-lg"></i>${P[1]}</h2><p class="text-xs opacity-60 mt-1">${P[3]}</p></div>`;
             if (mode === 'pc') {
                 const nav = Object.keys(KT_PAGES).map(k => { const n = cnt(k), on = ktTab === k; return `<button onclick="${go(k)}" class="group w-full h-11 px-3 rounded-xl flex items-center gap-3 text-sm font-semibold transition ${on ? 'bg-gradient-to-r from-amber-500/20 to-amber-500/5 text-amber-300 ring-1 ring-amber-500/30' : 'text-slate-300 hover:bg-white/5 hover:text-white'}"><i class="fa-solid ${KT_PAGES[k][0]} w-5 text-center ${on ? 'text-amber-400' : 'opacity-70'}"></i><span class="flex-1 text-left">${KT_PAGES[k][1]}</span>${n ? `<span class="min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center bg-rose-600 text-white">${n}</span>` : ''}</button>`; }).join('');
-                return `<div class="flex-1 flex min-h-screen">
-                    <aside class="w-64 flex-shrink-0 sticky top-0 h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-r border-amber-500/15 flex flex-col text-slate-200">
+                return `<div class="${ktRootCls()} flex-1 flex min-h-screen">
+                    <aside class="kt-chrome w-64 flex-shrink-0 sticky top-0 h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-r border-amber-500/15 flex flex-col text-slate-200">
                         <div class="p-5 flex items-center gap-3 border-b border-white/5">${crown}<div class="min-w-0"><div class="font-black tracking-wide text-[15px] leading-tight bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">HOÀNG ĐẾ</div><div class="text-[11px] text-slate-400">Finance · Kế toán</div></div></div>
                         <nav class="p-3 space-y-1 flex-1 overflow-y-auto">${nav}</nav>
                         <div class="p-3 border-t border-white/5"><div class="p-3 rounded-2xl bg-white/5 flex items-center gap-3">${avatar('w-10 h-10 text-sm')}<div class="min-w-0 flex-1"><div class="text-sm font-bold truncate">${escHtml(user.fullname || user.username)}</div><div class="text-[11px] text-amber-400 font-semibold">Kế toán</div></div><button onclick="logout()" title="Đăng xuất" class="w-9 h-9 rounded-xl hover:bg-white/10 text-slate-400"><i class="fa-solid fa-right-from-bracket"></i></button></div>
                             <div class="mt-3 flex items-center justify-between px-1">${ktVerChip(true)}<span class="text-[10px] text-slate-500">Developer: Nhat Nguyen<button onclick="devInfoOpen()" aria-label="Thông tin bản quyền" class="inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full border border-current text-[9px] font-bold">i</button></span></div></div>
                     </aside>
                     <div class="flex-1 min-w-0 flex flex-col text-theme-text">
-                        <div class="sticky top-0 z-20 h-16 px-6 flex items-center gap-3 bg-theme-card/90 backdrop-blur border-b border-theme-border"><div class="text-sm opacity-70"><i class="fa-regular fa-calendar mr-1.5"></i>${today}</div><div class="ml-auto flex items-center gap-2">${syncBadgeHtml()}${ktBellBtn(false)}</div></div>
+                        <div class="sticky top-0 z-20 h-16 px-6 flex items-center gap-3 bg-theme-card border-b border-theme-border"><div class="text-sm opacity-70"><i class="fa-regular fa-calendar mr-1.5"></i>${today}</div><div class="ml-auto flex items-center gap-2">${syncBadgeHtml()}${ktBellBtn(false)}</div></div>
                         <main class="flex-1 w-full max-w-[1400px] mx-auto p-6 lg:p-8">${title}${ktPageBody()}</main>
                     </div></div>`;
             }
             const tabs = Object.keys(KT_PAGES).map(k => { const n = cnt(k), on = ktTab === k; return `<button onclick="${go(k)}" class="relative flex-1 min-w-0 pt-2 pb-1.5 flex flex-col items-center gap-1 ${on ? 'text-amber-400' : 'text-slate-400'}">${on ? '<span class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-amber-400"></span>' : ''}<span class="relative"><i class="fa-solid ${KT_PAGES[k][0]} text-[17px]"></i>${n ? `<span class="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">${n}</span>` : ''}</span><span class="text-[10px] font-semibold truncate max-w-full">${KT_PAGES[k][2]}</span></button>`; }).join('');
-            return `
-                <header class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white shadow-lg shadow-black/20">
+            return `<div class="${ktRootCls()} flex-1 flex flex-col min-h-screen">
+                <header class="kt-chrome sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white shadow-lg shadow-black/20">
                     <div class="px-4 py-2.5 flex items-center gap-3">${crown}
                         <div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="font-black text-[15px] tracking-wide bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">HOÀNG ĐẾ</span><span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[9px] font-black tracking-widest">KẾ TOÁN</span></div><div class="text-[11px] text-slate-400 truncate">${escHtml(user.fullname || user.username)}</div></div>
                         ${syncBadgeHtml()}${ktBellBtn(true)}</div>
                     <div class="h-[2px] bg-gradient-to-r from-transparent via-amber-500/70 to-transparent"></div>
                 </header>
                 <main class="flex-1 w-full p-4 pb-28 text-theme-text">${title}${ktPageBody()}${devCreditHtml().replace('pb-24 sm:pb-3', 'pb-2')}</main>
-                <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur border-t border-amber-500/15 flex px-1" style="padding-bottom:env(safe-area-inset-bottom)">${tabs}</nav>`;
+                <nav class="kt-chrome fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 border-t border-amber-500/15 flex px-1" style="padding-bottom:env(safe-area-inset-bottom)">${tabs}</nav></div>`;
         }
         // ===== v2.1: Kế toán – Tồn kho (tồn đầu / nhập / bán / trả / tồn cuối theo khoảng ngày, xuất Excel) + Cài đặt (giao diện, đổi tên) =====
         function ktIsoRange() {
@@ -5223,26 +5280,27 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 150;
+        const APP_VER = 151;
         const APP_NOTES = {
+            151: ['[KT] Giao diện Kế toán: chữ chế độ PC to & nét hơn, bỏ chữ mờ, cân lại màu Sáng / Vàng / Tối', 'Thông báo cập nhật chỉ hiện những thay đổi dành cho tài khoản của bạn (Admin xem được tất cả)'],
             150: ['Kho → Chốt tồn (Admin): chọn ngày chốt (hôm nay = đúng lúc bấm), sửa tồn thực tế đã chốt với kế toán hoặc lấy từ file Excel phiếu kiểm kho, mã lệch tự điều chỉnh tại mốc chốt; tồn chốt thành tồn đầu kỳ sau', 'Khóa kỳ đã chốt: không tạo / sửa / xóa bill, phiếu nhập, phiếu trả có thời gian đến mốc chốt; Admin mở khóa phải ghi lý do (lưu nhật ký)', 'Xuất Biên bản chốt tồn ra Excel (ô ký Admin & Kế toán), xem lịch sử các lần chốt'],
-            149: ['Kế toán – Báo cáo: lấy TOÀN BỘ bill bán và phiếu nhập trong khoảng ngày (kể cả bill chưa chuyển, bill trước ngày bắt đầu nhận); thẻ ghi rõ bao nhiêu đã chuyển / chưa chuyển', 'Bỏ thẻ Chênh lệch (xuất − bán), thay bằng thẻ Số lượng hàng (bán / nhận)'],
+            149: ['[KT] Kế toán – Báo cáo: lấy TOÀN BỘ bill bán và phiếu nhập trong khoảng ngày (kể cả bill chưa chuyển, bill trước ngày bắt đầu nhận); thẻ ghi rõ bao nhiêu đã chuyển / chưa chuyển', '[KT] Bỏ thẻ Chênh lệch (xuất − bán), thay bằng thẻ Số lượng hàng (bán / nhận)'],
             148: ['Sửa hóa đơn: đổi sang sản phẩm khác thì giá tự đổi theo sản phẩm mới (vẫn sửa tay được)', 'Sửa hóa đơn: sản phẩm cũ được cộng lại kho chắc chắn hơn (dò theo tên cũ / SKU / bỏ (VT)); nếu sản phẩm cũ không còn trong danh mục thì bắt chọn sản phẩm để cộng lại kho, không bỏ qua âm thầm', 'Trước khi lưu hiện bảng xem trước tồn kho thay đổi: ➕ / ➖ từng sản phẩm'],
             147: ['Điện thoại: thêm nút Sửa hóa đơn (Admin) / Yêu cầu sửa (nhân viên) ngay trên thẻ đơn hàng ở Bán hàng hôm nay và Lịch sử – trước đây chỉ có trên giao diện máy tính. Giữ nguyên quy tắc: sửa trong 30 ngày, nhân viên chỉ sửa đơn của mình, tồn kho tự điều chỉnh theo phần chênh lệch.'],
             146: ['Bản đồ: nút ⛶ phóng to toàn màn hình; nút ✍️ Tự vẽ tuyến – chạm từng chấm theo thứ tự (hiện số 1, 2, 3…) hoặc 👆 Vuốt nối lướt ngón tay qua các chấm, Hoàn tác / Xóa hết, Dùng tuyến này → đi đúng thứ tự đã vẽ, tính km đường ô tô, chia chặng Google Maps'],
             145: ['Lịch sử trả kho: nút chính đổi thành Xuất Excel CÁC PHIẾU ĐÃ TICK (hiện số phiếu đang tick), app tự vẽ lại không làm mất tick; nút Xuất toàn bộ để riêng', 'Sửa phiếu trả kho: sửa được ngày và giờ trả (không cho tương lai), kế toán nhận; Admin sửa mọi phiếu, sales sửa phiếu của mình; ghi lại người sửa và thời gian cũ'],
             144: ['Lịch sử trả kho: mọi tài khoản tick chọn được phiếu (có ô Tick tất cả) và bấm Xuất Excel các phiếu đã tick – sheet Chi tiết (lọc được, TỔNG CỘNG theo bộ lọc) + sheet Tổng theo sản phẩm. Nút Xóa vẫn chỉ Admin'],
             143: ['Trả hàng về kho: bắt buộc nhập tên kế toán nhận hàng (gợi ý sẵn các nick Kế toán), chọn được ngày giờ trả (mặc định là bây giờ, không cho chọn giờ tương lai)', 'Trả hàng xong xuất ngay file PDF Phiếu trả hàng A4 (Tồn trước · SL trả · Tồn sau, ô ký tên); Lịch sử trả kho có nút PDF cho từng phiếu', 'Phiếu kiểm kho: thêm nút Xuất Excel – có công thức Tồn cuối / Chênh lệch / Giá trị tồn, nút lọc ở mọi cột, TỔNG CỘNG tự cộng theo bộ lọc'],
-            142: ['Kế toán: trang Tổng quan hôm nay (mở đầu tiên) – đồng hồ giờ Việt Nam, câu chào theo buổi sáng / chiều / tối, tổng doanh thu, tổng đơn bán, tổng xuất kho so với hôm qua, doanh thu theo giờ, top 5 sản phẩm, theo từng sales; tự reset lúc 00:00'],
+            142: ['[KT] Kế toán: trang Tổng quan hôm nay (mở đầu tiên) – đồng hồ giờ Việt Nam, câu chào theo buổi sáng / chiều / tối, tổng doanh thu, tổng đơn bán, tổng xuất kho so với hôm qua, doanh thu theo giờ, top 5 sản phẩm, theo từng sales; tự reset lúc 00:00'],
             141: ['Hướng dẫn sử dụng có hình ảnh: menu Thêm → Hướng dẫn sử dụng (12 phần: cài app, Hôm nay, Điểm bán, Bán hàng, Bản đồ, Kho, Báo cáo, Nộp tiền, Đặt hàng, Đồng bộ, Kế toán, Hỏi đáp); có tìm kiếm, mục lục, In / PDF, đọc được khi mất mạng'],
             140: ['Báo cáo khoảng ngày → bảng Tồn đầu | Nhập | Bán | Trả kho | Tồn cuối: chọn Mẫu sản phẩm (gộp mọi màu, ví dụ Đồng hồ Picom P60) hoặc Gộp theo mẫu toàn kho; bấm số Tổng nhập / Tổng bán / Trả kho / Tồn cuối xem lịch sử theo dõi (tồn chạy, bấm đơn mở bill)'],
-            139: ['Kế toán gọn còn 4 mục: Chờ xử lý (bill bán + phiếu xuất, có thẻ tóm tắt hôm nay) · Báo cáo (bán + xuất chung 1 bộ lọc, có Chênh lệch) · Tồn kho · Cài đặt', 'Trung tâm thông báo mới: việc cần làm + lịch sử cập nhật dạng dòng thời gian', 'Phiên bản & cập nhật chuyển vào Cài đặt'],
-            138: ['Kế toán: giao diện mới sang trọng hơn – 2 bố cục Chế độ Điện thoại (menu dưới đáy) và Chế độ Máy tính (menu dọc bên trái), chọn trong Cài đặt', 'Kế toán: chuông thông báo cập nhật ứng dụng + việc đang chờ; bấm chip phiên bản xem chi tiết bản cập nhật', 'Thanh báo có bản mới hiện tên phiên bản (v2.x) thay vì số build'],
+            139: ['[KT] Kế toán gọn còn 4 mục: Chờ xử lý (bill bán + phiếu xuất, có thẻ tóm tắt hôm nay) · Báo cáo (bán + xuất chung 1 bộ lọc, có Chênh lệch) · Tồn kho · Cài đặt', '[KT] Trung tâm thông báo mới: việc cần làm + lịch sử cập nhật dạng dòng thời gian', '[KT] Phiên bản & cập nhật chuyển vào Cài đặt'],
+            138: ['[KT] Kế toán: giao diện mới sang trọng hơn – 2 bố cục Chế độ Điện thoại (menu dưới đáy) và Chế độ Máy tính (menu dọc bên trái), chọn trong Cài đặt', '[KT] Kế toán: chuông thông báo cập nhật ứng dụng + việc đang chờ; bấm chip phiên bản xem chi tiết bản cập nhật', 'Thanh báo có bản mới hiện tên phiên bản (v2.x) thay vì số build'],
             137: ['Sửa lỗi: đang đọc Điều khoản bị nhảy lên đầu, đang gõ mật khẩu mới bị xóa (do app tự đồng bộ vẽ lại màn hình)'],
-            136: ['Điều khoản sử dụng (11 điều): mọi tài khoản đọc và bấm Đồng ý khi đăng nhập; Quản trị xem ai đã đồng ý', 'Tài khoản do Admin tạo hoặc được cấp lại mật khẩu phải đổi mật khẩu riêng ngay khi đăng nhập (mật khẩu mã hóa, Admin không xem được)', 'Kế toán: Nhật ký sửa / xóa hóa đơn và kho ở tab Tổng bán, Tổng xuất'],
+            136: ['Điều khoản sử dụng (11 điều): mọi tài khoản đọc và bấm Đồng ý khi đăng nhập; Quản trị xem ai đã đồng ý', 'Tài khoản do Admin tạo hoặc được cấp lại mật khẩu phải đổi mật khẩu riêng ngay khi đăng nhập (mật khẩu mã hóa, Admin không xem được)', '[KT] Kế toán: Nhật ký sửa / xóa hóa đơn và kho ở tab Tổng bán, Tổng xuất'],
             135: ['Bấm chữ i cạnh dòng Developer: Nhat Nguyen để xem Thông báo bản quyền & bảo mật – app chỉ dùng nội bộ, nghiêm cấm gửi link / tài khoản / dữ liệu ra ngoài công ty'],
-            134: ['Tài khoản Kế toán: thêm tab Tồn kho (Tồn đầu, Nhập, Bán, Trả kho, Điều chỉnh, TỔNG TỒN theo khoảng ngày, chia danh mục) + nút Xuất tồn Excel và Phiếu kiểm kho A4', 'Kế toán: tab Cài đặt – chế độ hiển thị Sáng / Vàng / Tối, đổi tên hiển thị (Admin nhận thông báo)'],
-            133: ['Phiên bản v2.0 – cách gọi phiên bản mới (v2.0, v2.1…)', 'Tài khoản KẾ TOÁN: Admin vào Quản trị → bảng tài khoản → cột Vai trò chọn Kế toán. Kế toán chỉ thấy: Nhận bill (bill sales xuất hiện ngay), Phiếu xuất (mỗi lần sales nhập kho), Tổng bán, Tổng xuất – bấm 1 nút để chuyển bill/phiếu sang tổng', 'Quản trị + Thông báo: xem tài khoản nào đã lên bản mới, tài khoản nào còn bản cũ'],
+            134: ['[KT] Tài khoản Kế toán: thêm tab Tồn kho (Tồn đầu, Nhập, Bán, Trả kho, Điều chỉnh, TỔNG TỒN theo khoảng ngày, chia danh mục) + nút Xuất tồn Excel và Phiếu kiểm kho A4', '[KT] Kế toán: tab Cài đặt – chế độ hiển thị Sáng / Vàng / Tối, đổi tên hiển thị (Admin nhận thông báo)'],
+            133: ['Phiên bản v2.0 – cách gọi phiên bản mới (v2.0, v2.1…)', '[KT] Tài khoản KẾ TOÁN: Admin vào Quản trị → bảng tài khoản → cột Vai trò chọn Kế toán. Kế toán chỉ thấy: Nhận bill (bill sales xuất hiện ngay), Phiếu xuất (mỗi lần sales nhập kho), Tổng bán, Tổng xuất – bấm 1 nút để chuyển bill/phiếu sang tổng', 'Quản trị + Thông báo: xem tài khoản nào đã lên bản mới, tài khoản nào còn bản cũ'],
             132: ['Thẻ cửa hàng: bấm ô Đơn lớn nhất (hoặc Mua gần nhất) → Lịch sử mua hàng của tiệm: tổng đã mua, trung bình, đơn lớn nhất 👑, nhóm theo tháng; bấm từng đơn mở bill chi tiết'],
             131: ['Hôm nay → bấm vào ô Tiền mặt phải nộp công ty: xem Lịch sử nộp tiền (tháng này đã nộp, đơn đang chưa nộp, các lần đã nộp); bấm từng lần nộp để xem tất cả đơn kèm ngày giờ, người bán, số tiền, TM/CK, thực nộp, lệch'],
             130: ['Kho → Phiếu kiểm kho A4 (chia theo danh mục: Tai nghe, Cáp sạc, Củ sạc… có dòng cộng từng danh mục): chọn ngày (hoặc Hôm nay / Hôm qua / Tháng này / Tháng trước) → Xuất phiếu: bảng Tồn đầu | Tổng nhập | Tổng xuất | Trả kho | Còn lại | Thực tế | Chênh lệch | Ghi chú + ô ký; nút In ngay và Gửi kế toán (file PDF A4). Bảng đối chiếu kho cũng có nút In A4', 'iPhone: thanh menu dưới chừa chỗ cho thanh vuốt của iPhone, không còn đè lên chữ'],
@@ -5541,8 +5599,8 @@
             const open = warrantyList().filter(w => w.status !== 'returned' && (admin || w.by === u.username) && wState(w) === 'ok');
             if (open.length) out.push({ tab: 'warranty', lv: 'info', icon: 'fa-box-open', title: open.length + ' phiếu bảo hành đang giữ (chưa đến hạn)', text: open.slice(0, 3).map(w => w.storeName + ' – ' + w.product).join(' • ') + (open.length > 3 ? ' …' : ''), act: `bellClose();openWarranty('${open[0].storeId}')` });
             if (admin) { const bad = verStatusList().filter(x => !x.ok); if (bad.length) out.push({ tab: 'update', lv: 'amber', icon: 'fa-triangle-exclamation', title: bad.length + ' tài khoản chưa lên ' + verLabel(APP_VER), text: bad.map(x => '• ' + (x.u.fullname || x.u.username) + ': ' + x.v).join('\n') + '\nBấm để xem ở Quản trị', act: "bellClose();currentTab='admin';render()" }); }
-            out.push({ tab: 'update', lv: bellSeenVer() < APP_VER ? 'new' : 'info', icon: 'fa-rocket', title: 'Phiên bản ' + verLabel(APP_VER), text: (APP_NOTES[APP_VER] || []).map(x => '• ' + x).join('\n'), act: '' });
-            Object.keys(APP_NOTES).map(Number).filter(v => v < APP_VER).sort((a, b) => b - a).slice(0, 6).forEach(v => out.push({ tab: 'update', lv: 'info', icon: 'fa-clock-rotate-left', title: 'Phiên bản ' + verLabel(v), text: APP_NOTES[v].map(x => '• ' + x).join('\n'), act: '' }));
+            { const aud = admin ? 'admin' : 'sale', V = notesVers(aud).slice(0, 7);   // v3.8: Sales không thấy cập nhật dành riêng cho Kế toán
+              V.forEach((v, i) => out.push({ tab: 'update', lv: i === 0 && bellSeenVer() < v ? 'new' : 'info', icon: i === 0 ? 'fa-rocket' : 'fa-clock-rotate-left', title: 'Phiên bản ' + verLabel(v), text: notesFor(v, aud).map(x => '• ' + x).join('\n'), act: '' })); }
             return out;
         }
         // Bản 76: mỗi thông báo chỉ nằm trong tab của nó; mỗi tab có mốc "đã xem" riêng
