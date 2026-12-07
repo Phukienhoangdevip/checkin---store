@@ -5165,8 +5165,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 143;
+        const APP_VER = 144;
         const APP_NOTES = {
+            144: ['Lịch sử trả kho: mọi tài khoản tick chọn được phiếu (có ô Tick tất cả) và bấm Xuất Excel các phiếu đã tick – sheet Chi tiết (lọc được, TỔNG CỘNG theo bộ lọc) + sheet Tổng theo sản phẩm. Nút Xóa vẫn chỉ Admin'],
             143: ['Trả hàng về kho: bắt buộc nhập tên kế toán nhận hàng (gợi ý sẵn các nick Kế toán), chọn được ngày giờ trả (mặc định là bây giờ, không cho chọn giờ tương lai)', 'Trả hàng xong xuất ngay file PDF Phiếu trả hàng A4 (Tồn trước · SL trả · Tồn sau, ô ký tên); Lịch sử trả kho có nút PDF cho từng phiếu', 'Phiếu kiểm kho: thêm nút Xuất Excel – có công thức Tồn cuối / Chênh lệch / Giá trị tồn, nút lọc ở mọi cột, TỔNG CỘNG tự cộng theo bộ lọc'],
             142: ['Kế toán: trang Tổng quan hôm nay (mở đầu tiên) – đồng hồ giờ Việt Nam, câu chào theo buổi sáng / chiều / tối, tổng doanh thu, tổng đơn bán, tổng xuất kho so với hôm qua, doanh thu theo giờ, top 5 sản phẩm, theo từng sales; tự reset lúc 00:00'],
             141: ['Hướng dẫn sử dụng có hình ảnh: menu Thêm → Hướng dẫn sử dụng (12 phần: cài app, Hôm nay, Điểm bán, Bán hàng, Bản đồ, Kho, Báo cáo, Nộp tiền, Đặt hàng, Đồng bộ, Kế toán, Hỏi đáp); có tìm kiếm, mục lục, In / PDF, đọc được khi mất mạng'],
@@ -5526,13 +5527,64 @@
             const admin = isAdminU(), rows = rtRows(list), tot = rows.reduce((a, r) => a + (Number(r.it.q) || 0), 0), td = 'p-2.5 border border-theme-border align-top';
             return `<details class="bg-theme-card border border-theme-border rounded-2xl shadow-sm p-4 text-xs"><summary class="cursor-pointer font-bold text-sm"><i class="fa-solid fa-rotate-left text-rose-400 mr-2"></i>Lịch sử trả hàng về kho (${list.length} lần • ${tot} cái)</summary>
                 <button onclick="rtExportExcel()" class="mt-3 w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Xuất Excel lịch sử trả kho</button>
+                <button onclick="rtExportSelected()" class="mt-2 w-full py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-400 font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Xuất Excel các phiếu đã tick</button>
  ${admin ? `<button onclick="openRtRestore()" class="mt-2 w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-bold"><i class="fa-solid fa-trash-arrow-up mr-1"></i>Khôi phục phiếu trả kho đã xóa</button>` : ''}
                 ${admin ? `<button onclick="rtBulkDelete()" class="mt-2 w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold"><i class="fa-solid fa-trash-can mr-1"></i>Xóa các phiếu đã tick (phiếu test)</button>` : ''}
                 <div class="mt-3 overflow-x-auto"><table class="w-full min-w-[720px] border-collapse">
-                    <thead><tr class="bg-amber-500/20 text-amber-500 font-bold">${admin ? `<th class="${td}">✓</th>` : ''}<th class="${td}">Thời gian</th><th class="${td}">Người trả</th><th class="${td}">Kế toán nhận</th><th class="${td}">SĐT</th><th class="${td}">Sản phẩm</th><th class="${td} text-right">SL</th><th class="${td}">Ghi chú</th>${admin ? `<th class="${td}">Admin</th>` : ''}</tr></thead>
+                    <thead><tr class="bg-amber-500/20 text-amber-500 font-bold"><th class="${td} text-center"><input type="checkbox" onchange="rtTickAll(this.checked)" title="Tick tất cả" class="w-4 h-4 accent-emerald-500"></th><th class="${td}">Thời gian</th><th class="${td}">Người trả</th><th class="${td}">Kế toán nhận</th><th class="${td}">SĐT</th><th class="${td}">Sản phẩm</th><th class="${td} text-right">SL</th><th class="${td}">Ghi chú</th>${admin ? `<th class="${td}">Admin</th>` : ''}</tr></thead>
                     <tbody>${rows.map(r => { const first = r.k === 0, rs = first ? ` rowspan="${r.n}"` : '', zebra = r.gi % 2 ? 'bg-theme-input/40' : '';
-                        return `<tr class="${zebra}">${first ? `${admin ? `<td class="${td} text-center"${rs}><input type="checkbox" data-rtsel="${r.gi}" class="w-4 h-4 accent-rose-500"></td>` : ''}<td class="${td} whitespace-nowrap"${rs}>${escHtml(r.h.time)}<button onclick="rtPdfAt(${r.gi})" class="mt-1.5 block px-2 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-[10px] font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF phiếu</button></td><td class="${td} font-semibold"${rs}>${escHtml(r.h.byName || r.h.username || '')}</td><td class="${td} font-semibold"${rs}>${escHtml(r.h.receiverName || '')}</td><td class="${td}"${rs}>${escHtml(r.h.receiverPhone || '')}</td>` : ''}<td class="${td}">${escHtml(r.it.name || '')}</td><td class="${td} text-right font-bold">${r.it.q || ''}</td>${first ? `<td class="${td}"${rs}>${escHtml(r.h.note || '')}${r.h.editedAt ? `<div class="text-[10px] opacity-60">Đã sửa ${escHtml(r.h.editedAt)}</div>` : ''}</td>${admin ? `<td class="${td} whitespace-nowrap"${rs}><button onclick="rtEdit(${r.gi})" class="text-amber-500 font-bold mr-2">Sửa</button><button onclick="deleteReturnRecord(${r.gi})" class="text-rose-400 font-bold">Xóa</button></td>` : ''}` : ''}</tr>`; }).join('')}
-                    <tr class="bg-amber-500/10 font-bold"><td class="${td}" colspan="${admin ? 6 : 5}">TỔNG CỘNG (${list.length} lần trả)</td><td class="${td} text-right">${tot}</td><td class="${td}" colspan="${admin ? 2 : 1}"></td></tr></tbody></table></div></details>`;
+                        return `<tr class="${zebra}">${first ? `<td class="${td} text-center"${rs}><input type="checkbox" data-rtsel="${r.gi}" class="w-4 h-4 accent-rose-500"></td><td class="${td} whitespace-nowrap"${rs}>${escHtml(r.h.time)}<button onclick="rtPdfAt(${r.gi})" class="mt-1.5 block px-2 py-1 rounded-lg bg-rose-500/15 text-rose-400 text-[10px] font-bold"><i class="fa-solid fa-file-pdf mr-1"></i>PDF phiếu</button></td><td class="${td} font-semibold"${rs}>${escHtml(r.h.byName || r.h.username || '')}</td><td class="${td} font-semibold"${rs}>${escHtml(r.h.receiverName || '')}</td><td class="${td}"${rs}>${escHtml(r.h.receiverPhone || '')}</td>` : ''}<td class="${td}">${escHtml(r.it.name || '')}</td><td class="${td} text-right font-bold">${r.it.q || ''}</td>${first ? `<td class="${td}"${rs}>${escHtml(r.h.note || '')}${r.h.editedAt ? `<div class="text-[10px] opacity-60">Đã sửa ${escHtml(r.h.editedAt)}</div>` : ''}</td>${admin ? `<td class="${td} whitespace-nowrap"${rs}><button onclick="rtEdit(${r.gi})" class="text-amber-500 font-bold mr-2">Sửa</button><button onclick="deleteReturnRecord(${r.gi})" class="text-rose-400 font-bold">Xóa</button></td>` : ''}` : ''}</tr>`; }).join('')}
+                    <tr class="bg-amber-500/10 font-bold"><td class="${td}" colspan="6">TỔNG CỘNG (${list.length} lần trả)</td><td class="${td} text-right">${tot}</td><td class="${td}" colspan="${admin ? 2 : 1}"></td></tr></tbody></table></div></details>`;
+        }
+        // ===== v3.1: xuất Excel các phiếu trả kho đã tick (chi tiết + tổng theo sản phẩm) =====
+        function rtTickAll(on) { document.querySelectorAll('[data-rtsel]').forEach(e => e.checked = on); }
+        async function rtExportSelected() {
+            const idx = [...document.querySelectorAll('[data-rtsel]:checked')].map(e => +e.dataset.rtsel).sort((a, b) => a - b);
+            if (!idx.length) { alert('Hãy tick ít nhất 1 phiếu trả kho để xuất Excel.'); return; }
+            if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, vui lòng kiểm tra mạng rồi thử lại.'); return; }
+            try {
+                const list = idx.map(i => (db.returnHistory || [])[i]).filter(Boolean).sort((a, b) => recTs(a) - recTs(b));
+                const wb = new ExcelJS.Workbook(); wb.creator = 'Phụ Kiện Hoàng Đế';
+                const thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: thin, left: thin, bottom: thin, right: thin }, AR = 'Arial';
+                const hdr = (row) => { row.height = 28; row.eachCell(c => { c.font = { name: AR, size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; c.border = B; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; }); };
+                const title = (ws, t, cols) => { const L = String.fromCharCode(64 + cols); ws.mergeCells(`A1:${L}1`); ws.getCell('A1').value = t; ws.getCell('A1').font = { name: AR, size: 14, bold: true }; ws.getCell('A1').alignment = { horizontal: 'center' };
+                    ws.mergeCells(`A2:${L}2`); ws.getCell('A2').value = list.length + ' phiếu · từ ' + list[0].time + ' đến ' + list[list.length - 1].time + ' · xuất lúc ' + vnNowStr() + ' bởi ' + ((getCurrentUser() || {}).fullname || ''); ws.getCell('A2').font = { name: AR, size: 9, italic: true, color: { argb: 'FF555555' } }; ws.getCell('A2').alignment = { horizontal: 'center' }; };
+                // Sheet 1: chi tiết
+                const ws = wb.addWorksheet('Chi tiết phiếu trả', { views: [{ state: 'frozen', ySplit: 4 }] });
+                const H1 = ['Số phiếu', 'Thời gian trả', 'Người trả', 'Kế toán nhận', 'SĐT', 'Mã SP', 'Sản phẩm', 'Danh mục', 'Tồn trước', 'SL trả', 'Tồn sau', 'Ghi chú'];
+                [22, 19, 22, 18, 13, 12, 42, 15, 10, 9, 10, 24].forEach((w, i) => ws.getColumn(i + 1).width = w);
+                title(ws, 'PHỤ KIỆN HOÀNG ĐẾ – CHI TIẾT PHIẾU TRẢ HÀNG VỀ KHO', 12);
+                const HR = 4; ws.getRow(HR).values = H1; hdr(ws.getRow(HR));
+                let n = HR; const agg = new Map();
+                list.forEach((h, gi) => (h.items || []).forEach(it => {
+                    const p = db.productsMaster.find(x => String(x.id) === String(it.productId)), code = p ? prodCode(p) : '', g = whGroupOf(it.name), q = Number(it.q) || 0;
+                    n++; const row = ws.getRow(n);
+                    row.values = [rtDocNo(h), h.time || '', h.byName || h.username || '', h.receiverName || '', h.receiverPhone || '', code, it.name || '', g, it.before != null ? it.before : null, q, it.after != null ? it.after : null, h.note || ''];
+                    row.eachCell({ includeEmpty: true }, c => { c.font = { name: AR, size: 10 }; c.border = B; c.alignment = { vertical: 'middle', wrapText: c.col === 7 }; if (gi % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7F9FC' } }; });
+                    [9, 10, 11].forEach(k => row.getCell(k).numFmt = '#,##0'); row.getCell(10).font = { name: AR, size: 10, bold: true, color: { argb: 'FFC00000' } };
+                    const k = it.name || code; const o = agg.get(k) || { code, name: it.name || '', g, q: 0, docs: new Set() }; o.q += q; o.docs.add(h.id || h.time); agg.set(k, o);
+                }));
+                const last = n, T = n + 1, tr = ws.getRow(T);
+                tr.getCell(7).value = 'TỔNG CỘNG (chỉ cộng các dòng đang hiện khi lọc)'; tr.getCell(10).value = { formula: `SUBTOTAL(109,J${HR + 1}:J${last})` }; tr.getCell(10).numFmt = '#,##0';
+                tr.getCell(1).value = { formula: `SUBTOTAL(103,G${HR + 1}:G${last})` }; tr.getCell(2).value = 'dòng';
+                for (let k = 1; k <= 12; k++) { const c = tr.getCell(k); c.font = { name: AR, size: 10.5, bold: true }; c.border = { ...B, top: { style: 'medium', color: { argb: 'FF333333' } } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+                ws.autoFilter = { from: { row: HR, column: 1 }, to: { row: last, column: 12 } };
+                ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${HR}:${HR}` };
+                // Sheet 2: tổng theo sản phẩm
+                const w2 = wb.addWorksheet('Tổng theo sản phẩm', { views: [{ state: 'frozen', ySplit: 4 }] });
+                [6, 12, 46, 15, 12, 12].forEach((w, i) => w2.getColumn(i + 1).width = w);
+                title(w2, 'PHỤ KIỆN HOÀNG ĐẾ – TỔNG HÀNG TRẢ THEO SẢN PHẨM', 6);
+                w2.getRow(HR).values = ['STT', 'Mã SP', 'Sản phẩm', 'Danh mục', 'Số phiếu', 'Tổng SL trả']; hdr(w2.getRow(HR));
+                const GO = WH_GROUPS.map(x => x[0]).concat(['Khác']);
+                const A = [...agg.values()].sort((a, b) => (GO.indexOf(a.g) - GO.indexOf(b.g)) || a.name.localeCompare(b.name, 'vi'));
+                A.forEach((o, i) => { const r = w2.getRow(HR + 1 + i); r.values = [i + 1, o.code, o.name, o.g, o.docs.size, o.q]; r.eachCell({ includeEmpty: true }, c => { c.font = { name: AR, size: 10 }; c.border = B; if (i % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7F9FC' } }; }); r.getCell(6).font = { name: AR, size: 10, bold: true }; r.getCell(6).numFmt = '#,##0'; });
+                const l2 = HR + A.length, t2 = w2.getRow(l2 + 1);
+                t2.getCell(3).value = 'TỔNG CỘNG'; t2.getCell(6).value = { formula: `SUBTOTAL(109,F${HR + 1}:F${l2})` }; t2.getCell(6).numFmt = '#,##0'; t2.getCell(1).value = { formula: `SUBTOTAL(103,C${HR + 1}:C${l2})` }; t2.getCell(2).value = 'mã';
+                for (let k = 1; k <= 6; k++) { const c = t2.getCell(k); c.font = { name: AR, size: 10.5, bold: true }; c.border = { ...B, top: { style: 'medium', color: { argb: 'FF333333' } } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+                w2.autoFilter = { from: { row: HR, column: 1 }, to: { row: l2, column: 6 } };
+                const buf = await wb.xlsx.writeBuffer(), d = s => String(s || '').split(' ')[1] || '';
+                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), ('Phieu-tra-kho_' + list.length + '-phieu_' + d(list[0].time) + (list.length > 1 ? '_den_' + d(list[list.length - 1].time) : '')).replace(/\//g, '-') + '.xlsx');
+            } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + (e && e.message || e)); }
         }
         function rtBulkDelete() {
             if (!isAdminU()) return;
