@@ -2641,6 +2641,7 @@
                     </div>
 
                     <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 opacity-50 text-sm"></i><input id="wh-q" type="search" value="${escHtml(whQ)}" oninput="whSearch(this.value)" placeholder="Tìm tên hoặc mã SKU…" class="w-full h-12 pl-11 pr-4 rounded-2xl bg-theme-card border border-theme-border text-sm outline-none focus:border-amber-500"></div>
+                    ${closingCardHtml()}
                     <div id="wh-box">${whBoxHtml()}</div>
                     ${returnHistoryHtml()}
                 </div>
@@ -2814,7 +2815,8 @@
         // ---- mở trình sửa
         function openInvEdit(key) {
             const f = invFind(key); if (!f) { alert('Không tìm thấy đơn hàng.'); return; }
-            const h = f.h; if (!invCanEdit(h)) { alert('Chỉ sửa được đơn trong vòng ' + INV_DAYS + ' ngày (nhân viên chỉ sửa đơn của mình).'); return; }
+            const h = f.h; if (lockGuard(h.time)) return;   // v3.7
+            if (!invCanEdit(h)) { alert('Chỉ sửa được đơn trong vòng ' + INV_DAYS + ' ngày (nhân viên chỉ sửa đơn của mình).'); return; }
             if ((db.pendingSales || []).some(p => p.status === 'pending' && p.key === key)) { alert('Đơn này đang có yêu cầu sửa chờ Admin duyệt.'); return; }
             const pct = /^(\d+)%/.exec(h.discountStr || '');
             invState = { mode: 'edit', key, storeName: h.storeName, time: h.time, items: (h.items || []).map(i => ({ name: i.name, q: Number(i.q) || 0, price: Number(i.price) || 0 })), discType: pct ? 'percent' : 'vnd', discVal: pct ? Number(pct[1]) : (Number(h.discountAmount) || 0), pay: h.pay || (/(Chuyển khoản)/.test(h.note || '') ? 'Chuyển khoản' : 'Tiền mặt'), vat: !!h.vat, reason: '', legacy: !Array.isArray(h.items), noStock: !!h.noStock };
@@ -2901,6 +2903,7 @@
                 if (!S.date || !S.clock) return 'Chọn ngày và giờ bán.';
                 const minD = invIsoShift(invTodayIso(), -INV_DAYS), maxD = invTodayIso();
                 if (S.date < minD || S.date > maxD) return 'Ngày bán phải trong vòng ' + INV_DAYS + ' ngày gần đây và không được ở tương lai.';
+                { const [yy, mm, dd] = S.date.split('-').map(Number), c = lockedAt(S.clock + ':00 ' + dd + '/' + mm + '/' + yy); if (c) return 'Ngày giờ bán thuộc kỳ đã chốt tồn (đến ' + c.at + '). Chọn thời gian sau mốc chốt.'; }   // v3.7
                 if (S.date === maxD) { const p = vnParts(new Date()); const now = String(p.H).padStart(2, '0') + ':' + String(p.M).padStart(2, '0'); if (S.clock > now) return 'Giờ bán không được ở tương lai.'; }
                 if (S.deduct == null) return 'Chọn dòng cuối: Trừ vào hàng tồn hoặc Không trừ vào hàng tồn.';
             }
@@ -2943,7 +2946,7 @@
                 return '';
             }
             const f = invFind(d.key); if (!f) return 'Không tìm thấy đơn hàng gốc (có thể đã bị xóa).';
-            const h = f.h;
+            const h = f.h; { const c = lockedAt(h.time); if (c) return 'Hóa đơn thuộc kỳ đã chốt tồn (đến ' + c.at + '), không sửa được. Admin mở khóa kỳ trước.'; }   // v3.7
             if (!h.noStock && Array.isArray(h.items)) { const delta = invDelta(h.items, items, d.oldMap), pr = invStockProblems(delta); if (pr.length) return 'Không đủ hàng tồn cho phần tăng thêm:\n' + pr.join('\n'); invApplyStock(delta); }
             (h.editLog = h.editLog || []).push({ time: vnNowStr(), by: owner, approvedBy: approver, reason: d.reason, before: { note: h.note, net: saleNet(h), pay: h.pay || '', discountStr: h.discountStr || '' } });
             Object.assign(h, { items, gross: c.gross, net: c.net, discountAmount: c.amt, discountStr: c.str, pay: d.pay, vat: d.vat ? true : undefined, edited: true, note: invNote(h.supplement ? 'Đơn bổ sung' : 'Bán đơn hàng', d.pay, items, c.net, h.supplement ? h.reason : '') });
@@ -4600,7 +4603,7 @@
             (db.stockLog = db.stockLog || []).unshift({ id: newRecId(), time: vnNowStr(), ts: Date.now(), username: u ? u.username : '', type, productId: String(productId), productName: p ? p.name : String(productId), delta, note: note || '' });
         }
         // chỉ các thay đổi KHÔNG nằm trong lịch sử nhập / bán / trả mới tính vào cột Điều chỉnh (gộp, sửa đơn, xóa phiếu trả đã tự cân trong các cột khác)
-        const STOCK_ADJ_TYPES = ['reset', 'delete', 'manual', 'warranty_out'];
+        const STOCK_ADJ_TYPES = ['reset', 'delete', 'manual', 'warranty_out', 'closing'];   // v3.7: + điều chỉnh khi chốt tồn
         const STOCK_LOG_LABEL = { warranty_out: 'Trả bảo hành cho khách', return: 'Trả kho', return_undo: 'Xóa phiếu trả kho (cộng lại)', return_edit: 'Sửa phiếu trả kho', merge_in: 'Gộp sản phẩm (nhận)', merge_out: 'Gộp sản phẩm (chuyển đi)', reset: 'Đặt lại kho', delete: 'Xóa sản phẩm', edit_sale: 'Sửa hóa đơn', restore: 'Khôi phục' };
         // ===== Bản 65: Nhật ký hoạt động – mọi thay đổi đều hiện trên chuông =====
         let ACT_SNAP = null;
@@ -4683,10 +4686,10 @@
         const ktImpSig = r => r.productName + ':' + r.qty + ':' + r.price;
         const ktPendSale = h => recTs(h) >= ktSinceTs() && (!h.kt || h.kt.sig !== ktSaleSig(h));
         const ktSaleName = un => { const u = (db.users || []).find(x => x.username === un); return u ? (u.fullname || un) : un; };
-        function ktImportGroups() {   // gom các dòng nhập kho của 1 lần nhập thành 1 phiếu
+        function ktImportGroups(all) {   // gom các dòng nhập kho của 1 lần nhập thành 1 phiếu (all = cả phiếu trước ngày bắt đầu nhận – v3.6)
             const G = new Map();
             allImports().forEach(r => {
-                if (!r || recTs(r) < ktSinceTs()) return;
+                if (!r || (!all && recTs(r) < ktSinceTs())) return;
                 const k = r.batch || (r.username + '|' + (r.file || r.src || '') + '|' + String(r.time || '').replace(/:\d{2}(\s)/, '$1'));
                 if (!G.has(k)) G.set(k, { key: k, rows: [], username: r.username, file: r.file || '', src: r.src || '', time: r.time });
                 G.get(k).rows.push(r);
@@ -4706,7 +4709,7 @@
             L.forEach(h => ktMarkSale(h, true)); saveData(); render(); ktToast('Đã chuyển ' + L.length + ' bill');
         }
         function ktMoveImp(key, on) {
-            const g = ktImportGroups().find(x => x.key === key); if (!g) return;
+            const g = ktImportGroups(true).find(x => x.key === key); if (!g) return;
             g.rows.forEach(r => { if (on) r.kt = { at: vnNowStr(), by: currentUsername, sig: ktImpSig(r) }; else delete r.kt; });
             saveData(); render(); ktToast(on ? 'Đã chuyển sang Tổng xuất' : 'Đã đưa phiếu về màn nhận phiếu');
         }
@@ -4774,27 +4777,36 @@
             return `<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="${color}"><th class="p-2 text-left">Mã</th><th class="p-2 text-left">Sản phẩm</th><th class="p-2 text-right">SL</th><th class="p-2 text-right">Thành tiền</th></tr></thead>
                 <tbody>${L.map(o => `<tr class="border-t border-theme-border"><td class="p-2 font-mono opacity-70 whitespace-nowrap">${escHtml(o.code)}</td><td class="p-2">${escHtml(o.name)}</td><td class="p-2 text-right font-bold">${ktMoney(o.q)}</td><td class="p-2 text-right whitespace-nowrap">${ktMoney(o.a)}</td></tr>`).join('') || '<tr><td colspan="4" class="p-4 text-center opacity-60">Chưa có</td></tr>'}</tbody></table></div>`;
         }
+        // v3.6: báo cáo lấy TOÀN BỘ dữ liệu bán / nhập của app Thị trường; trạng thái kế toán chỉ để hiển thị
+        const ktBillStat = h => h.kt && h.kt.sig === ktSaleSig(h) ? 'done' : recTs(h) >= ktSinceTs() ? 'pend' : 'old';
+        const ktStatTag = st => st === 'done' ? '<span class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 text-[10px] font-bold whitespace-nowrap">Đã chuyển</span>' : st === 'pend' ? '<span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-500 text-[10px] font-bold whitespace-nowrap">Chưa chuyển</span>' : '<span class="px-1.5 py-0.5 rounded-md bg-slate-500/15 opacity-70 text-[10px] font-bold whitespace-nowrap">Trước ngày nhận</span>';
+        function ktStatLine(list, statOf, unit, inbox) {
+            const c = { done: 0, pend: 0, old: 0 }; list.forEach(x => c[statOf(x)]++);
+            const parts = [list.length + ' ' + unit]; if (c.done) parts.push(c.done + ' đã chuyển'); if (c.old) parts.push(c.old + ' trước ngày nhận');
+            return parts.join(' · ') + (c.pend ? ` · <button onclick="ktTab='cho';ktInbox='${inbox}';ktSale='all';render();window.scrollTo(0,0)" class="underline font-bold text-rose-500">${c.pend} chưa chuyển</button>` : '');
+        }
+        const ktImpStat = g => !g.pend ? 'done' : g.ts >= ktSinceTs() ? 'pend' : 'old';
         function ktViewTongBan() {
             const [f, t] = ktRange();
-            const all = allSales().filter(h => h.kt && !ktPendSale(h) && recTs(h) >= f && recTs(h) <= t), L = all.filter(h => ktSale === 'all' || h.username === ktSale).sort((a, b) => recTs(b) - recTs(a));
+            const all = allSales().filter(h => recTs(h) >= f && recTs(h) <= t), L = all.filter(h => ktSale === 'all' || h.username === ktSale).sort((a, b) => recTs(b) - recTs(a));
             const lines = []; L.forEach(h => (h.items || []).forEach(i => { const p = (db.productsMaster || []).find(x => x.name === i.name); lines.push({ name: i.name, code: p ? prodCode(p) : '', q: Number(i.q) || 0, a: (Number(i.q) || 0) * (Number(i.price) || 0) }); }));
             const net = L.reduce((s, h) => s + saleNet(h), 0), ck = L.reduce((s, h) => s + (Number(h.discountAmount) || 0), 0);
             return `<div class="space-y-3">
                 ${ktDayChart(L, recTs, saleNet, 'bg-gradient-to-t from-amber-600 to-amber-400')}
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-3"><div class="font-bold text-sm mb-2">Tổng theo sản phẩm</div>${ktProdTable(lines, 'bg-amber-500/10 text-amber-700 dark:text-amber-300')}</div>
                 ${ktEditLogHtml('ban')}
-                <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} bill đã chuyển</summary>
-                <div class="mt-2 divide-y divide-theme-border text-xs">${L.slice(0, 300).map(h => `<div class="py-2 flex items-center gap-2"><div class="flex-1 min-w-0"><div class="font-bold truncate">${escHtml(stLabelOfRec(h) || h.storeName)}</div><div class="opacity-70">${escHtml(h.time)} · ${escHtml(ktSaleName(h.username))} · ${escHtml(h.pay || '')}</div></div><b class="whitespace-nowrap">${ktMoney(saleNet(h))}</b><button onclick="ktUndoBill('${escHtml(saleKeyOf(h)).replace(/'/g, "\\'")}')" class="px-2 h-8 rounded-lg bg-theme-input border border-theme-border font-bold whitespace-nowrap">Đưa về chờ</button></div>`).join('') || '<div class="py-3 opacity-60">Chưa có bill nào trong khoảng này.</div>'}</div></details></div>`;
+                <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} bill</summary>
+                <div class="mt-2 divide-y divide-theme-border text-xs">${L.slice(0, 300).map(h => `<div class="py-2 flex items-center gap-2"><div class="flex-1 min-w-0"><div class="font-bold truncate">${escHtml(stLabelOfRec(h) || h.storeName)}</div><div class="opacity-70">${escHtml(h.time)} · ${escHtml(ktSaleName(h.username))} · ${escHtml(h.pay || '')}</div></div>${ktStatTag(ktBillStat(h))}<b class="whitespace-nowrap">${ktMoney(saleNet(h))}</b>${ktBillStat(h) === 'done' ? `<button onclick="ktUndoBill('${escHtml(saleKeyOf(h)).replace(/'/g, "\\'")}')" class="px-2 h-8 rounded-lg bg-theme-input border border-theme-border font-bold whitespace-nowrap">Đưa về chờ</button>` : `<button onclick="ktMoveBill('${escHtml(saleKeyOf(h)).replace(/'/g, "\\'")}')" class="px-2 h-8 rounded-lg bg-theme-input border border-theme-border font-bold whitespace-nowrap">Chuyển</button>`}</div>`).join('') || '<div class="py-3 opacity-60">Chưa có bill nào trong khoảng này.</div>'}</div></details></div>`;
         }
         function ktViewTongXuat() {
             const [f, t] = ktRange();
-            const all = ktImportGroups().filter(g => !g.pend && g.ts >= f && g.ts <= t), L = all.filter(g => ktSale === 'all' || g.username === ktSale);
+            const all = ktImportGroups(true).filter(g => g.ts >= f && g.ts <= t), L = all.filter(g => ktSale === 'all' || g.username === ktSale);
             const lines = []; L.forEach(g => g.rows.forEach(r => lines.push({ name: r.productName, code: r.code, q: Number(r.qty) || 0, a: Number(r.amount) || 0 })));
             return `<div class="space-y-3">
                 ${ktDayChart(L, g => g.ts, g => g.total, 'bg-gradient-to-t from-sky-600 to-sky-400')}
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-3"><div class="font-bold text-sm mb-2">Tổng theo sản phẩm</div>${ktProdTable(lines, 'bg-sky-500/10 text-sky-700 dark:text-sky-300')}</div>
                 ${ktEditLogHtml('kho')}
-                <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} phiếu đã chuyển</summary><div class="mt-3 grid gap-3 xl:grid-cols-2">${L.slice(0, 60).map(g => ktImpCard(g, true)).join('')}</div></details></div>`;
+                <details class="bg-theme-card border border-theme-border rounded-3xl p-3"><summary class="font-bold text-sm cursor-pointer">Danh sách ${L.length} phiếu</summary><div class="mt-3 grid gap-3 xl:grid-cols-2">${L.slice(0, 60).map(g => `<div><div class="mb-1">${ktStatTag(ktImpStat(g))}</div>${ktImpCard(g, ktImpStat(g) === 'done')}</div>`).join('')}</div></details></div>`;
         }
 
         // ===== v2.9: TỔNG QUAN HÔM NAY (kế toán) – đồng hồ giờ Hồ Chí Minh, câu chào theo khung giờ, số liệu trong ngày, tự reset lúc 00:00 =====
@@ -4877,10 +4889,11 @@
         }
         function ktViewReport() {
             const [f, t] = ktRange(), mine = x => ktSale === 'all' || x.username === ktSale;
-            const S = allSales().filter(h => h.kt && !ktPendSale(h) && recTs(h) >= f && recTs(h) <= t), X = ktImportGroups().filter(g => !g.pend && g.ts >= f && g.ts <= t);
-            const ban = S.filter(mine).reduce((s, h) => s + saleNet(h), 0), xuat = X.filter(mine).reduce((s, g) => s + g.total, 0), diff = xuat - ban;
+            const S = allSales().filter(h => recTs(h) >= f && recTs(h) <= t), X = ktImportGroups(true).filter(g => g.ts >= f && g.ts <= t);
+            const SM = S.filter(mine), XM = X.filter(mine), ban = SM.reduce((s, h) => s + saleNet(h), 0), xuat = XM.reduce((s, g) => s + g.total, 0);
+            const qBan = SM.reduce((s, h) => s + (h.items || []).reduce((a, i) => a + (Number(i.q) || 0), 0), 0), qNhan = XM.reduce((s, g) => s + g.qty, 0);
             return `<div class="space-y-4">${ktRangeBar()}${ktSaleChips(S.map(h => ({ username: h.username })).concat(X.map(g => ({ username: g.username }))), x => x.username)}
-                <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">${ktKpi('Doanh thu bán', ktMoney(ban) + ' đ', 'fa-sack-dollar', 'amber', S.filter(mine).length + ' bill')}${ktKpi('Hàng công ty xuất', ktMoney(xuat) + ' đ', 'fa-truck-ramp-box', 'sky', X.filter(mine).length + ' phiếu')}<div class="col-span-2 lg:col-span-1">${ktKpi('Chênh lệch (xuất − bán)', (diff > 0 ? '+' : '') + ktMoney(diff) + ' đ', 'fa-scale-balanced', diff > 0 ? 'emerald' : diff < 0 ? 'rose' : 'slate', diff > 0 ? 'Hàng xuất nhiều hơn tiền bán' : diff < 0 ? 'Tiền bán nhiều hơn hàng xuất' : 'Cân bằng')}</div></div>
+                <div class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">${ktKpi('Doanh thu bán', ktMoney(ban) + ' đ', 'fa-sack-dollar', 'amber', ktStatLine(SM, ktBillStat, 'bill', 'bill'))}${ktKpi('Hàng công ty xuất', ktMoney(xuat) + ' đ', 'fa-truck-ramp-box', 'sky', ktStatLine(XM, ktImpStat, 'phiếu', 'xuat'))}<div class="col-span-2 lg:col-span-1">${ktKpi('Số lượng hàng', ktMoney(qBan) + ' / ' + ktMoney(qNhan), 'fa-boxes-stacked', 'emerald', 'Bán ' + ktMoney(qBan) + ' cái · Nhận ' + ktMoney(qNhan) + ' cái')}</div></div>
                 ${ktSeg([['ban', '<i class="fa-solid fa-sack-dollar"></i>Bán', null], ['xuat', '<i class="fa-solid fa-truck-ramp-box"></i>Xuất', null]], ktRep, 'ktRep')}
                 ${ktRep === 'xuat' ? ktViewTongXuat() : ktViewTongBan()}</div>`;
         }
@@ -4889,7 +4902,7 @@
         const KT_PAGES = {
             tongquan: ['fa-house', 'Tổng quan hôm nay', 'Tổng quan', 'Doanh thu, đơn bán và xuất kho trong ngày – tự reset lúc 00:00'],
             cho: ['fa-inbox', 'Chờ xử lý', 'Chờ xử lý', 'Bill bán và phiếu xuất mới – kiểm tra rồi chuyển vào báo cáo'],
-            baocao: ['fa-chart-column', 'Báo cáo', 'Báo cáo', 'Tổng bán và tổng xuất đã ghi nhận theo khoảng ngày'],
+            baocao: ['fa-chart-column', 'Báo cáo', 'Báo cáo', 'Toàn bộ bán hàng và hàng công ty xuất trong khoảng ngày (lấy từ app Thị trường)'],
             ton: ['fa-warehouse', 'Tồn kho', 'Tồn kho', 'Tồn đầu · nhập · bán · trả · tồn cuối của kho đội thị trường'],
             caidat: ['fa-gear', 'Cài đặt', 'Cài đặt', 'Bố cục, giao diện, tài khoản, phiên bản']
         };
@@ -5210,8 +5223,10 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 148;
+        const APP_VER = 150;
         const APP_NOTES = {
+            150: ['Kho → Chốt tồn (Admin): chọn ngày chốt (hôm nay = đúng lúc bấm), sửa tồn thực tế đã chốt với kế toán hoặc lấy từ file Excel phiếu kiểm kho, mã lệch tự điều chỉnh tại mốc chốt; tồn chốt thành tồn đầu kỳ sau', 'Khóa kỳ đã chốt: không tạo / sửa / xóa bill, phiếu nhập, phiếu trả có thời gian đến mốc chốt; Admin mở khóa phải ghi lý do (lưu nhật ký)', 'Xuất Biên bản chốt tồn ra Excel (ô ký Admin & Kế toán), xem lịch sử các lần chốt'],
+            149: ['Kế toán – Báo cáo: lấy TOÀN BỘ bill bán và phiếu nhập trong khoảng ngày (kể cả bill chưa chuyển, bill trước ngày bắt đầu nhận); thẻ ghi rõ bao nhiêu đã chuyển / chưa chuyển', 'Bỏ thẻ Chênh lệch (xuất − bán), thay bằng thẻ Số lượng hàng (bán / nhận)'],
             148: ['Sửa hóa đơn: đổi sang sản phẩm khác thì giá tự đổi theo sản phẩm mới (vẫn sửa tay được)', 'Sửa hóa đơn: sản phẩm cũ được cộng lại kho chắc chắn hơn (dò theo tên cũ / SKU / bỏ (VT)); nếu sản phẩm cũ không còn trong danh mục thì bắt chọn sản phẩm để cộng lại kho, không bỏ qua âm thầm', 'Trước khi lưu hiện bảng xem trước tồn kho thay đổi: ➕ / ➖ từng sản phẩm'],
             147: ['Điện thoại: thêm nút Sửa hóa đơn (Admin) / Yêu cầu sửa (nhân viên) ngay trên thẻ đơn hàng ở Bán hàng hôm nay và Lịch sử – trước đây chỉ có trên giao diện máy tính. Giữ nguyên quy tắc: sửa trong 30 ngày, nhân viên chỉ sửa đơn của mình, tồn kho tự điều chỉnh theo phần chênh lệch.'],
             146: ['Bản đồ: nút ⛶ phóng to toàn màn hình; nút ✍️ Tự vẽ tuyến – chạm từng chấm theo thứ tự (hiện số 1, 2, 3…) hoặc 👆 Vuốt nối lướt ngón tay qua các chấm, Hoàn tác / Xóa hết, Dùng tuyến này → đi đúng thứ tự đã vẽ, tính km đường ô tô, chia chặng Google Maps'],
@@ -5644,6 +5659,7 @@
             if (!isAdminU()) return;
             const idx = [...document.querySelectorAll('[data-rtsel]:checked')].map(e => +e.dataset.rtsel).sort((a, b) => b - a);
             if (!idx.length) { alert('Hãy tick chọn các phiếu trả kho cần xóa.'); return; }
+            { const lk = idx.map(i => (db.returnHistory || [])[i]).find(h => h && lockedAt(h.time)); if (lk) { lockGuard(lk.time); return; } }   // v3.7
             const list = db.returnHistory || [], qty = idx.reduce((s, i) => s + ((list[i] || {}).items || []).reduce((a, it) => a + (Number(it.q) || 0), 0), 0);
             if (!confirm('Xóa ' + idx.length + ' phiếu trả kho (' + qty + ' cái)?')) return;
             const back = confirm('Các phiếu này là TEST hay hàng THẬT đã trả về kho?\n\nOK = TEST → cộng lại ' + qty + ' cái vào tồn kho\nHủy = hàng THẬT → giữ nguyên tồn kho (chỉ xóa phiếu)\n\nPhiếu xóa sẽ vào thùng rác, khôi phục được.');
@@ -5731,7 +5747,8 @@
         let rtEd = null;
         function rtEdit(i) {
             const h = (db.returnHistory || [])[i]; if (!h) return;
-            if (!rtCanEdit(h)) { alert('Chỉ Admin hoặc người lập phiếu được sửa phiếu trả kho này.'); return; }   // v3.2: sales sửa được phiếu của chính mình
+            if (!rtCanEdit(h)) { alert('Chỉ Admin hoặc người lập phiếu được sửa phiếu trả kho này.'); return; }
+            if (lockGuard(h.time)) return;   // v3.7   // v3.2: sales sửa được phiếu của chính mình
             rtEd = { i, id: h.id, items: (h.items || []).map(it => ({ productId: it.productId != null ? String(it.productId) : '', name: it.name || '', q: Number(it.q) || 0 })), pick: -1, q: '' };
             let m = document.getElementById('rt-edit-modal');
             if (!m) { m = document.createElement('div'); m.id = 'rt-edit-modal'; m.className = 'fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4'; document.body.appendChild(m); }
@@ -5779,6 +5796,7 @@
             if (!dm || !tm) { alert('Chọn đủ ngày và giờ trả.'); return; }
             const newTime = tm[1].padStart(2, '0') + ':' + tm[2] + ':' + (tm[3] || '00') + ' ' + (+dm[3]) + '/' + (+dm[2]) + '/' + dm[1];
             { const p = vnParts(), nowK = p.y * 1e10 + p.m * 1e8 + p.d * 1e6 + p.H * 1e4 + p.M * 100 + p.S, k = +dm[1] * 1e10 + +dm[2] * 1e8 + +dm[3] * 1e6 + +tm[1] * 1e4 + +tm[2] * 100 + +(tm[3] || 0); if (k > nowK) { alert('Không chọn được thời gian trong tương lai.'); return; } }
+            if (lockGuard(newTime)) return;   // v3.7: không dời phiếu vào kỳ đã chốt
             const by = document.getElementById('rte-by').value.trim(), rc = document.getElementById('rte-rc').value.trim();
             if (!by || !rc) { alert('Tên người trả và kế toán nhận không được để trống.'); return; }
             const items = [];
@@ -6306,7 +6324,9 @@
             if (!d || !t) { alert('Chọn đủ ngày và giờ trả hàng (hoặc bấm "Bây giờ").'); return null; }
             const p = vnParts(), nowK = p.y * 1e8 + p.m * 1e6 + p.d * 1e4 + p.H * 100 + p.M, k = +d[1] * 1e8 + +d[2] * 1e6 + +d[3] * 1e4 + +t[1] * 100 + +t[2];
             if (k > nowK) { alert('Không chọn được thời gian trong tương lai.'); return null; }
-            return String(t[1]).padStart(2, '0') + ':' + t[2] + ':00 ' + (+d[3]) + '/' + (+d[2]) + '/' + d[1];
+            const out = String(t[1]).padStart(2, '0') + ':' + t[2] + ':00 ' + (+d[3]) + '/' + (+d[2]) + '/' + d[1];
+            if (lockGuard(out)) return null;   // v3.7
+            return out;
         }
         // ===== Phiếu kiểm kho → Excel (công thức + bộ lọc; dòng TỔNG CỘNG dùng SUBTOTAL nên lọc tới đâu cộng tới đó) =====
         async function ksExcel(a, b) {
@@ -6350,6 +6370,124 @@
                 const buf = await wb.xlsx.writeBuffer();
                 kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), 'Phieu-kiem-kho_' + (a === b ? ksD(a) : ksD(a) + '_den_' + ksD(b)).replace(/\//g, '-') + '.xlsx');
             } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + (e && e.message || e)); }
+        }
+        // ===== v3.7: CHỐT TỒN THEO NGÀY – Admin chốt số tồn đã thống nhất với kế toán làm tồn đầu kỳ sau, khóa kỳ đã chốt =====
+        const closings = () => ((db.settings || {}).closings || []);
+        function lockInfo() { const L = closings().filter(c => c.locked); return L.length ? L.reduce((a, b) => (a.ts > b.ts ? a : b)) : null; }
+        function lockedAt(t) { const c = lockInfo(); if (!c || !t) return null; const ts = typeof t === 'number' ? t : recTs({ time: t }); return ts && ts <= c.ts ? c : null; }
+        const lockMsg = c => `Dữ liệu đến ${c.at} đã CHỐT TỒN và khóa (Admin ${c.byName || c.by}).\nKhông thể tạo / sửa / xóa chứng từ thuộc kỳ đã chốt.\n\nCần sửa: Admin vào Kho → Chốt tồn → Mở khóa (ghi lý do).`;
+        function lockGuard(t) { const c = lockedAt(t); if (c) { alert(lockMsg(c)); return true; } return false; }
+        let clState = null;
+        function closeOpen() {
+            if (!isAdminU()) { alert('Chỉ Admin được chốt tồn.'); return; }
+            const p = vnParts(), z = n => String(n).padStart(2, '0');
+            clState = { date: p.y + '-' + z(p.m) + '-' + z(p.d), rows: null, note: '' };
+            clLoad(); clRender();
+        }
+        function clCutoff() {   // hôm nay = đúng lúc này; ngày trước = 23:59:59 ngày đó (giờ Việt Nam)
+            const p = vnParts(), z = n => String(n).padStart(2, '0'), today = p.y + '-' + z(p.m) + '-' + z(p.d), [y, m, d] = clState.date.split('-').map(Number);
+            return clState.date === today ? vnNowStr() : '23:59:59 ' + d + '/' + m + '/' + y;
+        }
+        function clLoad() {
+            const pm = new Map((db.productsMaster || []).map(p => [p.name, p])), GO = WH_GROUPS.map(x => x[0]).concat(['Khác']);
+            clState.rows = ksRows(clState.date, clState.date).map(r => { const p = pm.get(r.n); return { name: r.n, pid: p ? String(p.id) : '', code: p ? prodCode(p) : '', g: whGroupOf(r.n), sys: Number(r.stock) || 0, actual: Number(r.stock) || 0, note: '' }; })
+                .sort((a, b) => (GO.indexOf(a.g) - GO.indexOf(b.g)) || a.name.localeCompare(b.name, 'vi'));
+        }
+        function clRender() {
+            let m = document.getElementById('cl-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'cl-modal'; m.className = 'fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            m.classList.remove('hidden');
+            const S = clState, R = S.rows || [], diffN = R.filter(r => r.actual !== r.sys).length, inp = 'px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-sm text-theme-text';
+            const tot = k => R.reduce((s, r) => s + (Number(r[k]) || 0), 0), lk = lockInfo();
+            m.innerHTML = `<div class="bg-theme-card border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-3xl max-h-[94vh] flex flex-col text-theme-text">
+                <div class="p-4 border-b border-theme-border flex items-center gap-2"><i class="fa-solid fa-lock text-amber-500"></i><b class="text-sm">Chốt tồn cuối kỳ → tồn đầu kỳ sau</b><button onclick="document.getElementById('cl-modal').classList.add('hidden')" class="ml-auto px-3 py-1 rounded-lg bg-theme-input text-xs font-bold">Đóng</button></div>
+                <div class="p-4 overflow-y-auto space-y-3 text-xs">
+                    ${lk ? `<div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30">Lần chốt gần nhất: <b>${escHtml(lk.at)}</b> (${escHtml(lk.byName || lk.by)}) – đang khóa.</div>` : ''}
+                    <div class="flex flex-wrap items-end gap-2"><label class="block"><span class="block font-semibold opacity-70 mb-1">Chốt tồn đến ngày</span><input type="date" value="${S.date}" max="${invTodayIso()}" ${lk ? `min="${(() => { const d = new Date(lk.ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()}"` : ''} onchange="clState.date=this.value;clLoad();clRender()" class="${inp}"></label>
+                        <div class="opacity-70 pb-2">Mốc chốt: <b>${escHtml(clCutoff())}</b>${S.date === invTodayIso() ? ' (đúng lúc bấm chốt)' : ''}</div></div>
+                    <div class="flex flex-wrap gap-2"><label class="h-10 px-3 rounded-xl bg-emerald-600 text-white font-bold flex items-center gap-1.5 cursor-pointer"><i class="fa-solid fa-file-excel"></i>Lấy số Thực tế từ file Excel phiếu kiểm kho<input type="file" accept=".xlsx" class="hidden" onchange="clFromExcel(this.files[0]);this.value=''"></label>
+                        <button onclick="clState.rows.forEach(r=>r.actual=r.sys);clRender()" class="h-10 px-3 rounded-xl bg-theme-input border border-theme-border font-bold">Đặt lại = tồn hệ thống</button></div>
+                    <div class="grid grid-cols-3 gap-2">${[['Tồn hệ thống', tot('sys')], ['Tồn chốt', tot('actual')], ['Mã lệch', diffN]].map(([k, v], i) => `<div class="p-2.5 rounded-xl border ${i === 2 && v ? 'border-rose-500/50 bg-rose-500/10' : 'border-theme-border bg-theme-input/40'}"><div class="opacity-70">${k}</div><b class="text-base">${Number(v).toLocaleString('vi-VN')}</b></div>`).join('')}</div>
+                    <div class="overflow-x-auto rounded-xl border border-theme-border"><table class="w-full min-w-[560px]"><thead><tr class="bg-amber-500/15 text-amber-500 font-bold"><th class="p-2 text-left">Mã</th><th class="p-2 text-left">Sản phẩm</th><th class="p-2 text-right">Hệ thống</th><th class="p-2 text-right">Thực tế chốt</th><th class="p-2 text-right">Lệch</th><th class="p-2 text-left">Ghi chú</th></tr></thead>
+                    <tbody>${R.map((r, i) => { const d = r.actual - r.sys; return `<tr class="border-t border-theme-border ${d ? 'bg-rose-500/5' : ''}"><td class="p-2 opacity-70 whitespace-nowrap">${escHtml(r.code)}</td><td class="p-2">${escHtml(r.name)}</td><td class="p-2 text-right">${r.sys}</td>
+                        <td class="p-2 text-right"><input type="number" inputmode="numeric" min="0" value="${r.actual}" onchange="clState.rows[${i}].actual=Math.max(0,parseInt(this.value)||0);clRender()" class="w-20 h-9 px-2 rounded-lg bg-theme-input border ${d ? 'border-rose-500' : 'border-theme-border'} text-right font-bold"></td>
+                        <td class="p-2 text-right font-bold ${d > 0 ? 'text-emerald-500' : d < 0 ? 'text-rose-500' : 'opacity-40'}">${d ? (d > 0 ? '+' : '') + d : '–'}</td>
+                        <td class="p-2"><input value="${escHtml(r.note)}" onchange="clState.rows[${i}].note=this.value" placeholder="${d ? 'Lý do lệch' : ''}" class="w-full min-w-[120px] h-9 px-2 rounded-lg bg-theme-input border border-theme-border"></td></tr>`; }).join('') || '<tr><td colspan="6" class="p-4 text-center opacity-60">Không có hàng tồn</td></tr>'}</tbody></table></div>
+                    <label class="block"><span class="block font-semibold opacity-70 mb-1">Ghi chú biên bản (VD: đã chốt với kế toán …)</span><input id="cl-note" value="${escHtml(S.note)}" oninput="clState.note=this.value" class="w-full ${inp}"></label>
+                    <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400">Khi bấm Chốt: mã lệch được điều chỉnh tại mốc chốt để tồn khớp số đã chốt; tồn chốt trở thành <b>tồn đầu kỳ sau</b>; mọi chứng từ (bán, nhập, trả) có thời gian đến mốc chốt bị <b>khóa</b>.</div>
+                </div>
+                <div class="p-4 border-t border-theme-border"><button onclick="clCommit()" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-black"><i class="fa-solid fa-lock mr-1.5"></i>Chốt tồn đến ${escHtml(clCutoff())}</button></div></div>`;
+        }
+        async function clFromExcel(file) {
+            if (!file) return; if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel.'); return; }
+            try {
+                const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); const ws = wb.worksheets[0];
+                let hr = 0, cN = 0, cC = 0, cT = 0;
+                ws.eachRow((row, n) => { if (hr) return; row.eachCell((c, k) => { const v = normTxt(String(c.value || '')); if (v === 'san pham') cN = k; if (v === 'ma sp') cC = k; if (v === 'thuc te') cT = k; }); if (cN && cT) hr = n; else { cN = cC = cT = 0; } });
+                if (!hr) { alert('Không thấy cột "Sản phẩm" và "Thực tế" trong file. Hãy dùng file Excel xuất từ Phiếu kiểm kho.'); return; }
+                const val = c => { const v = c.value; return v && typeof v === 'object' ? (v.result != null ? v.result : v.text) : v; };
+                let hit = 0, miss = 0;
+                ws.eachRow((row, n) => { if (n <= hr) return; const nm = String(val(row.getCell(cN)) || '').trim(), code = cC ? String(val(row.getCell(cC)) || '').trim() : '', t = val(row.getCell(cT)); if (!nm || t === null || t === undefined || t === '' || isNaN(Number(t))) return;
+                    const r = clState.rows.find(x => x.name === nm) || (code && clState.rows.find(x => x.code && x.code === code)); if (r) { r.actual = Math.max(0, Math.round(Number(t))); hit++; } else miss++; });
+                clRender(); alert(`Đã lấy số Thực tế cho ${hit} mã.` + (miss ? `\n${miss} dòng trong file không khớp mã nào ở mốc chốt này.` : '') + '\nMã không có số Thực tế trong file giữ nguyên = tồn hệ thống.');
+            } catch (e) { console.error(e); alert('Không đọc được file: ' + (e && e.message || e)); }
+        }
+        function clCommit() {
+            if (!isAdminU() || !clState) return;
+            const at = clCutoff(), ts = recTs({ time: at }), R = clState.rows, D = R.filter(r => r.actual !== r.sys), lk = lockInfo();
+            if (lk && ts <= lk.ts) { alert('Mốc chốt phải sau lần chốt trước (' + lk.at + ').'); return; }
+            if (D.some(r => !r.pid)) { alert('Có mã lệch không còn trong danh mục sản phẩm: ' + D.filter(r => !r.pid).map(r => r.name).join(', ')); return; }
+            if (!confirm(`CHỐT TỒN đến ${at}?\n\n• ${R.length} mã · tổng tồn chốt ${R.reduce((s, r) => s + r.actual, 0).toLocaleString('vi-VN')} cái\n• ${D.length} mã lệch sẽ được điều chỉnh${D.length ? ':\n' + D.slice(0, 12).map(r => `   ${r.name}: ${r.sys} → ${r.actual} (${r.actual - r.sys > 0 ? '+' : ''}${r.actual - r.sys})`).join('\n') + (D.length > 12 ? '\n   …' : '') : ''}\n• Khóa mọi chứng từ đến mốc chốt.\n\nTồn chốt sẽ là tồn đầu kỳ sau.`)) return;
+            const u = getCurrentUser(), id = newRecId();
+            D.forEach(r => {   // điều chỉnh tồn tại đúng mốc chốt
+                const d = r.actual - r.sys; let w = db.warehouse.find(x => String(x.productId) === r.pid);
+                if (!w) { w = { id: newRecId(), productId: r.pid, qty: 0 }; db.warehouse.push(w); }
+                w.qty = Math.max(0, (Number(w.qty) || 0) + d);
+                (db.stockLog = db.stockLog || []).unshift({ id: newRecId(), time: at, ts, username: u.username, type: 'closing', productId: r.pid, productName: r.name, delta: d, note: 'Chốt tồn ' + at + (r.note ? ' – ' + r.note : '') });
+            });
+            db.settings = db.settings || {}; db.settings.closings = db.settings.closings || [];
+            db.settings.closings.push({ id, at, ts, by: u.username, byName: u.fullname || u.username, createdAt: vnNowStr(), note: clState.note || '', locked: true, unlocks: [], rows: R.map(r => ({ pid: r.pid, code: r.code, name: r.name, g: r.g, sys: r.sys, actual: r.actual, note: r.note })) });
+            (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: u.username, byName: u.fullname || u.username, icon: '🔒', text: `Chốt tồn đến ${at}: ${R.length} mã, ${D.length} mã điều chỉnh – khóa chứng từ đến mốc chốt`, owner: 'admin', cat: 'stock' });
+            saveData(); document.getElementById('cl-modal').classList.add('hidden'); render();
+            if (confirm('Đã chốt tồn đến ' + at + '.\n\nXuất Biên bản chốt tồn (Excel) ngay?')) clExcel(id);
+        }
+        function clToggleLock(id) {
+            const c = closings().find(x => x.id === id); if (!c || !isAdminU()) return;
+            const u = getCurrentUser();
+            if (c.locked) { const why = (prompt('Lý do MỞ KHÓA kỳ đã chốt đến ' + c.at + ' (bắt buộc):') || '').trim(); if (why.length < 3) { if (why) alert('Ghi lý do rõ hơn.'); return; } c.locked = false; (c.unlocks = c.unlocks || []).push({ at: vnNowStr(), by: u.username, reason: why });
+                (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: u.username, byName: u.fullname || u.username, icon: '🔓', text: `Mở khóa kỳ chốt tồn đến ${c.at} – lý do: ${why}`, owner: 'admin', cat: 'stock' }); }
+            else { c.locked = true; (c.unlocks = c.unlocks || []).push({ at: vnNowStr(), by: u.username, reason: 'Khóa lại' }); }
+            saveData(); render();
+        }
+        async function clExcel(id) {
+            const c = closings().find(x => x.id === id); if (!c) return;
+            if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel.'); return; }
+            try {
+                const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Biên bản chốt tồn', { views: [{ state: 'frozen', ySplit: 5 }] }), AR = 'Arial', thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: thin, left: thin, bottom: thin, right: thin };
+                [6, 12, 46, 15, 12, 12, 10, 26].forEach((w, i) => ws.getColumn(i + 1).width = w);
+                ws.mergeCells('A1:H1'); ws.getCell('A1').value = 'PHỤ KIỆN HOÀNG ĐẾ – BIÊN BẢN CHỐT TỒN KHO'; ws.getCell('A1').font = { name: AR, size: 15, bold: true }; ws.getCell('A1').alignment = { horizontal: 'center' };
+                ws.mergeCells('A2:H2'); ws.getCell('A2').value = 'Chốt tồn đến: ' + c.at + ' · Tồn chốt là TỒN ĐẦU kỳ sau'; ws.getCell('A2').font = { name: AR, size: 11, bold: true }; ws.getCell('A2').alignment = { horizontal: 'center' };
+                ws.mergeCells('A3:H3'); ws.getCell('A3').value = 'Người chốt: ' + (c.byName || c.by) + ' · lập lúc ' + c.createdAt + (c.note ? ' · ' + c.note : ''); ws.getCell('A3').font = { name: AR, size: 9, italic: true }; ws.getCell('A3').alignment = { horizontal: 'center' };
+                const HR = 5, hr = ws.getRow(HR); hr.values = ['STT', 'Mã SP', 'Sản phẩm', 'Danh mục', 'Tồn hệ thống', 'Tồn chốt', 'Lệch', 'Ghi chú']; hr.height = 28;
+                hr.eachCell(x => { x.font = { name: AR, size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; x.border = B; x.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+                c.rows.forEach((r, i) => { const n = HR + 1 + i, row = ws.getRow(n); row.values = [i + 1, r.code, r.name, r.g, r.sys, r.actual, { formula: `F${n}-E${n}`, result: r.actual - r.sys }, r.note || ''];
+                    row.eachCell({ includeEmpty: true }, x => { x.font = { name: AR, size: 10 }; x.border = B; }); [5, 6, 7].forEach(k => row.getCell(k).numFmt = '#,##0;[Red]-#,##0;"–"'); row.getCell(6).font = { name: AR, size: 10, bold: true }; });
+                const last = HR + c.rows.length, T = ws.getRow(last + 1); T.getCell(3).value = 'TỔNG CỘNG'; ['E', 'F', 'G'].forEach(k => { T.getCell(k).value = { formula: `SUBTOTAL(109,${k}${HR + 1}:${k}${last})` }; T.getCell(k).numFmt = '#,##0;[Red]-#,##0;0'; });
+                for (let k = 1; k <= 8; k++) { const x = T.getCell(k); x.font = { name: AR, size: 10.5, bold: true }; x.border = B; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+                ws.autoFilter = { from: { row: HR, column: 1 }, to: { row: last, column: 8 } };
+                const sg = last + 4; [['C', 'Người chốt (Admin)'], ['F', 'Kế toán']].forEach(([col, t]) => { ws.getCell(col + sg).value = t; ws.getCell(col + sg).font = { name: AR, size: 11, bold: true }; ws.getCell(col + sg).alignment = { horizontal: 'center' }; ws.getCell(col + (sg + 1)).value = '(Ký, ghi rõ họ tên)'; ws.getCell(col + (sg + 1)).font = { name: AR, size: 9, italic: true }; ws.getCell(col + (sg + 1)).alignment = { horizontal: 'center' }; });
+                const buf = await wb.xlsx.writeBuffer();
+                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), 'Bien-ban-chot-ton_' + c.at.replace(/[: ]/g, '-').replace(/\//g, '-') + '.xlsx');
+            } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + (e && e.message || e)); }
+        }
+        function closingCardHtml() {
+            const L = closings().slice().sort((a, b) => b.ts - a.ts), lk = lockInfo(), admin = isAdminU();
+            if (!L.length && !admin) return '';
+            return `<div class="p-3 rounded-2xl border ${lk ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-theme-border bg-theme-input/30'} text-xs space-y-2">
+                <div class="flex items-center gap-2"><i class="fa-solid ${lk ? 'fa-lock text-emerald-500' : 'fa-lock-open opacity-60'}"></i><b class="text-sm">Chốt tồn</b>${lk ? `<span class="opacity-80">Đã chốt & khóa đến <b>${escHtml(lk.at)}</b></span>` : '<span class="opacity-70">Chưa có kỳ nào đang khóa</span>'}
+                    ${admin ? `<button onclick="closeOpen()" class="ml-auto h-9 px-3 rounded-xl bg-amber-500 text-slate-950 font-bold whitespace-nowrap"><i class="fa-solid fa-lock mr-1"></i>Chốt tồn</button>` : ''}</div>
+                ${L.length ? `<details><summary class="cursor-pointer opacity-80">Lịch sử chốt (${L.length})</summary><div class="mt-2 divide-y divide-theme-border">${L.map(c => `<div class="py-2 flex flex-wrap items-center gap-2"><span class="flex-1 min-w-[180px]"><b>${escHtml(c.at)}</b> · ${escHtml(c.byName || c.by)} · ${c.rows.length} mã · ${c.rows.filter(r => r.actual !== r.sys).length} mã điều chỉnh ${c.locked ? '<span class="text-emerald-500 font-bold">· đang khóa</span>' : '<span class="text-rose-500 font-bold">· đã mở khóa</span>'}${(c.unlocks || []).length ? `<br><span class="opacity-60">${c.unlocks.map(x => escHtml(x.at + ': ' + x.reason)).join(' · ')}</span>` : ''}</span>
+                    <button onclick="clExcel('${c.id}')" class="h-8 px-2.5 rounded-lg bg-emerald-600 text-white font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Biên bản</button>${admin ? `<button onclick="clToggleLock('${c.id}')" class="h-8 px-2.5 rounded-lg border ${c.locked ? 'border-rose-500/50 text-rose-500' : 'border-emerald-500/50 text-emerald-500'} font-bold">${c.locked ? 'Mở khóa' : 'Khóa lại'}</button>` : ''}</div>`).join('')}</div></details>` : ''}</div>`;
         }
         function ksOpen(from, to) {
             let m = document.getElementById('ks-modal');
@@ -6598,6 +6736,7 @@
         function impDupRun() {
             const kill = new Set(); impDupState.filter(g => g.on).forEach(g => g.del.forEach(i => kill.add(g.list[i].r)));
             if (!kill.size) return;
+            { const lk = [...kill].find(r => lockedAt(r.time)); if (lk) { lockGuard(lk.time); return; } }   // v3.7
             if (!confirm('Xóa ' + kill.size + ' dòng lịch sử nhập trùng?\nTồn kho giữ nguyên.')) return;
             try { localStorage.setItem('hoangde_impdup_backup', JSON.stringify({ time: vnNowStr(), arch: (db.historyArchive && db.historyArchive.imports) || [], hist: db.importHistory || [] })); } catch (e) { if (!confirm('Không lưu được bản sao lưu. Vẫn xóa?')) return; }
             if (db.historyArchive && db.historyArchive.imports) db.historyArchive.imports = db.historyArchive.imports.filter(r => !kill.has(r));
@@ -6799,7 +6938,7 @@
             } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + e.message); }
         }
         function deleteReturnRecord(i) {
-            const h = (db.returnHistory || [])[i]; if (!h) return;
+            const h = (db.returnHistory || [])[i]; if (!h) return; if (lockGuard(h.time)) return;   // v3.7
             if (!confirm('Xóa bản ghi trả hàng này?\n(Phiếu sẽ vào thùng rác, khôi phục được)')) return;
             const back = confirm('Phiếu này là TEST hay hàng THẬT đã trả về kho?\n\nOK = TEST → cộng lại số lượng vào tồn kho\nHủy = hàng THẬT → giữ nguyên tồn kho (chỉ xóa phiếu)');
             rtTrash(h, back);
@@ -6809,7 +6948,7 @@
             db.returnHistory.splice(i, 1); saveData(); render();
         }
         function deleteSalesRecord(i) {
-            const h = (db.salesHistory || [])[i]; if (!h) return;
+            const h = (db.salesHistory || [])[i]; if (!h) return; if (lockGuard(h.time)) return;   // v3.7
             if (!confirm('Xóa đơn hàng này?\n\n' + h.time + ' - ' + h.storeName + '\n' + h.note + '\n\nLưu ý: xóa đơn KHÔNG hoàn lại số lượng vào kho.')) return;
             db.salesHistory.splice(i, 1);
             saveData(); render();
