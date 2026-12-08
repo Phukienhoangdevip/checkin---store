@@ -4707,6 +4707,7 @@
         }
         // ===== v3.8: ghi chú cập nhật tách theo đối tượng – Kế toán chỉ thấy cập nhật của Kế toán; Sales không thấy cập nhật của Kế toán =====
         const KT_NOTES = {
+            159: ['Chờ xử lý: thêm ô chọn ngày / khoảng ngày (Hôm nay, Hôm qua, Tháng này, Tháng trước) và 2 nút Tổng bill bán, Tổng xuất', 'Bấm nút là tải file Excel liệt kê toàn bộ bill bán (mỗi dòng 1 sản phẩm: ngày giờ, sale, cửa hàng, SĐT, địa chỉ, thanh toán, SL, giá, thành tiền, trạng thái) hoặc toàn bộ phiếu xuất trong khoảng ngày', 'File có nút lọc ở mọi cột, dòng TỔNG CỘNG cộng theo lọc, sheet 2 tổng theo từng ngày'],
             158: ['Tồn kho tính theo Kỳ chốt: Tồn đầu kỳ lấy đúng bảng chốt tồn bạn đã xác nhận, cố định, không tự thay đổi', 'Chọn kỳ thay cho chọn ngày: Kỳ hiện tại (từ lần chốt gần nhất đến nay) hoặc các kỳ đã chốt trước', 'Muốn xem theo ngày vẫn được (Xem theo ngày – tạm tính), số đó chỉ để tham khảo', 'Xuất Excel và Phiếu kiểm kho A4 theo đúng kỳ đang xem'],
             155: ['Chốt tồn: khi đội thị trường chốt bảng tồn, Kế toán thấy thẻ "Đội thị trường đã chốt bảng tồn này" ở Tổng quan, Chờ xử lý, chuông và Tồn kho', 'Bấm thẻ để xem bảng tồn chốt (trước chốt · tồn chốt · lệch theo danh mục) → ✅ Xác nhận tồn mới (lưu làm tồn chính thức) hoặc ✖ Không đồng ý (ghi lý do)', 'Tồn kho hiện dòng Tồn chính thức: chốt đến … · ai xác nhận lúc nào; tải được Biên bản chốt tồn Excel'],
             151: ['Chữ trên máy tính (chế độ PC) to hơn và sắc nét hơn, chữ phụ không còn bị mờ', 'Cân lại màu 3 chế độ: Sáng (trắng ngà, dịu mắt), Vàng (giấy kem, tách lớp rõ), Tối; menu và đầu trang đổi màu theo chế độ', 'Thông báo cập nhật chỉ hiện những thay đổi dành cho Kế toán'],
@@ -4944,9 +4945,101 @@
                     <div class="relative mt-1 flex flex-wrap items-end gap-x-6 gap-y-2"><div><div class="text-3xl font-black tabular-nums bg-gradient-to-r from-amber-200 to-amber-500 bg-clip-text text-transparent">${ktMoney(todaySum)} đ</div><div class="text-xs text-slate-300">${todayB.length} bill sales đã xuất hôm nay</div></div>
                     <div class="ml-auto text-right"><div class="text-2xl font-black ${left ? 'text-rose-300' : 'text-emerald-300'}">${left ? left : '<i class="fa-solid fa-circle-check"></i>'}</div><div class="text-xs text-slate-300">${left ? 'chứng từ đang chờ' : 'Đã xử lý hết'}</div></div></div></div>
                 ${ktClCardsHtml()}
+                ${ktExBar()}
                 ${ktSeg([['bill', '<i class="fa-solid fa-receipt"></i>Bill bán', pb.length, 'bg-rose-600'], ['xuat', '<i class="fa-solid fa-truck-ramp-box"></i>Phiếu xuất', pi.length, 'bg-sky-600']], ktInbox, 'ktInbox')}
                 ${ktSaleChips(chipsSrc, x => x.username)}
                 ${ktInbox === 'xuat' ? ktViewImports() : ktViewBills()}</div>`;
+        }
+        // ===== v4.6: Chờ xử lý – Tổng bill bán / Tổng xuất theo ngày → Excel có bộ lọc =====
+        let ktExFrom = '', ktExTo = '';
+        function ktExRange() { const td = invTodayIso(); let a = ktExFrom || td, b = ktExTo || a; if (b > td) b = td; if (a > b) [a, b] = [b, a]; return [a, b, isoToTs(a), isoToTs(b) + 864e5 - 1]; }
+        function ktExQuick(k) { const p = vnParts(), iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            const D = (y, m, d) => iso(new Date(y, m, d));
+            if (k === 'd0') ktExFrom = ktExTo = D(p.y, p.m - 1, p.d); else if (k === 'd1') ktExFrom = ktExTo = D(p.y, p.m - 1, p.d - 1);
+            else if (k === 'm0') { ktExFrom = D(p.y, p.m - 1, 1); ktExTo = D(p.y, p.m - 1, p.d); } else { ktExFrom = D(p.y, p.m - 2, 1); ktExTo = D(p.y, p.m - 1, 0); }
+            render(); }
+        const ktExSales = () => { const [, , f, t] = ktExRange(); return allSales().filter(h => { const x = recTs(h); return x >= f && x <= t; }).sort((a, b) => recTs(a) - recTs(b)); };
+        const ktExImps = () => { const [, , f, t] = ktExRange(); return ktImportGroups(true).filter(g => g.ts >= f && g.ts <= t).sort((a, b) => a.ts - b.ts); };
+        function ktExBar() {
+            const [a, b] = ktExRange(), S = ktExSales(), X = ktExImps(), inp = 'h-10 px-2 rounded-xl bg-theme-input border border-theme-border text-sm', chip = 'h-9 px-3 rounded-xl bg-theme-input border border-theme-border text-xs font-bold';
+            const p = vnParts(), td = invTodayIso(), on = (x, y) => a === x && b === y ? ' !bg-amber-500 !text-slate-950 !border-amber-500' : '';
+            const y1 = (() => { const d = new Date(p.y, p.m - 1, p.d - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+            return `<div class="bg-theme-card border border-theme-border rounded-3xl p-3 sm:p-4 space-y-3">
+                <div class="flex flex-wrap items-center gap-2 text-xs"><i class="fa-solid fa-file-excel text-emerald-500"></i><b class="text-sm mr-1">Tổng hợp ra Excel</b>
+                    <input type="date" value="${a}" max="${td}" onchange="ktExFrom=this.value;if(!ktExTo||ktExTo<this.value)ktExTo=this.value;render()" class="${inp}"><span class="opacity-60">→</span><input type="date" value="${b}" max="${td}" onchange="ktExTo=this.value;render()" class="${inp}">
+                    <button onclick="ktExQuick('d0')" class="${chip}${on(td, td)}">Hôm nay</button><button onclick="ktExQuick('d1')" class="${chip}${on(y1, y1)}">Hôm qua</button><button onclick="ktExQuick('m0')" class="${chip}">Tháng này</button><button onclick="ktExQuick('m1')" class="${chip}">Tháng trước</button></div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="ktExBan()" class="p-3 rounded-2xl text-left text-white bg-gradient-to-br from-amber-500 to-amber-700 shadow-lg active:scale-[.98] transition"><div class="text-sm font-black"><i class="fa-solid fa-receipt mr-1.5"></i>Tổng bill bán</div><div class="text-[11px] opacity-90 mt-0.5">${S.length} bill · ${ktMoney(S.reduce((x, h) => x + saleNet(h), 0))} đ</div></button>
+                    <button onclick="ktExXuat()" class="p-3 rounded-2xl text-left text-white bg-gradient-to-br from-sky-600 to-sky-800 shadow-lg active:scale-[.98] transition"><div class="text-sm font-black"><i class="fa-solid fa-truck-ramp-box mr-1.5"></i>Tổng xuất</div><div class="text-[11px] opacity-90 mt-0.5">${X.length} phiếu · ${ktMoney(X.reduce((x, g) => x + g.total, 0))} đ</div></button></div></div>`;
+        }
+        // tạo file Excel: tiêu đề, bảng có bộ lọc + dòng tổng SUBTOTAL, sheet Theo ngày
+        async function ktExXlsx(o) {
+            if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, vui lòng kiểm tra mạng rồi thử lại.'); return; }
+            if (!o.rows.length) { alert('Khoảng ngày này không có ' + o.empty + '.'); return; }
+            try {
+                const AR = 'Arial', thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, B = { top: thin, left: thin, bottom: thin, right: thin }, N = o.head.length, L = c => ws.getColumn(c).letter;
+                const wb = new ExcelJS.Workbook(); wb.creator = 'Phụ Kiện Hoàng Đế'; const ws = wb.addWorksheet(o.sheet, { views: [{ state: 'frozen', ySplit: 5 }] });
+                o.widths.forEach((w, i) => ws.getColumn(i + 1).width = w);
+                const last = String.fromCharCode(64 + N);
+                ws.mergeCells('A1:' + last + '1'); ws.getCell('A1').value = 'PHỤ KIỆN HOÀNG ĐẾ – ' + o.title; ws.getCell('A1').font = { name: AR, size: 15, bold: true }; ws.getCell('A1').alignment = { horizontal: 'center' };
+                ws.mergeCells('A2:' + last + '2'); ws.getCell('A2').value = 'Kỳ: ' + o.kyTxt; ws.getCell('A2').font = { name: AR, size: 11 }; ws.getCell('A2').alignment = { horizontal: 'center' };
+                ws.mergeCells('A3:' + last + '3'); ws.getCell('A3').value = 'Xuất lúc ' + vnNowStr() + ' · Người xuất: ' + ((getCurrentUser() || {}).fullname || '') + ' · ' + o.sub + ' · Dùng nút lọc ▼ ở dòng tiêu đề để lọc.'; ws.getCell('A3').font = { name: AR, size: 9, italic: true, color: { argb: 'FF555555' } };
+                const HR = 5, hr = ws.getRow(HR); hr.values = o.head; hr.height = 30;
+                hr.eachCell(c => { c.font = { name: AR, size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.color } }; c.border = B; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+                const r0 = HR + 1;
+                o.rows.forEach((v, i) => { const row = ws.getRow(r0 + i); row.values = v;
+                    for (let k = 1; k <= N; k++) { const c = row.getCell(k); c.font = { name: AR, size: 10 }; c.border = B; c.alignment = { vertical: 'middle', wrapText: o.wrap.includes(k) }; if (o.num.includes(k)) c.numFmt = '#,##0;[Red]-#,##0;"–"'; if (k === 2) { c.numFmt = 'dd/mm/yyyy'; c.alignment = { vertical: 'middle', horizontal: 'center' }; } if (i % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF7F9FC' } }; } });
+                const lr = r0 + o.rows.length - 1, tr = ws.getRow(lr + 1);
+                tr.getCell(1).value = { formula: `SUBTOTAL(103,A${r0}:A${lr})` }; tr.getCell(2).value = 'dòng'; tr.getCell(o.labelCol).value = 'TỔNG CỘNG (chỉ cộng các dòng đang hiện khi lọc)';
+                o.sum.forEach(k => { const col = L(k); tr.getCell(k).value = { formula: `SUBTOTAL(109,${col}${r0}:${col}${lr})` }; tr.getCell(k).numFmt = '#,##0;[Red]-#,##0;0'; });
+                for (let k = 1; k <= N; k++) { const c = tr.getCell(k); c.font = { name: AR, size: 10.5, bold: true }; c.border = { ...B, top: { style: 'medium', color: { argb: 'FF333333' } } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+                ws.autoFilter = { from: { row: HR, column: 1 }, to: { row: lr, column: N } };
+                ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${HR}:${HR}`, margins: { left: .3, right: .3, top: .4, bottom: .4, header: .2, footer: .2 } };
+                // sheet 2: theo ngày
+                const w2 = wb.addWorksheet('Theo ngày', { views: [{ state: 'frozen', ySplit: 1 }] }); w2.getRow(1).values = o.dayHead; [14, 14, 14, 18].forEach((w, i) => w2.getColumn(i + 1).width = w);
+                w2.getRow(1).eachCell(c => { c.font = { name: AR, size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.color } }; c.border = B; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
+                o.days.forEach((v, i) => { const row = w2.getRow(2 + i); row.values = [ktExDate(v[0])].concat(v.slice(1)); row.getCell(1).numFmt = 'dd/mm/yyyy'; row.eachCell({ includeEmpty: true }, c => { c.font = { name: AR, size: 10 }; c.border = B; }); [2, 3, 4].forEach(k => row.getCell(k).numFmt = '#,##0'); });
+                const t2 = w2.getRow(2 + o.days.length), e2 = 1 + o.days.length; t2.getCell(1).value = 'TỔNG CỘNG'; ['B', 'C', 'D'].forEach(c => { t2.getCell(c).value = { formula: `SUBTOTAL(109,${c}2:${c}${e2})` }; t2.getCell(c).numFmt = '#,##0'; });
+                for (let k = 1; k <= 4; k++) { const c = t2.getCell(k); c.font = { name: AR, size: 10.5, bold: true }; c.border = B; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } }; }
+                w2.autoFilter = { from: { row: 1, column: 1 }, to: { row: e2, column: 4 } };
+                const buf = await wb.xlsx.writeBuffer();
+                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), o.file + '.xlsx');
+                try { ktToast('Đã tải ' + o.file + '.xlsx'); } catch (e) { }
+            } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + (e && e.message || e)); }
+        }
+        const ktExKy = () => { const [a, b] = ktExRange(); return [a === b ? 'Ngày ' + ksD(a) : ksD(a) + ' – ' + ksD(b), (a === b ? ksD(a) : ksD(a) + '_den_' + ksD(b)).replace(/\//g, '-')]; };
+        const ktExDay = t => { const m = String(t || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? (+m[1]) + '/' + (+m[2]) + '/' + m[3] : ''; };
+        const ktExDate = dk => { const m = String(dk).split('/'); return m.length === 3 ? new Date(Date.UTC(+m[2], +m[1] - 1, +m[0])) : dk; };   // ngày thật trong Excel (lọc theo năm/tháng/ngày)
+        const ktExHour = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
+        function ktExBan() {
+            const S = ktExSales(), [kyTxt, fk] = ktExKy(), rows = [], dayM = new Map(), RES = prodResolver();
+            const stTxt = h => { const st = ktBillStat(h); return st === 'done' ? 'Đã chuyển' : h.kt ? 'Đã sửa sau khi chuyển' : st === 'pend' ? 'Chưa chuyển' : 'Trước ngày nhận'; };
+            S.forEach((h, bi) => {
+                const d = billDataOf(h), items = d.items && d.items.length ? d.items : [{ name: '(không có chi tiết)', q: 0, price: null }], no = 'B' + String(bi + 1).padStart(3, '0'), net = saleNet(h), disc = Number(h.discountAmount) || 0;
+                const dk = ktExDay(h.time), x = dayM.get(dk) || [dk, 0, 0, 0]; x[1]++; x[3] += net;
+                items.forEach((it, k) => { const p = RES(it.name), q = Number(it.q) || 0, pr = it.price != null ? Number(it.price) || 0 : null; x[2] += q;
+                    rows.push([rows.length + 1, ktExDate(dk), ktExHour(h.time), no, ktSaleName(h.username), d.store || '', d.owner || '', d.phone || '', d.address || '', saleIsCK(h) ? 'Chuyển khoản' : 'Tiền mặt', p ? prodCode(p) : '', it.name, q, pr, pr != null ? pr * q : null, k === 0 ? disc || null : null, k === 0 ? net : null, stTxt(h)]); });
+                dayM.set(dk, x);
+            });
+            return ktExXlsx({ title: 'TỔNG BILL BÁN', sheet: 'Tổng bill bán', kyTxt, file: 'Tong-bill-ban_' + fk, empty: 'bill bán', color: 'FFB45309', labelCol: 12,
+                sub: S.length + ' bill · Chiết khấu & Tổng bill ghi ở dòng đầu mỗi bill',
+                head: ['STT', 'Ngày', 'Giờ', 'Số bill', 'Sale', 'Cửa hàng', 'Chủ tiệm', 'SĐT', 'Địa chỉ', 'Thanh toán', 'Mã SP', 'Sản phẩm', 'SL', 'Giá bán', 'Thành tiền', 'Chiết khấu bill', 'Tổng bill', 'Trạng thái'],
+                widths: [6, 11, 7, 8, 20, 26, 16, 13, 32, 13, 10, 36, 7, 11, 13, 12, 13, 17], num: [13, 14, 15, 16, 17], sum: [13, 15, 16, 17], wrap: [6, 9, 12], rows,
+                dayHead: ['Ngày', 'Số bill', 'Số lượng', 'Doanh thu (đ)'], days: [...dayM.values()] });
+        }
+        function ktExXuat() {
+            const X = ktExImps(), [kyTxt, fk] = ktExKy(), rows = [], dayM = new Map(), byName = new Map((db.productsMaster || []).map(p => [p.name, p]));
+            const stTxt = g => { const st = ktImpStat(g); return st === 'done' ? 'Đã chuyển' : g.edited ? 'Đã sửa sau khi chuyển' : st === 'pend' ? 'Chưa chuyển' : 'Trước ngày nhận'; };
+            X.forEach((g, gi) => {
+                const no = 'P' + String(gi + 1).padStart(3, '0'), t = g.rows.slice().sort((a, b) => recTs(a) - recTs(b))[0].time, dk = ktExDay(t), x = dayM.get(dk) || [dk, 0, 0, 0]; x[1]++; x[3] += g.total; x[2] += g.qty;
+                g.rows.forEach(r => { const p = byName.get(r.productName), q = Number(r.qty) || 0; rows.push([rows.length + 1, ktExDate(dk), ktExHour(r.time), no, ktSaleName(g.username), g.file || (g.src === 'tay' ? 'Nhập tay' : ''), r.code || (p ? prodCode(p) : ''), r.productName, q, impUnit(r) || null, impTotal(r) || null, stTxt(g)]); });
+                dayM.set(dk, x);
+            });
+            return ktExXlsx({ title: 'TỔNG XUẤT (HÀNG CÔNG TY XUẤT)', sheet: 'Tổng xuất', kyTxt, file: 'Tong-xuat_' + fk, empty: 'phiếu xuất', color: 'FF0369A1', labelCol: 8,
+                sub: X.length + ' phiếu',
+                head: ['STT', 'Ngày', 'Giờ', 'Số phiếu', 'Người nhập', 'File phiếu', 'Mã SP', 'Sản phẩm', 'SL', 'Đơn giá', 'Thành tiền', 'Trạng thái'],
+                widths: [6, 11, 7, 9, 20, 28, 11, 40, 8, 12, 14, 17], num: [9, 10, 11], sum: [9, 11], wrap: [6, 8], rows,
+                dayHead: ['Ngày', 'Số phiếu', 'Số lượng', 'Thành tiền (đ)'], days: [...dayM.values()] });
         }
         function ktViewReport() {
             const [f, t] = ktRange(), mine = x => ktSale === 'all' || x.username === ktSale;
@@ -4959,7 +5052,7 @@
                 ${ktRep === 'xuat' ? ktViewTongXuat() : ktViewTongBan()}</div>`;
         }
         // ===== v2.5: GIAO DIỆN KẾ TOÁN MỚI – 2 bố cục Điện thoại / Máy tính (PC), chuông cập nhật, thẻ phiên bản =====
-        const APP_BUILD_DATE = '08/12/2026';
+        const APP_BUILD_DATE = '09/12/2026';
         const KT_PAGES = {
             tongquan: ['fa-house', 'Tổng quan hôm nay', 'Tổng quan', 'Doanh thu, đơn bán và xuất kho trong ngày – tự reset lúc 00:00'],
             cho: ['fa-inbox', 'Chờ xử lý', 'Chờ xử lý', 'Bill bán và phiếu xuất mới – kiểm tra rồi chuyển vào báo cáo'],
@@ -5336,8 +5429,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 158;
+        const APP_VER = 159;
         const APP_NOTES = {
+            159: ['[KT] Kế toán – Chờ xử lý: chọn ngày / khoảng ngày + 2 nút Tổng bill bán và Tổng xuất → tải Excel liệt kê toàn bộ bill (từng sản phẩm, cửa hàng, SĐT, thanh toán, trạng thái) và phiếu xuất, có bộ lọc, dòng tổng theo lọc, sheet Theo ngày'],
             158: ['Thông báo cập nhật: tài khoản Sale chỉ xem bản cập nhật hiện tại (Admin vẫn xem toàn bộ lịch sử)', '[KT] Tồn kho Kế toán tính theo Kỳ chốt: tồn đầu kỳ = bảng chốt tồn đã được Kế toán xác nhận (cố định, có khóa), chọn kỳ thay cho chọn ngày; xem theo ngày vẫn còn nhưng ghi rõ "tạm tính"'],
             157: ['Thông báo (chuông): bấm vào từng thông báo để mở đúng chỗ – đơn bán mở hóa đơn, bảo hành mở phiếu của tiệm đó (tô sáng), nhập kho mở lịch sử nhập của ngày đó, sản phẩm / điều chỉnh kho mở Kho tìm sẵn sản phẩm, cửa hàng / check-in mở thẻ tiệm, yêu cầu duyệt mở mục chờ duyệt'],
             156: ['Lịch sử nhập hàng: nút Sửa mã / số lượng – gõ mã sản phẩm tay (lưu luôn vào danh mục nếu sản phẩm chưa có mã), sửa số lượng thì tồn kho tự cộng / trừ phần chênh, xem trước tồn trước khi lưu; kỳ đã chốt tồn không sửa được; ghi lại lịch sử sửa', 'Phiếu bảo hành: thêm ô Số điện thoại khách (bắt buộc, tự điền SĐT tiệm) – in rõ trên phiếu nhận và phiếu trả bảo hành', 'Lịch sử nhập hàng: tick từng dòng / cả ngày / tất cả → Xuất Excel các dòng đã tick (vẫn có Xuất toàn bộ); file thêm cột Mã SP'],
