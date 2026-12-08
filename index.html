@@ -4606,7 +4606,7 @@
         }
         // chỉ các thay đổi KHÔNG nằm trong lịch sử nhập / bán / trả mới tính vào cột Điều chỉnh (gộp, sửa đơn, xóa phiếu trả đã tự cân trong các cột khác)
         const STOCK_ADJ_TYPES = ['reset', 'delete', 'manual', 'warranty_out', 'closing'];   // v3.7: + điều chỉnh khi chốt tồn
-        const STOCK_LOG_LABEL = { warranty_out: 'Trả bảo hành cho khách', return: 'Trả kho', return_undo: 'Xóa phiếu trả kho (cộng lại)', return_edit: 'Sửa phiếu trả kho', merge_in: 'Gộp sản phẩm (nhận)', merge_out: 'Gộp sản phẩm (chuyển đi)', reset: 'Đặt lại kho', delete: 'Xóa sản phẩm', edit_sale: 'Sửa hóa đơn', restore: 'Khôi phục' };
+        const STOCK_LOG_LABEL = { warranty_out: 'Trả bảo hành cho khách', import_edit: 'Sửa số lượng lần nhập', return: 'Trả kho', return_undo: 'Xóa phiếu trả kho (cộng lại)', return_edit: 'Sửa phiếu trả kho', merge_in: 'Gộp sản phẩm (nhận)', merge_out: 'Gộp sản phẩm (chuyển đi)', reset: 'Đặt lại kho', delete: 'Xóa sản phẩm', edit_sale: 'Sửa hóa đơn', restore: 'Khôi phục' };
         // ===== Bản 65: Nhật ký hoạt động – mọi thay đổi đều hiện trên chuông =====
         let ACT_SNAP = null;
         function actSnapshot() {
@@ -5284,8 +5284,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 155;
+        const APP_VER = 156;
         const APP_NOTES = {
+            156: ['Lịch sử nhập hàng: nút Sửa mã / số lượng – gõ mã sản phẩm tay (lưu luôn vào danh mục nếu sản phẩm chưa có mã), sửa số lượng thì tồn kho tự cộng / trừ phần chênh, xem trước tồn trước khi lưu; kỳ đã chốt tồn không sửa được; ghi lại lịch sử sửa', 'Lịch sử nhập hàng: tick từng dòng / cả ngày / tất cả → Xuất Excel các dòng đã tick (vẫn có Xuất toàn bộ); file thêm cột Mã SP'],
             155: ['Phiếu bảo hành: 1 phiếu nhiều sản phẩm cùng cửa hàng – nhận nhiều món (mỗi món có SL + lỗi), trả nhiều món một lần (tick món trả, trả một phần được); phiếu JPG dạng bảng STT | Sản phẩm | SL | Lỗi có dòng tổng và ô ký; lịch sử gom theo phiếu', 'Kho: nút 🔒 Chốt tổng tồn ở hàng nút trên cùng và trong Phiếu kiểm kho A4 (chốt đúng ngày cuối phiếu); chốt xong gửi sang Kế toán để xác minh', '[KT] Kế toán: thẻ "Đội thị trường đã chốt bảng tồn này" ở Tổng quan, Chờ xử lý, chuông và Tồn kho; xem bảng tồn chốt (trước chốt / tồn chốt / lệch theo danh mục) → ✅ Xác nhận tồn mới hoặc ✖ Không đồng ý (ghi lý do, Admin được báo)', 'Phiếu chốt hiện trạng thái kế toán (chờ / đã xác nhận / không đồng ý); Biên bản Excel ghi tên & giờ kế toán xác nhận'],
             154: ['Sửa lỗi Sao lưu Excel / Cộng dồn bị quay "Đang tạo file" mãi không xong (lỗi của bản 153)', 'Gửi qua Zalo bấm là gửi ngay như trước (bỏ bước nén ảnh làm chậm)'],
             153: ['Gửi qua Zalo: gửi ngay 1 lần tất cả ảnh như cũ, chỉ gửi file không kèm chữ; sửa lỗi Sao lưu Excel / cộng dồn bị quay mãi', 'Sao lưu Excel: tên file tự đổi theo ngày – Tổng Data dd_mm_yy (ngày đã chọn trong Báo cáo ngày, hoặc hôm nay theo giờ Việt Nam), cả khi tạo mới lẫn cộng dồn'],
@@ -7364,10 +7365,12 @@
         function impHtml() {
             const R = impRangeData(), admin = getCurrentUser().role === 'admin', money = v => v > 0 ? kpiFmt(v) + ' đ' : '—';
             const box = (l, v, c) => `<div class="p-3 rounded-xl bg-theme-input border border-theme-border text-center"><div class="text-[10px] opacity-70">${l}</div><div class="font-bold text-sm ${c || ''}">${v}</div></div>`;
-            const row = i => `<div class="px-3 py-2.5 space-y-1">
-                    <div class="flex justify-between gap-2"><span class="font-bold break-words">${escHtml(i.productName || '')}${i.code ? ` <span class="font-normal opacity-60">• Mã ${escHtml(i.code)}</span>` : ''}</span><span class="font-bold text-emerald-500 whitespace-nowrap">+${Number(i.qty) || 0} cái</span></div>
+            const me = getCurrentUser(), canEdit = i => admin || i.username === me.username;
+            const row = i => { const k = impKey(i), on = impSel.has(k); return `<div class="px-3 py-2.5 flex gap-2.5 ${on ? 'bg-emerald-500/10' : ''}"><input type="checkbox" ${on ? 'checked' : ''} onchange="impTick('${escHtml(k)}', this.checked)" aria-label="Chọn dòng" class="mt-0.5 w-5 h-5 shrink-0 accent-emerald-500"><div class="flex-1 min-w-0 space-y-1">
+                    <div class="flex justify-between gap-2"><span class="font-bold break-words">${escHtml(i.productName || '')}${impCodeOf(i) ? ` <span class="font-normal opacity-60">• Mã ${escHtml(impCodeOf(i))}</span>` : ' <span class="font-normal text-rose-400">• chưa có mã</span>'}${(i.edits || []).length ? ` <button type="button" onclick="impEditLog('${escHtml(k)}')" class="font-normal text-[10px] px-1.5 rounded bg-sky-500/15 text-sky-400">đã sửa</button>` : ''}</span><span class="font-bold text-emerald-500 whitespace-nowrap">+${Number(i.qty) || 0} cái</span></div>
                     <div class="flex justify-between gap-2 opacity-80"><span><i class="fa-regular fa-clock mr-1"></i>${escHtml(i.time)}${admin && i.username ? ' • ' + escHtml(i.username) : ''}</span><span class="whitespace-nowrap">${money(impUnit(i))} × ${Number(i.qty) || 0} = <b class="text-amber-500">${money(impTotal(i))}</b></span></div>
-                </div>`;
+                    ${canEdit(i) ? `<div class="flex justify-end"><button type="button" onclick="impEdit('${escHtml(k)}')" class="px-2.5 py-1 rounded-lg bg-theme-input border border-theme-border font-bold text-[11px]"><i class="fa-solid fa-pen-to-square mr-1 text-amber-500"></i>Sửa mã / số lượng</button></div>` : ''}
+                </div></div>`; };
             return `
                 <div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl shadow-sm space-y-3">
                     <div class="font-bold text-sm"><i class="fa-solid fa-truck-ramp-box text-emerald-500 mr-2"></i>Lịch sử nhập hàng</div>
@@ -7375,28 +7378,85 @@
                     <div class="flex gap-2"><input type="text" value="${escHtml(impSearch)}" placeholder="Tìm theo tên sản phẩm..." onchange="impSearch=this.value;render()" onkeydown="if(event.key==='Enter'){impSearch=this.value;render()}" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-theme-input border border-theme-border text-xs">${impSearch ? `<button type="button" onclick="impSearch='';render()" class="px-3 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Xóa</button>` : ''}</div>
                     <p class="text-xs opacity-75">Khoảng ngày (giờ Việt Nam): <b class="text-amber-500">${histRangeTitle(R)}</b> • gồm cả kho lưu trữ${admin ? ' • Admin xem nhập hàng của mọi tài khoản' : ' • chỉ hiện hàng do tài khoản của bạn nhập'}</p>
                     <div class="grid grid-cols-3 gap-2">${box('Số lần nhập', R.list.length)}${box('Tổng số cái', R.qty, 'text-emerald-500')}${box('Tổng tiền nhập', money(R.money), 'text-amber-500')}</div>
-                    <button type="button" onclick="impExportExcel()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow"><i class="fa-solid fa-file-excel mr-1"></i> Xuất Excel lịch sử nhập hàng</button>
+                    ${(() => { const keys = R.list.map(impKey), nSel = keys.filter(k => impSel.has(k)).length, all = keys.length && nSel === keys.length; return `<label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" ${all ? 'checked' : ''} onchange="impTickAll(this.checked)" class="w-5 h-5 accent-emerald-500">Tick tất cả ${R.list.length} dòng đang xem ${nSel ? `<span class="text-emerald-500">· đã tick ${nSel}</span>` : ''}</label>
+                    <button type="button" onclick="impExportExcel(true)" ${nSel ? '' : 'disabled'} class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-xl text-xs shadow"><i class="fa-solid fa-file-excel mr-1"></i> Xuất Excel các dòng đã tick (${nSel})</button>
+                    <button type="button" onclick="impExportExcel()" class="w-full py-2.5 rounded-xl bg-theme-input border border-emerald-500/40 text-emerald-500 font-bold text-xs"><i class="fa-solid fa-file-excel mr-1"></i> Xuất toàn bộ ${R.list.length} dòng</button>`; })()}
                     ${admin ? `<button type="button" onclick="openImpDup()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 font-bold text-xs"><i class="fa-solid fa-clone mr-1"></i> Dọn bản ghi nhập trùng</button>` : ''}
                 </div>
                 ${R.days.length ? R.days.map(k => { const d = R.byDay[k]; return `<div class="bg-theme-card border border-theme-border rounded-2xl shadow-sm overflow-hidden">
-                    <div class="p-3 bg-black/20 border-b border-theme-border flex justify-between gap-2 text-xs"><span class="font-bold">${histDayLabel(k)}</span><span class="whitespace-nowrap">${d.items.length} lần • ${d.qty} cái • <b class="text-amber-500">${money(d.money)}</b></span></div>
+                    <div class="p-3 bg-black/20 border-b border-theme-border flex justify-between gap-2 text-xs"><label class="font-bold flex items-center gap-2"><input type="checkbox" ${d.items.every(i => impSel.has(impKey(i))) ? 'checked' : ''} onchange="impTickDay('${k}', this.checked)" aria-label="Tick cả ngày" class="w-5 h-5 accent-emerald-500">${histDayLabel(k)}</label><span class="whitespace-nowrap">${d.items.length} lần • ${d.qty} cái • <b class="text-amber-500">${money(d.money)}</b></span></div>
                     <div class="divide-y divide-theme-border text-xs">${d.items.map(row).join('')}</div></div>`; }).join('') : '<div class="bg-theme-card border border-theme-border rounded-2xl p-6 text-center text-xs opacity-70">Không có lần nhập hàng nào trong khoảng ngày này.</div>'}
                 ${admin && R.undated ? `<p class="text-[11px] opacity-60 text-center">Có ${R.undated} bản ghi nhập hàng cũ không ghi ngày nên không hiện theo ngày (xem trong Lưu trữ / file Excel sao lưu).</p>` : ''}
                 <p class="text-[11px] opacity-60 text-center">Đơn giá "—" là các lần nhập cũ chưa lưu giá. Từ bản này mỗi lần nhập đều lưu đơn giá và người nhập.</p>`;
         }
-        async function impExportExcel() {
+        // ===== v4.3 (Bản 156): Lịch sử nhập hàng – tick chọn xuất Excel, sửa mã SP & số lượng (tồn tự điều chỉnh) =====
+        const impSel = new Set();
+        const impKey = i => String(i.id || recSig('imports', i));
+        const impCodeOf = i => { if (i.code) return String(i.code); const p = invProd(i.productName); return p && p.code ? String(p.code) : ''; };
+        function impFind(k) { return allImports().find(i => impKey(i) === k); }
+        function impTick(k, on) { on ? impSel.add(k) : impSel.delete(k); render(); }
+        function impTickAll(on) { impRangeData().list.forEach(i => on ? impSel.add(impKey(i)) : impSel.delete(impKey(i))); render(); }
+        function impTickDay(day, on) { impRangeData().list.filter(i => dayKeyOf(i.time) === day).forEach(i => on ? impSel.add(impKey(i)) : impSel.delete(impKey(i))); render(); }
+        function impEdit(k) {
+            const i = impFind(k); if (!i) return; const u = getCurrentUser();
+            if (!(isAdminU() || i.username === u.username)) { alert('Bạn chỉ sửa được lần nhập do tài khoản mình nhập.'); return; }
+            if (lockGuard(i.time)) return;
+            const p = invProd(i.productName), cur = p ? dupStock(p) : null;
+            let m = document.getElementById('imp-edit'); if (!m) { m = document.createElement('div'); m.id = 'imp-edit'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            m.classList.remove('hidden'); const inp = 'w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm';
+            m.innerHTML = `<div class="bg-theme-card border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-md text-theme-text text-xs" style="padding-bottom:max(0px, env(safe-area-inset-bottom))">
+                <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><b class="text-sm"><i class="fa-solid fa-pen-to-square text-amber-500 mr-2"></i>Sửa lần nhập hàng</b><button onclick="document.getElementById('imp-edit').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>
+                <div class="p-4 space-y-3">
+                    <div class="p-3 rounded-xl bg-theme-input/50 border border-theme-border"><b class="block text-sm break-words">${escHtml(i.productName || '')}</b><span class="opacity-70">🕒 ${escHtml(i.time)} · ${escHtml(i.username || '')} · đơn giá ${impUnit(i) ? kpiFmt(impUnit(i)) + ' đ' : '—'}</span></div>
+                    <label class="block font-semibold">Mã sản phẩm (gõ tay)<input id="ie-code" value="${escHtml(impCodeOf(i))}" placeholder="VD: PC2123" autocapitalize="characters" class="${inp} mt-1 font-mono"></label>
+                    ${p && !p.code ? `<label class="flex items-center gap-2"><input id="ie-master" type="checkbox" checked class="w-4 h-4 accent-amber-500">Lưu mã này vào danh mục sản phẩm (sản phẩm đang chưa có mã)</label>` : ''}
+                    <label class="block font-semibold">Số lượng nhập<input id="ie-qty" type="number" min="${p ? 0 : 1}" inputmode="numeric" value="${Number(i.qty) || 0}" oninput="impEditPrev('${escHtml(k)}')" class="${inp} mt-1 text-base font-bold"></label>
+                    <div id="ie-prev" class="p-3 rounded-xl border border-theme-border bg-theme-input/40"></div>
+                    <button onclick="impEditSave('${escHtml(k)}')" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-black text-sm"><i class="fa-solid fa-floppy-disk mr-1.5"></i>Lưu thay đổi</button>
+                    <div class="opacity-60">Sửa số lượng: tồn kho tự cộng / trừ phần chênh lệch. Mọi lần sửa đều được ghi lại (ai sửa, lúc nào, cũ → mới).</div>
+                </div></div>`;
+            impEditPrev(k);
+        }
+        function impEditPrev(k) {
+            const i = impFind(k), el = document.getElementById('ie-prev'); if (!i || !el) return;
+            const q = parseInt(document.getElementById('ie-qty').value), d = (isNaN(q) ? 0 : q) - (Number(i.qty) || 0), p = invProd(i.productName), st = p ? dupStock(p) : null, unit = impUnit(i);
+            el.innerHTML = `<div class="flex justify-between"><span>Số lượng</span><b>${Number(i.qty) || 0} → ${isNaN(q) ? '?' : q} ${d ? `<span class="${d > 0 ? 'text-emerald-500' : 'text-rose-500'}">(${d > 0 ? '+' : ''}${d})</span>` : ''}</b></div>`
+                + (st != null ? `<div class="flex justify-between"><span>Tồn kho hiện tại</span><b>${st} → <span class="${st + d < 0 ? 'text-rose-500' : 'text-sky-400'}">${st + d}</span></b></div>` : '<div class="text-amber-500">Sản phẩm không còn trong danh mục – chỉ sửa lịch sử, không đổi tồn.</div>')
+                + (unit ? `<div class="flex justify-between"><span>Thành tiền</span><b>${kpiFmt(impTotal(i))} → <span class="text-amber-500">${kpiFmt(unit * (isNaN(q) ? 0 : q))} đ</span></b></div>` : '');
+        }
+        function impEditSave(k) {
+            const i = impFind(k); if (!i) return; if (lockGuard(i.time)) return;
+            const code = document.getElementById('ie-code').value.trim(), q = parseInt(document.getElementById('ie-qty').value);
+            if (isNaN(q) || q < 0) { alert('Số lượng không hợp lệ.'); return; }
+            const oldQ = Number(i.qty) || 0, d = q - oldQ, oldCode = impCodeOf(i), p = invProd(i.productName);
+            if (!d && code === oldCode) { document.getElementById('imp-edit').classList.add('hidden'); return; }
+            if (p && d < 0 && dupStock(p) + d < 0) { alert('Không giảm được: tồn hiện tại của "' + p.name + '" chỉ còn ' + dupStock(p) + ' cái, giảm ' + (-d) + ' sẽ làm tồn bị âm.'); return; }
+            if (q === 0 && !confirm('Đặt số lượng = 0 nghĩa là lần nhập này coi như không có (tồn trừ ' + oldQ + '). Tiếp tục?')) return;
+            const u = getCurrentUser(), unit = impUnit(i);
+            if (d) {
+                i.qty = q; if (unit) { i.price = unit; i.amount = unit * q; }
+                if (p) { let w = db.warehouse.find(x => String(x.productId) === String(p.id)); if (!w) { w = { id: newRecId(), productId: p.id, qty: 0 }; db.warehouse.push(w); } w.qty = (Number(w.qty) || 0) + d; stockLog('import_edit', p.id, d, 'Sửa lần nhập ' + i.time + ': ' + oldQ + ' → ' + q); }
+            }
+            if (code !== oldCode) { i.code = code; const cb = document.getElementById('ie-master'); if (p && !p.code && code && cb && cb.checked) p.code = code; }
+            (i.edits = i.edits || []).push({ at: vnNowStr(), by: u.username, byName: u.fullname || u.username, oldQty: oldQ, newQty: q, oldCode, newCode: i.code || '' });
+            (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: u.username, byName: u.fullname || u.username, icon: '✏️', text: `Sửa lần nhập "${i.productName}" (${i.time}): SL ${oldQ} → ${q}${code !== oldCode ? `, mã "${oldCode || '—'}" → "${code || '—'}"` : ''}`, owner: 'admin', cat: 'stock' });
+            saveData(); document.getElementById('imp-edit').classList.add('hidden'); render();
+        }
+        function impEditLog(k) { const i = impFind(k); if (!i) return; alert('Lịch sử sửa – ' + i.productName + '\n\n' + (i.edits || []).map(e => `${e.at} · ${e.byName || e.by}: SL ${e.oldQty} → ${e.newQty}${e.oldCode !== e.newCode ? ` · mã "${e.oldCode || '—'}" → "${e.newCode || '—'}"` : ''}`).join('\n')); }
+        async function impExportExcel(onlySel) {
             if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, vui lòng kiểm tra mạng rồi thử lại.'); return; }
-            const R = impRangeData(); if (!R.list.length) { alert('Khoảng ngày này chưa có lần nhập hàng để xuất.'); return; }
+            const R = impRangeData(); if (onlySel) { R.list = R.list.filter(i => impSel.has(impKey(i))); R.qty = R.list.reduce((a, i) => a + (Number(i.qty) || 0), 0); R.money = R.list.reduce((a, i) => a + impTotal(i), 0); }   // v4.3
+            if (!R.list.length) { alert(onlySel ? 'Chưa tick dòng nào để xuất.' : 'Khoảng ngày này chưa có lần nhập hàng để xuất.'); return; }
             try {
                 const wb = new ExcelJS.Workbook(), thin = { style: 'thin', color: { argb: 'FFBFBFBF' } }, border = { top: thin, left: thin, bottom: thin, right: thin };
-                const ws = wb.addWorksheet('Lịch sử nhập hàng'), cols = ['STT', 'Ngày giờ', 'Sản phẩm', 'Số lượng', 'Đơn giá (đ)', 'Thành tiền (đ)', 'Người nhập'];
-                [6, 22, 48, 11, 15, 17, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
-                ws.mergeCells(1, 1, 1, cols.length); const t = ws.getCell(1, 1); t.value = 'LỊCH SỬ NHẬP HÀNG ' + histRangeTitle(R) + (impSearch ? ' • lọc: ' + impSearch : ''); t.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }; t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; t.alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(1).height = 28;
+                const ws = wb.addWorksheet('Lịch sử nhập hàng'), cols = ['STT', 'Ngày giờ', 'Mã SP', 'Sản phẩm', 'Số lượng', 'Đơn giá (đ)', 'Thành tiền (đ)', 'Người nhập'];
+                [6, 22, 13, 46, 11, 15, 17, 14].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+                ws.mergeCells(1, 1, 1, cols.length); const t = ws.getCell(1, 1); t.value = 'LỊCH SỬ NHẬP HÀNG ' + histRangeTitle(R) + (onlySel ? ' • ' + R.list.length + ' dòng đã chọn' : '') + (impSearch ? ' • lọc: ' + impSearch : ''); t.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }; t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; t.alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(1).height = 28;
                 const hr = ws.addRow(cols); hr.eachCell(c => { c.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2F5597' } }; c.border = border; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
-                R.list.slice().sort((a, b) => recTs(a) - recTs(b)).forEach((i, n) => { const r = ws.addRow([n + 1, i.time, i.productName, Number(i.qty) || 0, impUnit(i) || null, impTotal(i) || null, i.username || '']); r.eachCell({ includeEmpty: true }, (c, col) => { c.font = { name: 'Arial', size: 10 }; c.border = border; if (col >= 4 && col <= 6) c.numFmt = '#,##0'; }); });
-                const tr = ws.addRow(['', 'TỔNG CỘNG', R.list.length + ' lần nhập', R.qty, null, R.money, '']); tr.eachCell({ includeEmpty: true }, (c, col) => { c.font = { name: 'Arial', size: 11, bold: true }; c.border = border; if (col >= 4) c.numFmt = '#,##0'; });
+                R.list.slice().sort((a, b) => recTs(a) - recTs(b)).forEach((i, n) => { const r = ws.addRow([n + 1, i.time, impCodeOf(i), i.productName, Number(i.qty) || 0, impUnit(i) || null, impTotal(i) || null, i.username || '']); r.eachCell({ includeEmpty: true }, (c, col) => { c.font = { name: 'Arial', size: 10 }; c.border = border; if (col >= 4 && col <= 6) c.numFmt = '#,##0'; }); });
+                const tr = ws.addRow(['', 'TỔNG CỘNG', '', R.list.length + ' lần nhập', R.qty, null, R.money, '']); tr.eachCell({ includeEmpty: true }, (c, col) => { c.font = { name: 'Arial', size: 11, bold: true }; c.border = border; if (col >= 5) c.numFmt = '#,##0'; });
                 const buf = await wb.xlsx.writeBuffer();
-                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), 'Lich-Su-Nhap-Hang-' + histIso(R.from) + '_' + histIso(R.to) + '.xlsx');
+                kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), 'Lich-Su-Nhap-Hang-' + histIso(R.from) + '_' + histIso(R.to) + (onlySel ? '-' + R.list.length + '-dong' : '') + '.xlsx');
             } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + e.message); }
         }
         function histRangeHtml() {
