@@ -5286,7 +5286,7 @@
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
         const APP_VER = 156;
         const APP_NOTES = {
-            156: ['Lịch sử nhập hàng: nút Sửa mã / số lượng – gõ mã sản phẩm tay (lưu luôn vào danh mục nếu sản phẩm chưa có mã), sửa số lượng thì tồn kho tự cộng / trừ phần chênh, xem trước tồn trước khi lưu; kỳ đã chốt tồn không sửa được; ghi lại lịch sử sửa', 'Lịch sử nhập hàng: tick từng dòng / cả ngày / tất cả → Xuất Excel các dòng đã tick (vẫn có Xuất toàn bộ); file thêm cột Mã SP'],
+            156: ['Lịch sử nhập hàng: nút Sửa mã / số lượng – gõ mã sản phẩm tay (lưu luôn vào danh mục nếu sản phẩm chưa có mã), sửa số lượng thì tồn kho tự cộng / trừ phần chênh, xem trước tồn trước khi lưu; kỳ đã chốt tồn không sửa được; ghi lại lịch sử sửa', 'Phiếu bảo hành: thêm ô Số điện thoại khách (bắt buộc, tự điền SĐT tiệm) – in rõ trên phiếu nhận và phiếu trả bảo hành', 'Lịch sử nhập hàng: tick từng dòng / cả ngày / tất cả → Xuất Excel các dòng đã tick (vẫn có Xuất toàn bộ); file thêm cột Mã SP'],
             155: ['Phiếu bảo hành: 1 phiếu nhiều sản phẩm cùng cửa hàng – nhận nhiều món (mỗi món có SL + lỗi), trả nhiều món một lần (tick món trả, trả một phần được); phiếu JPG dạng bảng STT | Sản phẩm | SL | Lỗi có dòng tổng và ô ký; lịch sử gom theo phiếu', 'Kho: nút 🔒 Chốt tổng tồn ở hàng nút trên cùng và trong Phiếu kiểm kho A4 (chốt đúng ngày cuối phiếu); chốt xong gửi sang Kế toán để xác minh', '[KT] Kế toán: thẻ "Đội thị trường đã chốt bảng tồn này" ở Tổng quan, Chờ xử lý, chuông và Tồn kho; xem bảng tồn chốt (trước chốt / tồn chốt / lệch theo danh mục) → ✅ Xác nhận tồn mới hoặc ✖ Không đồng ý (ghi lý do, Admin được báo)', 'Phiếu chốt hiện trạng thái kế toán (chờ / đã xác nhận / không đồng ý); Biên bản Excel ghi tên & giờ kế toán xác nhận'],
             154: ['Sửa lỗi Sao lưu Excel / Cộng dồn bị quay "Đang tạo file" mãi không xong (lỗi của bản 153)', 'Gửi qua Zalo bấm là gửi ngay như trước (bỏ bước nén ảnh làm chậm)'],
             153: ['Gửi qua Zalo: gửi ngay 1 lần tất cả ảnh như cũ, chỉ gửi file không kèm chữ; sửa lỗi Sao lưu Excel / cộng dồn bị quay mãi', 'Sao lưu Excel: tên file tự đổi theo ngày – Tổng Data dd_mm_yy (ngày đã chọn trong Báo cáo ngày, hoặc hôm nay theo giờ Việt Nam), cả khi tạo mới lẫn cộng dồn'],
@@ -5400,7 +5400,7 @@
         function warrantyList() { return db.warranties = db.warranties || []; }
         function wOpenOf(storeId) { return warrantyList().filter(w => String(w.storeId) === String(storeId) && w.status !== 'returned'); }
         function wState(w) { if (w.status === 'returned') return 'done'; const now = Date.now(); if (now > w.dueTs) return 'over'; if (w.dueTs - now < 864e5) return 'soon'; return 'ok'; }
-        function openWarranty(storeId) { if (String(wStoreId) !== String(storeId)) { wPhotos = []; wTab = 'in'; wOutSel = ''; wLines = [{ prod: '', qty: 1, issue: '' }]; wOutLines = [{ prod: '', qty: 1, issue: '' }]; wOutPick = {}; wDue = ''; wOutNote = ''; wOutDeduct = true; } wStoreId = storeId; wRender(); }
+        function openWarranty(storeId) { if (String(wStoreId) !== String(storeId)) { wPhotos = []; wTab = 'in'; wOutSel = ''; wLines = [{ prod: '', qty: 1, issue: '' }]; wOutLines = [{ prod: '', qty: 1, issue: '' }]; wOutPick = {}; wDue = ''; wOutNote = ''; wOutDeduct = true; const s0 = (db.stores || []).find(x => String(x.id) === String(storeId)); wPhone = (s0 && s0.phone) || ''; } wStoreId = storeId; wRender(); }
         function wClose() { const m = document.getElementById('w-modal'); if (m) m.classList.add('hidden'); wStoreId = null; wPhotos = []; }
         let wTab = 'in', wOutSel = '';
         function wSetTab(t, sel) { wTab = t; if (sel != null) wOutSel = String(sel); wRender(); }
@@ -5436,6 +5436,7 @@
                     <div class="font-bold">Nhận hàng bảo hành từ khách <span class="opacity-60 font-normal">· 1 phiếu nhiều sản phẩm</span></div>${photoBox}${dl}
                     <div class="space-y-2">${wLines.map((L, i) => lineRow(L, i, 'wLines')).join('')}</div>
                     <button type="button" onclick="wLines.push({prod:'',qty:1,issue:''});wRender()" class="w-full py-2.5 rounded-xl border border-dashed border-amber-500/60 text-amber-500 font-bold"><i class="fa-solid fa-plus mr-1"></i>Thêm sản phẩm vào phiếu</button>
+                    <label class="block">Số điện thoại khách * <span class="opacity-60 font-normal">(in trên phiếu)</span><input type="tel" inputmode="tel" value="${escHtml(wPhone)}" oninput="wPhone=this.value" placeholder="VD: 0912 345 678" class="${inp}"></label>
                     <label class="block">Hẹn trả khách (chung cả phiếu) *<input id="w-due" type="date" min="${invTodayIso()}" value="${wDue}" onchange="wDue=this.value" class="${inp}"></label>
                     <button onclick="wSave()" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold"><i class="fa-solid fa-box-open mr-1"></i>Xác nhận nhận ${wLines.length > 1 ? wLines.length + ' sản phẩm' : 'hàng'} & tạo 1 phiếu JPG</button>
                     <div class="opacity-60">Nhận hàng KHÔNG đụng tồn kho. Chuông thông báo sẽ nhắc khi gần đến / quá ngày hẹn trả.</div>
@@ -5475,7 +5476,7 @@
                 </div></div>`;
         }
         // ---- v4.2: gom bảo hành theo phiếu ----
-        let wLines = [{ prod: '', qty: 1, issue: '' }], wOutLines = [{ prod: '', qty: 1, issue: '' }], wOutPick = {}, wDue = '', wOutDeduct = true, wOutNote = '';
+        let wLines = [{ prod: '', qty: 1, issue: '' }], wOutLines = [{ prod: '', qty: 1, issue: '' }], wOutPick = {}, wDue = '', wOutDeduct = true, wOutNote = '', wPhone = '';
         const wGk = w => String(w.tid || w.id), wCode = (w, out) => (out ? 'TBH-' : 'BH-') + String(out ? (w.outTid || w.id) : (w.tid || w.id)).slice(-6);
         function wGroups(all) {
             const M = new Map(); all.forEach(w => { const k = wGk(w); if (!M.has(k)) M.set(k, []); M.get(k).push(w); });
@@ -5515,9 +5516,11 @@
             if (!L.length) { alert('Nhập tên sản phẩm bảo hành.'); return; }
             for (const x of L) { if (!x.prod) { alert('Nhập tên sản phẩm ở tất cả các dòng (hoặc xóa dòng trống).'); return; } if (x.qty < 1) { alert('Số lượng phải từ 1 trở lên (' + x.prod + ').'); return; } }
             if (!due || due < invTodayIso()) { alert('Chọn ngày hẹn trả hàng (từ hôm nay trở đi).'); return; }
+            const phone = String(wPhone || '').trim(); if (String(phone).replace(/\D/g, '').length < 9) { alert('Nhập số điện thoại khách (ít nhất 9 số) để in lên phiếu bảo hành.'); return; }
+            if (!s.phone) s.phone = phone;   // tiệm chưa có SĐT thì lưu luôn
             const u = getCurrentUser(), tid = Date.now() + '' + Math.floor(Math.random() * 1000), now = vnNowStr();
             L.forEach((x, k) => { const p = invProd(x.prod);
-                warrantyList().unshift({ id: tid + (k ? '-' + k : ''), tid, tIdx: k, storeId: s.id, storeName: s.name, phone: s.phone || '', product: p ? p.name : x.prod, qty: x.qty, issue: x.issue, receivedTs: Date.now(), receivedTime: now, dueTs: isoToTs(due, 17), by: u.username, byName: u.fullname || u.username, status: 'received', photoCount: wPhotos.length }); });
+                warrantyList().unshift({ id: tid + (k ? '-' + k : ''), tid, tIdx: k, storeId: s.id, storeName: s.name, phone, product: p ? p.name : x.prod, qty: x.qty, issue: x.issue, receivedTs: Date.now(), receivedTime: now, dueTs: isoToTs(due, 17), by: u.username, byName: u.fullname || u.username, status: 'received', photoCount: wPhotos.length }); });
             saveData(); wLines = [{ prod: '', qty: 1, issue: '' }]; wDue = ''; wRender(); render();
             wMakeTicket(tid, true);
         }
@@ -5595,7 +5598,7 @@
             const meas = document.createElement('canvas').getContext('2d');
             const code = OUT ? 'TBH-' + String(w0.outTid || w0.id).slice(-6) : 'BH-' + String(w0.tid || w0.id).slice(-6);
             const time = OUT ? (w0.returnedTime || vnNowStr()) : w0.receivedTime;
-            const info = [['Cửa hàng', w0.storeName + (s.phone ? '  •  ' + s.phone : '')], ['Địa chỉ', addr], [OUT ? 'Ngày trả' : 'Ngày nhận', time]];
+            const info = [['Cửa hàng', w0.storeName], ['SĐT khách', w0.phone || s.phone || '—'], ['Địa chỉ', addr], [OUT ? 'Ngày trả' : 'Ngày nhận', time]];
             if (!OUT) info.push(['Hẹn trả khách', tsToVN(w0.dueTs)]);
             if (OUT) { const src = [...new Set(items.filter(w => w.kind !== 'out').map(w => 'BH-' + String(w.tid || w.id).slice(-6)))]; info.push(['Theo phiếu nhận', src.length ? src.join(', ') : 'Trả / đổi trực tiếp']); info.push(['Trừ tồn kho', w0.deducted ? 'Có' : 'Không (trả lại hàng đã sửa)']); if (w0.returnNote) info.push(['Ghi chú', w0.returnNote]); }
             info.push([OUT ? 'Người trả hàng' : 'Người nhận hàng', (OUT ? w0.returnedBy : w0.byName) || '']);
@@ -5624,7 +5627,7 @@
             lay.forEach((r, i) => { const h = Math.max(1, r.lines.length) * 40 + 24, hot = r.k === 'Hẹn trả khách';
                 g.fillStyle = hot ? '#fef3c7' : i % 2 ? '#ffffff' : '#eef2f7'; g.fillRect(P, y, cw, h); g.strokeStyle = '#cbd5e1'; g.lineWidth = 2; g.strokeRect(P, y, cw, h);
                 g.fillStyle = '#475569'; g.font = '700 28px Arial'; g.fillText(r.k, P + 20, y + 44);
-                g.fillStyle = hot ? '#b45309' : r.k === 'Cửa hàng' ? main : '#111827'; g.font = (hot || r.k === 'Cửa hàng' ? '800 ' : '600 ') + '32px Arial'; r.lines.forEach((ln, j) => g.fillText(ln, P + 280, y + 46 + j * 40)); y += h; });
+                const big = r.k === 'Cửa hàng' || r.k === 'SĐT khách'; g.fillStyle = hot ? '#b45309' : big ? main : '#111827'; g.font = (hot || big ? '800 ' : '600 ') + '32px Arial'; r.lines.forEach((ln, j) => g.fillText(ln, P + 280, y + 46 + j * 40)); y += h; });
             y += 40;
             // tiêu đề bảng
             g.fillStyle = main; g.fillRect(P, y, cw, 64); g.fillStyle = '#fff'; g.font = '800 28px Arial';
