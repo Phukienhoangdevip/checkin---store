@@ -4792,6 +4792,7 @@
         }
         // ===== v3.8: ghi chú cập nhật tách theo đối tượng – Kế toán chỉ thấy cập nhật của Kế toán; Sales không thấy cập nhật của Kế toán =====
         const KT_NOTES = {
+            163: ['Bill bán đi qua 2 người: Lên đơn → Duyệt. Chờ xử lý chia 3 ngăn: Chờ lên đơn · Chờ duyệt · Bị trả lại', 'Người lên đơn không duyệt được đơn của chính mình; trả lại phải ghi lý do; duyệt xong bill vào Tổng bán', 'Excel Tổng bill bán có thêm cột Người lên đơn, Giờ lên đơn, Người duyệt, Giờ duyệt'],
             162: ['Cài đặt → Dùng thử (Demo): gõ chữ demo để bật, thêm bill bán và phiếu xuất thử (nhập tay hoặc bấm ⚡ tạo tự động ×1 / ×5 / ×10), chuyển bill, xem báo cáo, tồn kho, xuất Excel như thật', 'Dữ liệu thử không lưu, không gửi lên máy chủ, không ảnh hưởng dữ liệu thật – bấm Thoát dùng thử (hoặc tải lại trang) là tự xóa hết'],
             161: ['Bảo vệ dữ liệu 2 lớp: máy chủ cũng chặn mọi lần ghi làm mất bill / phiếu xuất, kể cả khi máy chưa cập nhật app'],
             160: ['Bảo vệ dữ liệu: nếu máy của bạn đang giữ dữ liệu cũ (ví dụ mở lại app sau thời gian dài), app sẽ tự tải bản mới từ máy chủ thay vì gửi đè – bill và phiếu xuất không còn bị mất'],
@@ -4849,12 +4850,51 @@
         function ktCounts() { return { bill: ktPendingSales().length, xuat: ktImportGroups().filter(g => g.pend).length, chot: clPendKt().length }; }
         function ktMarkSale(h, on) { if (on) h.kt = { at: vnNowStr(), by: currentUsername, sig: ktSaleSig(h) }; else delete h.kt; }
         function ktFindSale(key) { return allSales().find(h => saleKeyOf(h) === key); }
-        function ktMoveBill(key) { const h = ktFindSale(key); if (!h) return; ktMarkSale(h, true); saveData(); render(); ktToast('Đã chuyển sang Tổng bán'); }
-        function ktUndoBill(key) { const h = ktFindSale(key); if (!h) return; ktMarkSale(h, false); saveData(); render(); ktToast('Đã đưa bill về màn nhận bill'); }
-        function ktMoveAllBills() {
-            const L = ktPendingSales().filter(h => ktSale === 'all' || h.username === ktSale); if (!L.length) return;
-            if (!confirm(`Chuyển ${L.length} bill (${L.reduce((s, h) => s + saleNet(h), 0).toLocaleString('vi-VN')} đ) sang Tổng bán?`)) return;
-            L.forEach(h => ktMarkSale(h, true)); saveData(); render(); ktToast('Đã chuyển ' + L.length + ' bill');
+        // ===== v5.0: QUY TRÌNH 2 NGƯỜI cho bill bán – Lên đơn (Kế toán 1) → Duyệt / Trả lại (Kế toán 2, Admin) =====
+        const ktPerm = u => { const p = (u && u.ktPerm) || {}; return { len: p.len !== false, duyet: p.duyet !== false }; };
+        const canKtLen = () => { const u = getCurrentUser(); return isAdminU() || (isKetoan(u) && ktPerm(u).len); };
+        const canKtDuyet = () => { const u = getCurrentUser(); return isAdminU() || (isKetoan(u) && ktPerm(u).duyet); };
+        const ktLenOk = h => !!(h.ktLen && h.ktLen.sig === ktSaleSig(h));
+        const ktStage = h => !ktPendSale(h) ? 'done' : ktLenOk(h) ? 'duyet' : h.ktRej ? 'tra' : 'cho';
+        const ktOwnLen = h => ktLenOk(h) && h.ktLen.by === currentUsername && !DEMO;   // dùng thử: được tự duyệt để tập
+        const ktMe = () => ({ at: vnNowStr(), by: currentUsername, byName: (getCurrentUser() || {}).fullname || currentUsername });
+        function ktLenDo(h) { h.ktLen = Object.assign(ktMe(), { sig: ktSaleSig(h) }); delete h.ktRej; }
+        function ktDuyetDo(h) { ktMarkSale(h, true); h.kt.byName = ktMe().byName; h.kt.len = { by: h.ktLen.by, byName: h.ktLen.byName, at: h.ktLen.at }; }
+        function ktLenBill(key) { const h = ktFindSale(key); if (!h) return; if (!canKtLen()) { alert('Tài khoản này không có quyền Lên đơn.'); return; } ktLenDo(h); saveData(); render(); ktToast('Đã lên đơn – chờ duyệt'); }
+        function ktDuyetBill(key) {
+            const h = ktFindSale(key); if (!h) return;
+            if (!canKtDuyet()) { alert('Tài khoản này không có quyền Duyệt.'); return; }
+            if (!ktLenOk(h)) { alert('Bill này chưa lên đơn (hoặc đã bị sửa sau khi lên đơn).'); render(); return; }
+            if (ktOwnLen(h)) { alert('Bạn là người lên đơn bill này – cần một kế toán khác (hoặc Admin) duyệt.'); return; }
+            ktDuyetDo(h); saveData(); render(); ktToast('Đã duyệt – bill vào Tổng bán');
+        }
+        function ktTraBill(key) {
+            const h = ktFindSale(key); if (!h) return; if (!canKtDuyet()) { alert('Tài khoản này không có quyền Duyệt / Trả lại.'); return; }
+            const r = prompt('Lý do trả lại bill (bắt buộc):'); if (r === null) return; if (!String(r).trim()) { alert('Cần ghi lý do trả lại.'); return; }
+            h.ktRej = Object.assign(ktMe(), { reason: String(r).trim().slice(0, 300), lenBy: h.ktLen ? h.ktLen.byName : '' }); delete h.ktLen;
+            saveData(); render(); ktToast('Đã trả lại bill cho người lên đơn');
+        }
+        function ktMoveBill(key) { return ktDuyetBill(key); }   // tương thích chỗ cũ
+        function ktUndoBill(key) { const h = ktFindSale(key); if (!h) return; if (!canKtDuyet()) { alert('Không có quyền.'); return; } ktMarkSale(h, false); delete h.ktLen; saveData(); render(); ktToast('Đã đưa bill về Chờ lên đơn'); }
+        let ktBillTab = '';
+        function ktBillsOf(stage) { return ktPendingSales().filter(h => ktStage(h) === stage); }
+        function ktMoveAllBills() {   // làm hàng loạt theo ngăn đang xem
+            const st = ktBillTab || 'cho', L = ktBillsOf(st).filter(h => (ktSale === 'all' || h.username === ktSale) && (st !== 'duyet' || !ktOwnLen(h))); if (!L.length) return;
+            const sum = L.reduce((s, h) => s + saleNet(h), 0).toLocaleString('vi-VN');
+            if (st === 'duyet') { if (!canKtDuyet() || !confirm(`Duyệt ${L.length} bill (${sum} đ)?`)) return; L.forEach(ktDuyetDo); }
+            else { if (!canKtLen() || !confirm(`Lên đơn ${L.length} bill (${sum} đ)?`)) return; L.forEach(ktLenDo); }
+            saveData(); render(); ktToast((st === 'duyet' ? 'Đã duyệt ' : 'Đã lên đơn ') + L.length + ' bill');
+        }
+        function setKtPerm(username, k, on) { const u = (db.users || []).find(x => x.username === username); if (!u || !isAdminU()) return; u.ktPerm = Object.assign(ktPerm(u), { [k]: !!on }); saveData(); render(); }
+        // Admin duyệt (khi chỉ có 1 kế toán)
+        function ktAdmDuyetOpen() {
+            let m = document.getElementById('kt-adm-duyet'); if (!m) { m = document.createElement('div'); m.id = 'kt-adm-duyet'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            const L = ktBillsOf('duyet');
+            m.classList.remove('hidden');
+            m.innerHTML = `<div class="bg-theme-card text-theme-text border border-theme-border w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col text-sm">
+                <div class="p-4 border-b border-theme-border flex items-center gap-2"><b class="flex-1"><i class="fa-solid fa-stamp text-emerald-500 mr-2"></i>Bill chờ duyệt (${L.length})</b>${L.length > 1 ? `<button onclick="ktBillTab='duyet';ktSale='all';ktMoveAllBills();ktAdmDuyetOpen()" class="px-3 h-9 rounded-lg bg-emerald-600 text-white font-bold text-xs">Duyệt tất cả</button>` : ''}<button onclick="document.getElementById('kt-adm-duyet').classList.add('hidden')" class="px-3 h-9 rounded-lg bg-theme-input font-bold text-xs">Đóng</button></div>
+                <div class="p-3 overflow-y-auto space-y-2">${L.length ? L.map(h => { const k = escHtml(saleKeyOf(h)).replace(/'/g, "\\'"); return `<div class="p-3 rounded-xl border border-theme-border bg-theme-input/40"><div class="flex items-start gap-2"><div class="flex-1 min-w-0"><div class="font-bold truncate">${escHtml(h.storeName || '')} · ${ktMoney(saleNet(h))} đ</div><div class="text-[11px] opacity-70">${escHtml(h.time || '')} · ${escHtml(ktSaleName(h.username))} · Lên đơn: <b>${escHtml(h.ktLen.byName || h.ktLen.by)}</b> ${escHtml(h.ktLen.at)}</div><div class="text-[11px] opacity-60 truncate">${escHtml((h.items || []).map(i => i.name + ' x' + i.q).join(', '))}</div></div>
+                    <button onclick="ktTraBill('${k}');ktAdmDuyetOpen()" class="h-9 px-3 rounded-lg bg-rose-500/15 text-rose-500 font-bold text-xs">Trả lại</button><button onclick="ktDuyetBill('${k}');ktAdmDuyetOpen()" class="h-9 px-3 rounded-lg bg-emerald-600 text-white font-bold text-xs">Duyệt</button></div></div>`; }).join('') : '<div class="p-8 text-center opacity-60">Không có bill chờ duyệt.</div>'}</div></div>`;
         }
         function ktMoveImp(key, on) {
             const g = ktImportGroups(true).find(x => x.key === key); if (!g) return;
@@ -4886,16 +4926,30 @@
         }
         const ktMoney = n => (Number(n) || 0).toLocaleString('vi-VN');
         function ktViewBills() {
-            const all = ktPendingSales(), L = all.filter(h => ktSale === 'all' || h.username === ktSale);
-            const sum = L.reduce((s, h) => s + saleNet(h), 0);
+            const n = { cho: ktBillsOf('cho').length, duyet: ktBillsOf('duyet').length, tra: ktBillsOf('tra').length };
+            if (!ktBillTab) ktBillTab = canKtLen() && !(isKetoan(getCurrentUser()) && !ktPerm(getCurrentUser()).len) ? (n.cho || !n.duyet ? 'cho' : 'duyet') : 'duyet';
+            const st = ktBillTab, L = ktBillsOf(st).filter(h => ktSale === 'all' || h.username === ktSale);
+            const tb = (k, t, c, col) => `<button onclick="ktBillTab='${k}';ktShowN=20;render()" class="flex-1 h-11 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 ${st === k ? 'bg-theme-card border border-amber-500/60 shadow' : 'opacity-70'}">${t}${c ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full ${col} text-white text-[11px] flex items-center justify-center">${c}</span>` : ''}</button>`;
+            const bulk = L.filter(h => st !== 'duyet' || !ktOwnLen(h)).length, can = st === 'duyet' ? canKtDuyet() : canKtLen();
+            const btnBase = 'm-3 mt-0 h-12 rounded-xl active:scale-[.98] transition font-black text-sm shadow-lg';
+            const act = (h, k) => {
+                if (st === 'duyet') return ktOwnLen(h) ? `<div class="m-3 mt-0 p-3 rounded-xl bg-amber-50 text-amber-800 text-xs font-bold text-center">Bạn đã lên đơn này – chờ kế toán khác duyệt</div>`
+                    : canKtDuyet() ? `<div class="m-3 mt-0 grid grid-cols-[1fr_2fr] gap-2"><button onclick="ktTraBill('${k}')" class="h-12 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 font-black text-sm">Trả lại</button><button onclick="ktDuyetBill('${k}')" class="h-12 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-700 text-white font-black text-sm shadow-lg"><i class="fa-solid fa-stamp mr-1.5"></i>Duyệt</button></div>`
+                    : `<div class="m-3 mt-0 p-3 rounded-xl bg-slate-100 text-slate-600 text-xs text-center">Chờ người có quyền Duyệt</div>`;
+                return canKtLen() ? `<button onclick="ktLenBill('${k}')" class="${btnBase} bg-gradient-to-r from-amber-400 to-amber-600 hover:brightness-110 text-slate-950 shadow-amber-500/25"><i class="fa-solid fa-file-signature mr-1.5"></i>${st === 'tra' ? 'Lên đơn lại' : 'Lên đơn'}</button>`
+                    : `<div class="m-3 mt-0 p-3 rounded-xl bg-slate-100 text-slate-600 text-xs text-center">Chờ người có quyền Lên đơn</div>`;
+            };
+            const info = h => st === 'duyet' ? `<div class="px-3 py-2 text-[11px] bg-emerald-50 text-emerald-800 border-t border-emerald-100"><i class="fa-solid fa-file-signature mr-1"></i>Lên đơn: <b>${escHtml(h.ktLen.byName || h.ktLen.by)}</b> · ${escHtml(h.ktLen.at)}</div>`
+                : st === 'tra' ? `<div class="px-3 py-2 text-[11px] bg-rose-50 text-rose-700 border-t border-rose-100"><i class="fa-solid fa-rotate-left mr-1"></i>Trả lại bởi <b>${escHtml(h.ktRej.byName || h.ktRej.by)}</b> · ${escHtml(h.ktRej.at)}<br>Lý do: <b>${escHtml(h.ktRej.reason || '')}</b></div>` : '';
             return `<div class="space-y-3">
-                <div class="flex items-center justify-end gap-2">
-                ${L.length > 1 ? `<button onclick="ktMoveAllBills()" class="h-10 px-4 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Chuyển tất cả (${L.length})</button>` : ''}</div>
-                ${L.length ? '' : `<div class="p-10 text-center opacity-60 bg-theme-card border border-theme-border rounded-3xl"><i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i><div class="font-bold">Không còn bill mới</div><div class="text-xs mt-1">Sales xuất bill là bill hiện ngay ở đây.</div></div>`}
+                <div class="flex gap-1 p-1 rounded-2xl bg-theme-input border border-theme-border">${tb('cho', 'Chờ lên đơn', n.cho, 'bg-amber-600')}${tb('duyet', 'Chờ duyệt', n.duyet, 'bg-emerald-600')}${tb('tra', 'Bị trả lại', n.tra, 'bg-rose-600')}</div>
+                <div class="flex items-center justify-between gap-2"><div class="text-[11px] opacity-60">${st === 'cho' ? 'Kế toán kiểm bill rồi bấm Lên đơn' : st === 'duyet' ? 'Người lên đơn không tự duyệt đơn của mình' : 'Bill bị trả lại – sửa / kiểm lại rồi Lên đơn lại'}</div>
+                ${bulk > 1 && can && st !== 'tra' ? `<button onclick="ktMoveAllBills()" class="h-10 px-4 rounded-xl bg-theme-input border border-theme-border text-xs font-bold whitespace-nowrap">${st === 'duyet' ? 'Duyệt' : 'Lên đơn'} tất cả (${bulk})</button>` : ''}</div>
+                ${L.length ? '' : `<div class="p-10 text-center opacity-60 bg-theme-card border border-theme-border rounded-3xl"><i class="fa-solid fa-circle-check text-3xl text-emerald-500 mb-2"></i><div class="font-bold">${st === 'cho' ? 'Không còn bill chờ lên đơn' : st === 'duyet' ? 'Không có bill chờ duyệt' : 'Không có bill bị trả lại'}</div><div class="text-xs mt-1">Sales xuất bill là bill hiện ngay ở ngăn Chờ lên đơn.</div></div>`}
                 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">${L.slice(0, ktShowN).map(h => { const k = saleKeyOf(h); return `<div class="rounded-2xl overflow-hidden border border-theme-border bg-white shadow-lg flex flex-col">
                     <div class="px-3 py-2.5 bg-slate-50 border-b border-slate-200 text-[12px] text-slate-700 flex items-center gap-2"><span class="w-7 h-7 rounded-full bg-gradient-to-br from-amber-300 to-amber-600 text-slate-950 text-[10px] font-black flex items-center justify-center">${escHtml(ktInitials(ktSaleName(h.username)))}</span><b class="flex-1 truncate">${escHtml(ktSaleName(h.username))}</b>${h.kt ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">Đã sửa sau khi chuyển</span>' : h.supplement ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">Đơn bổ sung</span>' : '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Bill mới</span>'}</div>
-                    <div class="flex-1">${ktBillHtml(h)}</div>
-                    <button onclick="ktMoveBill('${escHtml(k).replace(/'/g, "\\'")}')" class="m-3 mt-0 h-12 rounded-xl bg-gradient-to-r from-amber-400 to-amber-600 hover:brightness-110 active:scale-[.98] transition text-slate-950 font-black text-sm shadow-lg shadow-amber-500/25"><i class="fa-solid fa-arrow-right mr-1.5"></i>Chuyển sang Tổng bán</button></div>`; }).join('')}</div>
+                    <div class="flex-1">${ktBillHtml(h)}</div>${info(h)}
+                    ${act(h, escHtml(k).replace(/'/g, "\\'"))}</div>`; }).join('')}</div>
                 ${L.length > ktShowN ? `<button onclick="ktShowN+=20;render()" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-bold text-sm">Xem thêm ${L.length - ktShowN} bill</button>` : ''}
             </div>`;
         }
@@ -5101,18 +5155,19 @@
         const ktExHour = t => { const m = String(t || '').match(/(\d{1,2}):(\d{2})/); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
         function ktExBan() {
             const S = ktExSales(), [kyTxt, fk] = ktExKy(), rows = [], dayM = new Map(), RES = prodResolver();
-            const stTxt = h => { const st = ktBillStat(h); return st === 'done' ? 'Đã chuyển' : h.kt ? 'Đã sửa sau khi chuyển' : st === 'pend' ? 'Chưa chuyển' : 'Trước ngày nhận'; };
+            const stTxt = h => { const st = ktBillStat(h); if (st === 'done') return 'Đã duyệt'; if (h.kt) return 'Đã sửa sau khi duyệt'; if (st !== 'pend') return 'Trước ngày nhận'; const g = ktStage(h); return g === 'duyet' ? 'Chờ duyệt' : g === 'tra' ? 'Bị trả lại' : 'Chờ lên đơn'; };
+            const lenOf = h => (h.kt && h.kt.len) || (ktLenOk(h) ? h.ktLen : null), dyOf = h => ktBillStat(h) === 'done' ? h.kt : null;
             S.forEach((h, bi) => {
                 const d = billDataOf(h), items = d.items && d.items.length ? d.items : [{ name: '(không có chi tiết)', q: 0, price: null }], no = 'B' + String(bi + 1).padStart(3, '0'), net = saleNet(h), disc = Number(h.discountAmount) || 0;
                 const dk = ktExDay(h.time), x = dayM.get(dk) || [dk, 0, 0, 0]; x[1]++; x[3] += net;
                 items.forEach((it, k) => { const p = RES(it.name), q = Number(it.q) || 0, pr = it.price != null ? Number(it.price) || 0 : null; x[2] += q;
-                    rows.push([rows.length + 1, ktExDate(dk), ktExHour(h.time), no, ktSaleName(h.username), d.store || '', d.owner || '', d.phone || '', d.address || '', saleIsCK(h) ? 'Chuyển khoản' : 'Tiền mặt', p ? prodCode(p) : '', it.name, q, pr, pr != null ? pr * q : null, k === 0 ? disc || null : null, k === 0 ? net : null, stTxt(h)]); });
+                    rows.push([rows.length + 1, ktExDate(dk), ktExHour(h.time), no, ktSaleName(h.username), d.store || '', d.owner || '', d.phone || '', d.address || '', saleIsCK(h) ? 'Chuyển khoản' : 'Tiền mặt', p ? prodCode(p) : '', it.name, q, pr, pr != null ? pr * q : null, k === 0 ? disc || null : null, k === 0 ? net : null, stTxt(h), (lenOf(h) || {}).byName || (lenOf(h) || {}).by || '', (lenOf(h) || {}).at || '', (dyOf(h) || {}).byName || (dyOf(h) || {}).by || '', (dyOf(h) || {}).at || '']); });
                 dayM.set(dk, x);
             });
             return ktExXlsx({ title: 'TỔNG BILL BÁN', sheet: 'Tổng bill bán', kyTxt, file: 'Tong-bill-ban_' + fk, empty: 'bill bán', color: 'FFB45309', labelCol: 12,
                 sub: S.length + ' bill · Chiết khấu & Tổng bill ghi ở dòng đầu mỗi bill',
-                head: ['STT', 'Ngày', 'Giờ', 'Số bill', 'Sale', 'Cửa hàng', 'Chủ tiệm', 'SĐT', 'Địa chỉ', 'Thanh toán', 'Mã SP', 'Sản phẩm', 'SL', 'Giá bán', 'Thành tiền', 'Chiết khấu bill', 'Tổng bill', 'Trạng thái'],
-                widths: [6, 11, 7, 8, 20, 26, 16, 13, 32, 13, 10, 36, 7, 11, 13, 12, 13, 17], num: [13, 14, 15, 16, 17], sum: [13, 15, 16, 17], wrap: [6, 9, 12], rows,
+                head: ['STT', 'Ngày', 'Giờ', 'Số bill', 'Sale', 'Cửa hàng', 'Chủ tiệm', 'SĐT', 'Địa chỉ', 'Thanh toán', 'Mã SP', 'Sản phẩm', 'SL', 'Giá bán', 'Thành tiền', 'Chiết khấu bill', 'Tổng bill', 'Trạng thái', 'Người lên đơn', 'Giờ lên đơn', 'Người duyệt', 'Giờ duyệt'],
+                widths: [6, 11, 7, 8, 20, 26, 16, 13, 32, 13, 10, 36, 7, 11, 13, 12, 13, 17, 18, 18, 18, 18], num: [13, 14, 15, 16, 17], sum: [13, 15, 16, 17], wrap: [6, 9, 12], rows,
                 dayHead: ['Ngày', 'Số bill', 'Số lượng', 'Doanh thu (đ)'], days: [...dayM.values()] });
         }
         function ktExXuat() {
@@ -5631,12 +5686,15 @@
                 <h3 class="font-bold text-base flex items-center gap-2 border-b border-theme-border pb-3"><i class="fa-solid fa-calculator text-amber-500"></i><span>Kế toán</span></h3>
                 <div class="text-sm">Tài khoản kế toán: ${kts.length ? kts.map(u => `<b>${escHtml(u.fullname || u.username)}</b>`).join(', ') : '<span class="opacity-70">chưa có – thêm tài khoản rồi chọn Vai trò = Kế toán ở bảng trên</span>'}</div>
                 <div class="text-sm">Đang chờ kế toán: <b class="text-rose-500">${c.bill}</b> bill · <b class="text-sky-500">${c.xuat}</b> phiếu xuất</div>
+                ${kts.length ? `<div class="space-y-1.5"><div class="text-xs font-bold opacity-80">Quyền quy trình bill bán (người lên đơn không tự duyệt đơn của mình)</div>${kts.map(u => { const p = ktPerm(u), cb = (k, t) => `<label class="inline-flex items-center gap-1.5 mr-3"><input type="checkbox" ${p[k] ? 'checked' : ''} onchange="setKtPerm('${escHtml(u.username)}','${k}',this.checked)" class="w-4 h-4 accent-amber-500">${t}</label>`; return `<div class="flex flex-wrap items-center gap-2 text-sm p-2 rounded-xl bg-theme-input/50"><b class="min-w-[120px]">${escHtml(u.fullname || u.username)}</b>${cb('len', 'Lên đơn')}${cb('duyet', 'Duyệt')}</div>`; }).join('')}</div>` : ''}
+                <button onclick="ktAdmDuyetOpen()" class="h-11 px-4 rounded-xl bg-emerald-600 text-white font-bold text-sm"><i class="fa-solid fa-stamp mr-1.5"></i>Duyệt bill kế toán (${ktBillsOf('duyet').length})</button>
                 <label class="flex flex-wrap items-center gap-2 text-sm">Kế toán nhận bill & phiếu từ ngày <input type="date" value="${iso}" onchange="setKtSince(this.value)" class="h-10 px-2 rounded-xl bg-theme-input border border-theme-border"></label>
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 162;
+        const APP_VER = 163;
         const APP_NOTES = {
+            163: ['[KT] Quy trình 2 người cho bill bán: Kế toán lên đơn → Kế toán khác (hoặc Admin) duyệt / trả lại có lý do; người lên đơn không tự duyệt đơn của mình; Excel Tổng bill bán thêm cột người lên đơn / người duyệt', 'Admin → Kế toán: tích quyền Lên đơn / Duyệt cho từng nick kế toán + nút Duyệt bill khi chỉ có 1 kế toán'],
             162: ['[KT] Kế toán – Cài đặt: chế độ Dùng thử (Demo) – gõ chữ demo để bật; thêm bill / phiếu xuất thử (nhập tay hoặc ⚡ tạo tự động ×1/×5/×10), chuyển, báo cáo, tồn kho, xuất Excel như thật; dữ liệu thử chỉ nằm trên tab đang mở, KHÔNG lưu, KHÔNG gửi lên máy chủ, thoát là tự xóa'],
             161: ['Máy chủ chặn mọi lần ghi làm MẤT đơn bán, nộp tiền, nhập kho, check-in, trả kho, bảo hành, sản phẩm, cửa hàng, bảng chốt – áp dụng cho mọi máy kể cả máy chưa cập nhật', 'Có chặn là gửi EMAIL báo ngay cho chủ tài khoản Google của máy chủ + khung đỏ cảnh báo trên app Admin', 'Muốn cố ý ghi đè (xóa nhiều) phải gõ chữ XAC NHAN, không còn chỉ bấm OK', 'Sao lưu trên Google Drive giữ lâu hơn: theo giờ 7 ngày, theo ngày 60 ngày'],
             160: ['Chống mất dữ liệu: máy nào đang giữ dữ liệu CŨ hơn máy chủ (thiếu đơn, nộp tiền, nhập kho, nhật ký…) sẽ KHÔNG được gửi đè lên máy chủ nữa – app tự tải bản mới về, giữ lại mục mới của máy đó (nếu có) và báo cho bạn', 'Admin → Cài đặt → Khôi phục từ file sao lưu (.json trên Google Drive): xem so sánh với dữ liệu hiện tại, tự tải bản hiện tại về máy trước rồi mới khôi phục', 'Bộ nhớ trình duyệt đầy: luôn cảnh báo ngay (trước đây có lúc im lặng)'],
