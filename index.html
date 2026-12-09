@@ -1161,9 +1161,26 @@
             const res = await fetchT(CLOUD_API_URL + sep + (versionOnly ? 'action=version&' : '') + 'key=' + encodeURIComponent(cloudKey()) + '&t=' + Date.now(), { redirect: 'follow' }, versionOnly ? 12000 : 45000);
             const data = await res.json();
             if (data && data.reason === 'auth') { const er = new Error('AUTH'); er.auth = true; er.serverMsg = data.message; throw er; }
+            if (data && Array.isArray(data.serverAlerts)) { SRV_ALERTS = data.serverAlerts; delete data.serverAlerts; setTimeout(srvAlertShow, 600); }   // v4.8
             return data;
         }
         // ===== v4.7: CHỐNG GHI ĐÈ DỮ LIỆU CŨ – máy giữ dữ liệu cũ hơn máy chủ không được gửi đè =====
+        // ===== v4.8: cảnh báo từ máy chủ (máy chủ đã chặn ghi làm mất dữ liệu) – hiện cho Admin =====
+        let SRV_ALERTS = [], FORCE_CONFIRM = '';
+        function srvAlertShow() {
+            const old = document.getElementById('srv-alert'); if (old) old.remove();
+            if (!isAdminU()) return;
+            let seen = 0; try { seen = Number(localStorage.getItem('hoangde_srv_alert_seen') || 0); } catch (e) { }
+            const L = (SRV_ALERTS || []).filter(a => (Number(a.ts) || 0) > seen); if (!L.length) return;
+            const el = document.createElement('div'); el.id = 'srv-alert';
+            el.className = 'fixed left-2 right-2 sm:left-auto sm:right-4 sm:w-[440px] top-2 z-[90] rounded-2xl border-2 border-rose-500 bg-rose-950/95 text-rose-50 shadow-2xl p-3 text-xs space-y-2';
+            el.innerHTML = `<div class="flex items-center gap-2"><b class="text-sm flex-1">🛡️ Máy chủ đã chặn ${L.length} lần ghi làm mất dữ liệu</b><button onclick="srvAlertSeen()" class="px-3 h-8 rounded-lg bg-rose-500 text-white font-bold">Đã xem</button></div>
+                <div class="opacity-90">Dữ liệu trên máy chủ <b>vẫn an toàn</b>. Máy trong danh sách đang giữ dữ liệu cũ – hãy tải lại app trên máy đó.</div>
+                <div class="max-h-48 overflow-y-auto space-y-1.5">${L.slice(0, 6).map(a => `<div class="p-2 rounded-lg bg-black/30"><b>${escHtml(a.time || '')}</b> · ${escHtml(a.who || '')}${a.appVer ? ' (v' + escHtml(String(a.appVer)) + ')' : ''}${a.forced ? ' · <span class="text-amber-300 font-bold">Admin đã xác nhận xóa</span>' : ''}<br>Nếu cho ghi sẽ mất: <b>${escHtml(a.text || '')}</b>${(a.sample || []).length ? '<br><span class="opacity-75">' + a.sample.slice(0, 3).map(escHtml).join('<br>') + '</span>' : ''}</div>`).join('')}</div>`;
+            document.body.appendChild(el);
+        }
+        function srvAlertSeen() { try { localStorage.setItem('hoangde_srv_alert_seen', String(Math.max(0, ...(SRV_ALERTS || []).map(a => Number(a.ts) || 0)))); } catch (e) { } const el = document.getElementById('srv-alert'); if (el) el.remove(); }
+        function askTypedConfirm(msg) { const v = prompt(msg + '\n\nChỉ khi bạn CỐ Ý xóa: gõ đúng chữ XAC NHAN rồi bấm OK.\nBấm Hủy (khuyên dùng) để giữ dữ liệu trên máy chủ.'); return String(v || '').trim().toUpperCase() === 'XAC NHAN'; }
         const SYNC_SEEN = new Set();   // các mục đã từng có trong dữ liệu máy chủ / đã gửi thành công trong phiên này (xóa các mục này = xóa có chủ đích)
         const STALE_COLL = ['returnHistory', 'warranties', 'stockLog', 'activityLog', 'productsMaster', 'stores'];
         function critMap(d) {   // khóa ổn định của các mục quan trọng → bản ghi
@@ -1186,7 +1203,7 @@
         const STALE_LBL = { sales: 'đơn bán', checkin: 'check-in', imports: 'dòng nhập kho', payouts: 'lần nộp tiền', closings: 'bảng chốt tồn', returnHistory: 'phiếu trả kho', warranties: 'bảo hành', stockLog: 'dòng nhật ký kho', activityLog: 'dòng nhật ký', productsMaster: 'sản phẩm', stores: 'cửa hàng' };
         const staleTxt = list => { const c = {}; list.forEach(v => c[v.c] = (c[v.c] || 0) + 1); return Object.keys(c).map(k => c[k] + ' ' + (STALE_LBL[k] || k)).join(', '); };
         let staleHealing = false;
-        async function staleHeal(cloud, miss) {   // bỏ dữ liệu cũ của máy này, lấy bản máy chủ, giữ lại mục MỚI chỉ máy này có
+        async function staleHeal(cloud, miss, txt) {   // bỏ dữ liệu cũ của máy này, lấy bản máy chủ, giữ lại mục MỚI chỉ máy này có
             staleHealing = true;
             try {
                 const base = await baseLoad(), B = critMap(base), C = critMap(cloud), localOnly = [];
@@ -1199,10 +1216,10 @@
                     normalizeDb(); setDirty(true); localCacheWrite();
                 }
                 try { actSnap(); } catch (e) { }
-                (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: currentUsername || '', byName: (getCurrentUser() || {}).fullname || currentUsername || '', icon: '🛡️', text: `Chặn ghi đè dữ liệu cũ: máy này thiếu ${staleTxt(miss)} so với máy chủ → đã tải bản mới${localOnly.length ? ', giữ lại ' + localOnly.length + ' mục mới của máy này' : ''}`, owner: 'admin', cat: 'other' });
+                (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: currentUsername || '', byName: (getCurrentUser() || {}).fullname || currentUsername || '', icon: '🛡️', text: `Chặn ghi đè dữ liệu cũ: máy này thiếu ${txt || staleTxt(miss)} so với máy chủ → đã tải bản mới${localOnly.length ? ', giữ lại ' + localOnly.length + ' mục mới của máy này' : ''}`, owner: 'admin', cat: 'other' });
                 setDirty(true); localCacheWrite(); seenAdd(db);
                 safeRender();
-                setTimeout(() => alert('🛡️ App vừa CHẶN một lần ghi đè dữ liệu cũ.\n\nMáy này đang giữ dữ liệu cũ hơn máy chủ (thiếu ' + staleTxt(miss) + ').\nApp đã tự tải dữ liệu mới nhất từ máy chủ, KHÔNG gửi đè.' + (localOnly.length ? '\n\nĐã giữ lại ' + localOnly.length + ' mục mới chỉ máy này có (' + staleTxt(localOnly) + ') – Admin nên kiểm tra lại tồn kho.' : '') + '\n\nBạn có thể làm việc tiếp bình thường.'), 300);
+                setTimeout(() => alert('🛡️ App vừa CHẶN một lần ghi đè dữ liệu cũ.\n\nMáy này đang giữ dữ liệu cũ hơn máy chủ (thiếu ' + (txt || staleTxt(miss)) + ').\nApp đã tự tải dữ liệu mới nhất từ máy chủ, KHÔNG gửi đè.' + (localOnly.length ? '\n\nĐã giữ lại ' + localOnly.length + ' mục mới chỉ máy này có (' + staleTxt(localOnly) + ') – Admin nên kiểm tra lại tồn kho.' : '') + '\n\nBạn có thể làm việc tiếp bình thường.'), 300);
             } finally { staleHealing = false; }
         }
         function applyFromCloud(data) {
@@ -1467,7 +1484,10 @@
                 } catch (e) { console.warn('Kiểm tra dữ liệu cũ', e); }
             }
             try {
-                const sentN = pendingN(), baseTxt = noPhotoJSON(db), useRef = await phPrepare(), body = JSON.stringify({ type: 'sync_all', key: cloudKey(), force: !!force, baseVersion: cloudVersion, data: db }, useRef ? phReplacer : undefined);   // Bản 120: ảnh đã có trên máy chủ chỉ gửi mã
+                let allowDel = [];   // v4.8: mục xóa CÓ CHỦ ĐÍCH trong phiên này (máy chủ chỉ cho xóa đúng các mục này)
+                try { const bs = await baseLoad(); if (bs) { const L0 = critMap(db); critMap(bs).forEach((v, k) => { if (!L0.has(k) && SYNC_SEEN.has(k)) allowDel.push(k); }); } } catch (e) { }
+                const cf = force && FORCE_CONFIRM === 'XAC NHAN' ? 'XAC NHAN' : ''; FORCE_CONFIRM = '';
+                const sentN = pendingN(), baseTxt = noPhotoJSON(db), useRef = await phPrepare(), body = JSON.stringify({ type: 'sync_all', key: cloudKey(), force: !!force, confirm: cf, baseVersion: cloudVersion, who: ((getCurrentUser() || {}).fullname || currentUsername || '') + ' @' + (currentUsername || '?') + ' · ' + (isMobileDevice() ? 'điện thoại' : 'máy tính'), appVer: APP_VER, allowDel, data: db }, useRef ? phReplacer : undefined);   // Bản 120: ảnh đã có trên máy chủ chỉ gửi mã
                 const res = await fetchT(CLOUD_API_URL, {
                     method: 'POST', redirect: 'follow',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1489,10 +1509,15 @@
                     mergeTries = 0; cloudState = 'error'; lastSyncError = 'Máy chủ liên tục báo xung đột. Dữ liệu vẫn giữ trong máy, app sẽ thử lại sau.';
                 } else if (r && r.reason === 'auth') {
                     cloudState = 'error'; lastSyncError = describeSyncError({ auth: true, serverMsg: r.message });
+                } else if (r && r.reason === 'guard' && r.lost) {   // v4.8: máy chủ chặn vì bản gửi lên THIẾU mục so với máy chủ
+                    cloudState = 'error'; lastSyncError = r.message; pushing = false;
+                    if (isAdminU() && !force && askTypedConfirm('🛡️ Máy chủ CHẶN ghi: dữ liệu máy này đang THIẾU ' + (r.lostText || r.lost + ' mục') + ' so với máy chủ.\n\nThường là do máy này đang giữ dữ liệu CŨ.')) { FORCE_CONFIRM = 'XAC NHAN'; return pushCloud(true); }
+                    try { const data = await fetchCloud(false); if (data && Array.isArray(data.users) && data.users.length) { await staleHeal(data, [], r.lostText); if (isDirty()) return pushCloud(); } } catch (e) { console.warn(e); }
+                    updateSyncBadge(); return;
                 } else if (r && r.reason === 'guard') {   // Bản 66: máy chủ chặn vì dữ liệu giảm bất thường
                     cloudState = 'error'; lastSyncError = r.message;
-                    if (!force && /giảm/.test(r.message || '') && isAdminU() && confirm(r.message + '\n\nNếu bạn (Admin) CỐ Ý xóa nhiều dữ liệu, bấm OK để vẫn lưu lên cloud.\nBấm Hủy để dừng lại: dữ liệu trên máy này vẫn giữ nguyên, chưa ghi lên cloud.')) {
-                        pushing = false; return pushCloud(true);
+                    if (!force && /giảm/.test(r.message || '') && isAdminU() && askTypedConfirm(r.message)) {   // v4.8: phải gõ XAC NHAN
+                        pushing = false; FORCE_CONFIRM = 'XAC NHAN'; return pushCloud(true);
                     }
                     if (!force) alert(r.message + '\n\nDữ liệu trên máy này CHƯA được lưu lên cloud. Hãy báo Admin kiểm tra trước khi thao tác tiếp.');
                 } else { cloudState = 'error'; lastSyncError = 'Máy chủ báo lỗi: ' + ((r && (r.message || r.reason)) || 'không rõ') + '. Dữ liệu vẫn giữ trong máy, app sẽ thử lại sau.'; }
@@ -4761,6 +4786,7 @@
         }
         // ===== v3.8: ghi chú cập nhật tách theo đối tượng – Kế toán chỉ thấy cập nhật của Kế toán; Sales không thấy cập nhật của Kế toán =====
         const KT_NOTES = {
+            161: ['Bảo vệ dữ liệu 2 lớp: máy chủ cũng chặn mọi lần ghi làm mất bill / phiếu xuất, kể cả khi máy chưa cập nhật app'],
             160: ['Bảo vệ dữ liệu: nếu máy của bạn đang giữ dữ liệu cũ (ví dụ mở lại app sau thời gian dài), app sẽ tự tải bản mới từ máy chủ thay vì gửi đè – bill và phiếu xuất không còn bị mất'],
             159: ['Chờ xử lý: thêm ô chọn ngày / khoảng ngày (Hôm nay, Hôm qua, Tháng này, Tháng trước) và 2 nút Tổng bill bán, Tổng xuất', 'Bấm nút là tải file Excel liệt kê toàn bộ bill bán (mỗi dòng 1 sản phẩm: ngày giờ, sale, cửa hàng, SĐT, địa chỉ, thanh toán, SL, giá, thành tiền, trạng thái) hoặc toàn bộ phiếu xuất trong khoảng ngày', 'File có nút lọc ở mọi cột, dòng TỔNG CỘNG cộng theo lọc, sheet 2 tổng theo từng ngày'],
             158: ['Tồn kho tính theo Kỳ chốt: Tồn đầu kỳ lấy đúng bảng chốt tồn bạn đã xác nhận, cố định, không tự thay đổi', 'Chọn kỳ thay cho chọn ngày: Kỳ hiện tại (từ lần chốt gần nhất đến nay) hoặc các kỳ đã chốt trước', 'Muốn xem theo ngày vẫn được (Xem theo ngày – tạm tính), số đó chỉ để tham khảo', 'Xuất Excel và Phiếu kiểm kho A4 theo đúng kỳ đang xem'],
@@ -5484,8 +5510,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 160;
+        const APP_VER = 161;
         const APP_NOTES = {
+            161: ['Máy chủ chặn mọi lần ghi làm MẤT đơn bán, nộp tiền, nhập kho, check-in, trả kho, bảo hành, sản phẩm, cửa hàng, bảng chốt – áp dụng cho mọi máy kể cả máy chưa cập nhật', 'Có chặn là gửi EMAIL báo ngay cho chủ tài khoản Google của máy chủ + khung đỏ cảnh báo trên app Admin', 'Muốn cố ý ghi đè (xóa nhiều) phải gõ chữ XAC NHAN, không còn chỉ bấm OK', 'Sao lưu trên Google Drive giữ lâu hơn: theo giờ 7 ngày, theo ngày 60 ngày'],
             160: ['Chống mất dữ liệu: máy nào đang giữ dữ liệu CŨ hơn máy chủ (thiếu đơn, nộp tiền, nhập kho, nhật ký…) sẽ KHÔNG được gửi đè lên máy chủ nữa – app tự tải bản mới về, giữ lại mục mới của máy đó (nếu có) và báo cho bạn', 'Admin → Cài đặt → Khôi phục từ file sao lưu (.json trên Google Drive): xem so sánh với dữ liệu hiện tại, tự tải bản hiện tại về máy trước rồi mới khôi phục', 'Bộ nhớ trình duyệt đầy: luôn cảnh báo ngay (trước đây có lúc im lặng)'],
             159: ['[KT] Kế toán – Chờ xử lý: chọn ngày / khoảng ngày + 2 nút Tổng bill bán và Tổng xuất → tải Excel liệt kê toàn bộ bill (từng sản phẩm, cửa hàng, SĐT, thanh toán, trạng thái) và phiếu xuất, có bộ lọc, dòng tổng theo lọc, sheet Theo ngày'],
             158: ['Thông báo cập nhật: tài khoản Sale chỉ xem bản cập nhật hiện tại (Admin vẫn xem toàn bộ lịch sử)', '[KT] Tồn kho Kế toán tính theo Kỳ chốt: tồn đầu kỳ = bảng chốt tồn đã được Kế toán xác nhận (cố định, có khóa), chọn kỳ thay cho chọn ngày; xem theo ngày vẫn còn nhưng ghi rõ "tạm tính"'],
@@ -11448,7 +11475,7 @@
             try { actSnap(); } catch (e) { }
             setDirty(true); setPendingN(1); localCacheWrite(); phResolve();
             document.getElementById('rs-modal').classList.add('hidden'); render();
-            await pushCloud(true);
+            FORCE_CONFIRM = 'XAC NHAN'; await pushCloud(true);
             alert(cloudState === 'ok' ? '✅ Đã khôi phục và lưu lên máy chủ.\n\nCác máy khác: tải lại app (iPhone đóng hẳn tab rồi mở lại, máy tính Ctrl+F5) để nhận dữ liệu.' : '⚠️ Đã khôi phục trên máy này nhưng CHƯA lưu được lên máy chủ: ' + (lastSyncError || '') + '\nĐừng đóng app – bấm nút đồng bộ để thử lại.');
         }
         function lastBackupText() {
