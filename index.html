@@ -1034,6 +1034,8 @@
 
         let storageWriteFailed = false, storageAlerted = false;
         function localCacheWrite() {
+            if (DEMO) return;   // v4.9: dữ liệu thử không lưu vào máy
+            demoPurge(db);
             const pending = {};
             const mapPhoto = d => {
                 if (typeof d !== 'string' || !d.startsWith('data:')) return d;
@@ -1373,6 +1375,7 @@
         }
 
         async function pullCloud(mode) {
+            if (DEMO) return;   // v4.9: đang dùng thử – không nhận / không ghi dữ liệu máy chủ
             if (!isCloudConfigured()) { cloudState = 'local'; updateSyncBadge(); return; }
             if (pulling) return;
             pulling = true;
@@ -1422,6 +1425,7 @@
         }
 
         function schedulePush() {
+            if (DEMO) { updateSyncBadge(); return; }   // v4.9
             setDirty(true); setPendingN(pendingN() + 1);
             if (!isCloudConfigured() || !cloudOk) { updateSyncBadge(); return; }
             clearTimeout(pushTimer);
@@ -1474,7 +1478,9 @@
         }
         let mergeTries = 0;
         async function pushCloud(force) {
+            if (DEMO) return;   // v4.9: đang dùng thử – TUYỆT ĐỐI không gửi lên máy chủ
             if (!isCloudConfigured() || !cloudOk) return;
+            demoPurge(db);   // v4.9: lớp an toàn – mục dùng thử (demo) không bao giờ được gửi đi
             if (pushing) { pendingPush = true; return; }
             pushing = true; updateSyncBadge();
             if (!force && !staleHealing) {   // v4.7: KIỂM TRA TRƯỚC KHI GỬI – máy này có đang thiếu mục mà máy chủ đã có không?
@@ -1865,7 +1871,7 @@
             render(); 
         }
 
-        function logout() { currentUsername = null; saveSession(); render(); }
+        function logout() { if (DEMO) ktDemoStop(true); currentUsername = null; saveSession(); render(); }   // v4.9: đăng xuất thì thoát dùng thử
 
         function renderMainLayout() {
             const user = getCurrentUser(), isAdmin = user.role === 'admin', pendingCount = db.users.filter(x => x.status === 'pending').length;
@@ -4786,6 +4792,7 @@
         }
         // ===== v3.8: ghi chú cập nhật tách theo đối tượng – Kế toán chỉ thấy cập nhật của Kế toán; Sales không thấy cập nhật của Kế toán =====
         const KT_NOTES = {
+            162: ['Cài đặt → Dùng thử (Demo): gõ chữ demo để bật, thêm bill bán và phiếu xuất thử (nhập tay hoặc bấm ⚡ tạo tự động ×1 / ×5 / ×10), chuyển bill, xem báo cáo, tồn kho, xuất Excel như thật', 'Dữ liệu thử không lưu, không gửi lên máy chủ, không ảnh hưởng dữ liệu thật – bấm Thoát dùng thử (hoặc tải lại trang) là tự xóa hết'],
             161: ['Bảo vệ dữ liệu 2 lớp: máy chủ cũng chặn mọi lần ghi làm mất bill / phiếu xuất, kể cả khi máy chưa cập nhật app'],
             160: ['Bảo vệ dữ liệu: nếu máy của bạn đang giữ dữ liệu cũ (ví dụ mở lại app sau thời gian dài), app sẽ tự tải bản mới từ máy chủ thay vì gửi đè – bill và phiếu xuất không còn bị mất'],
             159: ['Chờ xử lý: thêm ô chọn ngày / khoảng ngày (Hôm nay, Hôm qua, Tháng này, Tháng trước) và 2 nút Tổng bill bán, Tổng xuất', 'Bấm nút là tải file Excel liệt kê toàn bộ bill bán (mỗi dòng 1 sản phẩm: ngày giờ, sale, cửa hàng, SĐT, địa chỉ, thanh toán, SL, giá, thành tiền, trạng thái) hoặc toàn bộ phiếu xuất trong khoảng ngày', 'File có nút lọc ở mọi cột, dòng TỔNG CỘNG cộng theo lọc, sheet 2 tổng theo từng ngày'],
@@ -5085,7 +5092,7 @@
                 w2.autoFilter = { from: { row: 1, column: 1 }, to: { row: e2, column: 4 } };
                 const buf = await wb.xlsx.writeBuffer();
                 kpiSaveBlob(new Blob([buf], { type: XLSX_MIME }), o.file + '.xlsx');
-                try { ktToast('Đã tải ' + o.file + '.xlsx'); } catch (e) { }
+                try { ktToast('Đã tải ' + (DEMO ? 'DEMO_' : '') + o.file + '.xlsx'); } catch (e) { }
             } catch (e) { console.error(e); alert('Lỗi xuất Excel: ' + (e && e.message || e)); }
         }
         const ktExKy = () => { const [a, b] = ktExRange(); return [a === b ? 'Ngày ' + ksD(a) : ksD(a) + ' – ' + ksD(b), (a === b ? ksD(a) : ksD(a) + '_den_' + ksD(b)).replace(/\//g, '-')]; };
@@ -5215,6 +5222,123 @@
         }
         const ktVerChip = dark => `<button onclick="ktVerOpen()" class="h-7 px-2.5 rounded-full text-[11px] font-bold border ${dark ? 'border-amber-500/40 text-amber-300 bg-amber-500/10 hover:bg-amber-500/20' : 'border-amber-500/40 text-amber-600 bg-amber-500/10'}">${verLabel(APP_VER)}</button>`;
         function ktPageBody() { if (!KT_PAGES[ktTab]) ktTab = 'tongquan'; return ktTab === 'tongquan' ? ktViewOverview() : ktTab === 'ton' ? ktViewTon() : ktTab === 'caidat' ? ktViewSettings() : ktTab === 'baocao' ? ktViewReport() : ktViewInbox(); }
+        // ===== v4.9: KẾ TOÁN – CHẾ ĐỘ DÙNG THỬ (DEMO) – bản sao tạm trong bộ nhớ, không lưu, không gửi lên máy chủ =====
+        var DEMO = null;   // { real: db thật, at } (var: dùng được ở mọi chỗ kể cả lúc app vừa khởi động)
+        function demoPurge(d) {   // bỏ mọi mục mang dấu demo (phòng khi lọt vào dữ liệu thật)
+            if (!d || DEMO) return 0; let n = 0; const A = d.historyArchive || {};
+            const f = (o, k) => { if (o && Array.isArray(o[k]) && o[k].some(x => x && x.demo)) { const b = o[k].length; o[k] = o[k].filter(x => !(x && x.demo)); n += b - o[k].length; } };
+            ['salesHistory', 'importHistory', 'pendingSales', 'stockLog', 'activityLog', 'returnHistory'].forEach(k => f(d, k)); ['sales', 'imports'].forEach(k => f(A, k));
+            return n;
+        }
+        function ktDemoStart() {
+            if (!isKetoan(getCurrentUser())) { alert('Chế độ dùng thử chỉ dành cho tài khoản Kế toán.'); return; }
+            if (DEMO) return;
+            if (pushing || pushTimer || isDirty()) { alert('App đang lưu dữ liệu lên máy chủ. Vui lòng đợi vài giây (biểu tượng đồng bộ xanh) rồi bật dùng thử.'); return; }
+            const v = prompt('🧪 BẬT CHẾ ĐỘ DÙNG THỬ\n\nTrong lúc dùng thử: dữ liệu chỉ nằm trên tab này, KHÔNG lưu, KHÔNG gửi lên máy chủ. Thoát dùng thử hoặc tải lại trang là tự xóa hết.\n\nGõ chữ demo rồi bấm OK để bật:');
+            if (String(v || '').trim().toLowerCase() !== 'demo') { if (v !== null) alert('Chưa bật: cần gõ đúng chữ demo.'); return; }
+            const real = db, c = JSON.parse(JSON.stringify(real));
+            c.salesHistory = []; c.importHistory = []; c.pendingSales = []; c.historyArchive = Object.assign({}, c.historyArchive || {}, { sales: [], imports: [] });
+            DEMO = { real, at: vnNowStr() }; db = c;
+            try { ST.ver++; } catch (e) { }
+            ktTab = 'cho'; ktInbox = 'bill'; ktSale = 'all'; render(); window.scrollTo(0, 0);
+        }
+        function ktDemoStop(silent) {
+            if (!DEMO) return;
+            if (!silent && !confirm('Thoát dùng thử? Toàn bộ bill / phiếu thử sẽ bị xóa.')) return;
+            db = DEMO.real; DEMO = null;
+            try { ST.ver++; } catch (e) { }
+            document.getElementById('kt-demo-modal')?.classList.add('hidden');
+            ktTab = 'caidat'; render(); window.scrollTo(0, 0);
+            pullCloud('silent');   // nhận dữ liệu mới phát sinh trong lúc dùng thử
+        }
+        const demoBar = () => DEMO ? `<div class="kt-demo-bar sticky top-0 z-40 px-3 py-2 flex flex-wrap items-center gap-2 text-slate-950 text-xs font-bold" style="background:repeating-linear-gradient(45deg,#fbbf24 0 14px,#f59e0b 14px 28px)">
+                <span class="px-2 py-1 rounded-lg font-black tracking-wider" style="background:#0f172a;color:#fcd34d">🧪 DÙNG THỬ</span><span class="flex-1 min-w-[160px]" style="color:#0f172a">Dữ liệu thử – không lưu, không gửi lên máy chủ</span>
+                ${kdNSel()}<button onclick="ktDemoAuto('bill')" class="h-9 px-3 rounded-lg font-black" style="background:#0f172a;color:#fcd34d">⚡ Bill tự động</button><button onclick="ktDemoAuto('xuat')" class="h-9 px-3 rounded-lg font-black" style="background:#0f172a;color:#7dd3fc">⚡ Phiếu xuất tự động</button>
+                <button onclick="ktDemoForm('bill')" class="h-9 px-3 rounded-lg font-black" style="background:#fff;color:#0f172a">+ Bill tay</button><button onclick="ktDemoForm('xuat')" class="h-9 px-3 rounded-lg font-black" style="background:#fff;color:#0f172a">+ Phiếu tay</button>
+                <button onclick="ktDemoStop()" class="h-9 px-3 rounded-lg font-black" style="background:#0f172a;color:#fff">Thoát dùng thử</button></div>` : '';
+        function ktDemoCard() {
+            return `<div class="rounded-3xl p-4 space-y-2 border ${DEMO ? 'border-amber-500 bg-amber-500/15' : 'border-theme-border bg-theme-card'}">
+                <div class="font-bold">🧪 Dùng thử (Demo)</div>
+                <div class="text-xs opacity-75 leading-relaxed">Tập dùng app với bill / phiếu xuất tự tạo: chuyển bill, xem báo cáo, tồn kho, xuất Excel như thật. Dữ liệu thử <b>chỉ nằm trên tab đang mở</b>, không lưu, không gửi lên máy chủ, không ảnh hưởng dữ liệu thật và tài khoản Sale. Thoát (hoặc tải lại trang) là tự xóa.</div>
+                ${DEMO ? `<div class="text-xs font-bold text-amber-500">Đang dùng thử từ ${escHtml(DEMO.at)}</div><div class="flex items-center gap-2 text-xs font-bold">Số lượng mỗi lần ${kdNSel()}</div><div class="grid grid-cols-2 gap-2"><button onclick="ktDemoAuto('bill')" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-sm font-black">⚡ Bill tự động</button><button onclick="ktDemoAuto('xuat')" class="h-11 rounded-xl bg-sky-600 text-white text-sm font-black">⚡ Phiếu xuất tự động</button></div><div class="grid grid-cols-2 gap-2"><button onclick="ktDemoForm('bill')" class="h-11 rounded-xl bg-theme-input border border-theme-border text-sm font-bold">+ Bill thử</button><button onclick="ktDemoForm('xuat')" class="h-11 rounded-xl bg-theme-input border border-theme-border text-sm font-bold">+ Phiếu xuất thử</button></div><button onclick="ktDemoStop()" class="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-black">Thoát dùng thử (xóa dữ liệu thử)</button>`
+                    : `<button onclick="ktDemoStart()" class="w-full h-11 rounded-xl bg-amber-500 text-slate-950 text-sm font-black">Bật dùng thử</button>`}</div>`;
+        }
+        let KD = null;   // form đang nhập
+        function ktDemoForm(kind) {
+            if (!DEMO) return;
+            const P = (db.productsMaster || []).filter(p => p && p.name);
+            KD = { kind, store: '', pay: 'Tiền mặt', rows: [{ p: P[0] ? P[0].name : '', q: 1, price: P[0] ? Number(P[0].price) || 0 : 0 }] };
+            let m = document.getElementById('kt-demo-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'kt-demo-modal'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            m.classList.remove('hidden'); ktDemoDraw();
+        }
+        function ktDemoDraw() {
+            const m = document.getElementById('kt-demo-modal'); if (!m || !KD) return;
+            const P = (db.productsMaster || []).filter(p => p && p.name), inp = 'h-10 px-2 rounded-xl bg-theme-input border border-theme-border text-sm';
+            const opts = sel => P.map(p => `<option ${p.name === sel ? 'selected' : ''}>${escHtml(p.name)}</option>`).join('');
+            const tot = KD.rows.reduce((t, r) => t + (Number(r.q) || 0) * (Number(r.price) || 0), 0), bill = KD.kind === 'bill';
+            m.innerHTML = `<div class="${ktRootCls()} bg-theme-card text-theme-text border border-theme-border w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] flex flex-col text-sm">
+                <div class="p-4 border-b border-theme-border flex items-center gap-2"><b class="flex-1">🧪 ${bill ? 'Thêm bill bán thử' : 'Thêm phiếu xuất thử'}</b><button onclick="document.getElementById('kt-demo-modal').classList.add('hidden')" class="px-3 h-9 rounded-lg bg-theme-input font-bold text-xs">Đóng</button></div>
+                <div class="p-4 overflow-y-auto space-y-3">
+                    ${bill ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input list="kd-stores" value="${escHtml(KD.store)}" oninput="KD.store=this.value" placeholder="Tên cửa hàng (chọn hoặc gõ)" class="${inp} sm:col-span-2"><datalist id="kd-stores">${(db.stores || []).slice(0, 400).map(x => `<option value="${escHtml(x.name || '')}">`).join('')}</datalist>
+                        <select onchange="KD.pay=this.value" class="${inp}"><option ${KD.pay === 'Tiền mặt' ? 'selected' : ''}>Tiền mặt</option><option ${KD.pay === 'Chuyển khoản' ? 'selected' : ''}>Chuyển khoản</option></select></div>` : ''}
+                    ${KD.rows.map((r, i) => `<div class="grid grid-cols-[1fr_70px_100px_32px] gap-2 items-center"><select onchange="KD.rows[${i}].p=this.value;const p=(db.productsMaster||[]).find(x=>x.name===this.value);KD.rows[${i}].price=p?Number(p.price)||0:0;ktDemoDraw()" class="${inp} min-w-0">${opts(r.p)}</select>
+                        <input type="number" min="1" value="${r.q}" oninput="KD.rows[${i}].q=+this.value;ktDemoTot()" class="${inp} text-center"><input type="number" min="0" value="${r.price}" oninput="KD.rows[${i}].price=+this.value;ktDemoTot()" class="${inp} text-right"><button onclick="KD.rows.splice(${i},1);if(!KD.rows.length)KD.rows.push({p:'',q:1,price:0});ktDemoDraw()" class="h-10 rounded-xl bg-theme-input text-rose-500 font-black">×</button></div>`).join('')}
+                    <div class="text-[11px] opacity-60 -mt-1">Sản phẩm · Số lượng · ${bill ? 'Giá bán' : 'Đơn giá'}</div>
+                    <button onclick="KD.rows.push({p:KD.rows[KD.rows.length-1].p,q:1,price:KD.rows[KD.rows.length-1].price});ktDemoDraw()" class="h-10 px-4 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">+ Thêm dòng</button></div>
+                <div class="p-4 border-t border-theme-border flex items-center gap-3"><div class="flex-1">Tổng: <b id="kd-tot">${tot.toLocaleString('vi-VN')} đ</b></div><button onclick="ktDemoSave()" class="h-11 px-5 rounded-xl bg-amber-500 text-slate-950 font-black">Lưu ${bill ? 'bill' : 'phiếu'} thử</button></div></div>`;
+        }
+        let KD_N = 1;   // số bill / phiếu tạo tự động mỗi lần bấm
+        function ktDemoAuto(kind) {
+            if (!DEMO) return;
+            const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = (L, k) => { const c = L.slice(), o = []; while (c.length && o.length < k) o.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]); return o; };
+            const P = (db.productsMaster || []).filter(p => p && p.name && Number(p.price) > 0), S = (db.stores || []).filter(x => x && x.name);
+            if (!P.length) { alert('Chưa có sản phẩm có giá để tạo tự động.'); return; }
+            const lastImp = {}; (DEMO.real.importHistory || []).concat((DEMO.real.historyArchive || {}).imports || []).forEach(r => { const u = impUnit(r); if (u > 0 && (!lastImp[r.productName] || recTs(r) > lastImp[r.productName].t)) lastImp[r.productName] = { t: recTs(r), u }; });
+            const wh = name => { const p = P.find(x => x.name === name); return p ? (db.warehouse || []).find(w => String(w.productId) === String(p.id)) : null; };
+            for (let n = 0; n < KD_N; n++) {
+                const d = new Date(Date.now() + n * 1000), t = vnNowStr(d);
+                if (kind === 'bill') {
+                    const st = S.length ? S[rnd(0, S.length - 1)] : { name: 'Cửa hàng thử' }, pay = Math.random() < .5 ? 'Tiền mặt' : 'Chuyển khoản';
+                    const items = pick(P, rnd(2, 4)).map(p => ({ name: p.name, q: rnd(1, 10), price: Number(p.price) || 0 })), g = items.reduce((s, i) => s + i.q * i.price, 0);
+                    const disc = Math.random() < .33 ? Math.round(g * rnd(2, 5) / 100 / 1000) * 1000 : 0;
+                    db.salesHistory.unshift({ time: t, username: 'sale_demo', saleName: 'Sale thử (Demo)', storeName: st.name, storeId: st.id, owner: st.owner, phone: st.phone, address: st.address, pay, items, gross: g, net: g - disc, discountAmount: disc, discountStr: disc ? disc.toLocaleString('vi-VN') + 'đ' : '', demo: true,
+                        note: st.name + ' (' + pay + '): ' + items.map(i => i.name + ' x' + i.q).join(', ') + ' | Tổng: ' + (g - disc).toLocaleString('vi-VN') + 'đ' });
+                    items.forEach(i => { const w = wh(i.name); if (w) w.qty = (Number(w.qty) || 0) - i.q; });
+                } else {
+                    const batch = 'demo_' + Date.now() + '_' + n;
+                    pick(P, rnd(3, 6)).forEach(p => { const q = rnd(5, 30), u = lastImp[p.name] ? lastImp[p.name].u : Math.round((Number(p.price) || 0) * .7 / 1000) * 1000;
+                        db.importHistory.unshift({ id: newRecId(), time: t, src: 'demo', file: 'Phiếu xuất thử tự động (Demo)', productName: p.name, code: prodCode(p), qty: q, price: u, amount: q * u, username: 'kho_demo', batch, demo: true });
+                        const w = wh(p.name); if (w) w.qty = (Number(w.qty) || 0) + q; });
+                }
+            }
+            try { ST.ver++; } catch (e) { }
+            ktTab = 'cho'; ktInbox = kind === 'bill' ? 'bill' : 'xuat'; ktSale = 'all'; render(); window.scrollTo(0, 0);
+            try { ktToast('⚡ Đã tạo ' + KD_N + ' ' + (kind === 'bill' ? 'bill' : 'phiếu xuất') + ' thử'); } catch (e) { }
+        }
+        const kdNSel = () => `<select onchange="KD_N=+this.value" class="h-9 px-2 rounded-lg font-black" style="background:#fff;color:#0f172a">${[1, 5, 10].map(v => `<option value="${v}" ${KD_N === v ? 'selected' : ''}>×${v}</option>`).join('')}</select>`;
+        function ktDemoTot() { const e = document.getElementById('kd-tot'); if (e && KD) e.textContent = KD.rows.reduce((t, r) => t + (Number(r.q) || 0) * (Number(r.price) || 0), 0).toLocaleString('vi-VN') + ' đ'; }
+        function ktDemoSave() {
+            if (!DEMO || !KD) return;
+            const rows = KD.rows.filter(r => r.p && Number(r.q) > 0); if (!rows.length) { alert('Chưa có sản phẩm nào.'); return; }
+            const t = vnNowStr(), wh = name => { const p = (db.productsMaster || []).find(x => x.name === name); return p ? (db.warehouse || []).find(w => String(w.productId) === String(p.id)) : null; };
+            if (KD.kind === 'bill') {
+                const store = String(KD.store || '').trim() || 'Cửa hàng thử', items = rows.map(r => ({ name: r.p, q: +r.q, price: +r.price || 0 })), g = items.reduce((s, i) => s + i.q * i.price, 0);
+                const st = (db.stores || []).find(x => x.name === store) || {};
+                db.salesHistory.unshift({ time: t, username: 'sale_demo', saleName: 'Sale thử (Demo)', storeName: store, storeId: st.id, owner: st.owner, phone: st.phone, address: st.address, pay: KD.pay, items, gross: g, net: g, discountAmount: 0, demo: true,
+                    note: store + ' (' + KD.pay + '): ' + items.map(i => i.name + ' x' + i.q).join(', ') + ' | Tổng: ' + g.toLocaleString('vi-VN') + 'đ' });
+                items.forEach(i => { const w = wh(i.name); if (w) w.qty = (Number(w.qty) || 0) - i.q; });
+            } else {
+                const batch = 'demo_' + Date.now();
+                rows.forEach(r => { const p = (db.productsMaster || []).find(x => x.name === r.p);
+                    db.importHistory.unshift({ id: newRecId(), time: t, src: 'demo', file: 'Phiếu xuất thử (Demo)', productName: r.p, code: p ? prodCode(p) : '', qty: +r.q, price: +r.price || 0, amount: (+r.q) * (+r.price || 0), username: 'kho_demo', batch, demo: true });
+                    const w = wh(r.p); if (w) w.qty = (Number(w.qty) || 0) + (+r.q); });
+            }
+            try { ST.ver++; } catch (e) { }
+            document.getElementById('kt-demo-modal').classList.add('hidden');
+            ktTab = 'cho'; ktInbox = KD.kind === 'bill' ? 'bill' : 'xuat'; ktSale = 'all'; KD = null; render(); window.scrollTo(0, 0);
+            try { ktToast('Đã thêm ' + (ktInbox === 'bill' ? 'bill' : 'phiếu xuất') + ' thử'); } catch (e) { }
+        }
         function renderKetoanLayout() {
             if (!KT_PAGES[ktTab]) ktTab = 'tongquan';
             const user = getCurrentUser(), c = ktCounts(), mode = ktLayoutMode(), P = KT_PAGES[ktTab];
@@ -5236,7 +5360,7 @@
                     </aside>
                     <div class="flex-1 min-w-0 flex flex-col text-theme-text">
                         <div class="sticky top-0 z-20 h-16 px-6 flex items-center gap-3 bg-theme-card border-b border-theme-border"><div class="text-sm opacity-70"><i class="fa-regular fa-calendar mr-1.5"></i>${today}</div><div class="ml-auto flex items-center gap-2">${syncBadgeHtml()}${ktBellBtn(false)}</div></div>
-                        <main class="flex-1 w-full max-w-[1400px] mx-auto p-6 lg:p-8">${title}${ktPageBody()}</main>
+                        ${demoBar()}<main class="flex-1 w-full max-w-[1400px] mx-auto p-6 lg:p-8">${title}${ktPageBody()}</main>
                     </div></div>`;
             }
             const tabs = Object.keys(KT_PAGES).map(k => { const n = cnt(k), on = ktTab === k; return `<button onclick="${go(k)}" class="relative flex-1 min-w-0 pt-2 pb-1.5 flex flex-col items-center gap-1 ${on ? 'text-amber-400' : 'text-slate-400'}">${on ? '<span class="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-amber-400"></span>' : ''}<span class="relative"><i class="fa-solid ${KT_PAGES[k][0]} text-[17px]"></i>${n ? `<span class="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center">${n}</span>` : ''}</span><span class="text-[10px] font-semibold truncate max-w-full">${KT_PAGES[k][2]}</span></button>`; }).join('');
@@ -5247,7 +5371,7 @@
                         ${syncBadgeHtml()}${ktBellBtn(true)}</div>
                     <div class="h-[2px] bg-gradient-to-r from-transparent via-amber-500/70 to-transparent"></div>
                 </header>
-                <main class="flex-1 w-full p-4 pb-28 text-theme-text">${title}${ktPageBody()}${devCreditHtml().replace('pb-24 sm:pb-3', 'pb-2')}</main>
+                ${demoBar()}<main class="flex-1 w-full p-4 pb-28 text-theme-text">${title}${ktPageBody()}${devCreditHtml().replace('pb-24 sm:pb-3', 'pb-2')}</main>
                 <nav class="kt-chrome fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 border-t border-amber-500/15 flex px-1" style="padding-bottom:env(safe-area-inset-bottom)">${tabs}</nav></div>`;
         }
         // ===== v2.1: Kế toán – Tồn kho (tồn đầu / nhập / bán / trả / tồn cuối theo khoảng ngày, xuất Excel) + Cài đặt (giao diện, đổi tên) =====
@@ -5361,6 +5485,7 @@
             const lm = ktLayoutMode(), lbtn = (m, ic, t, d) => `<button onclick="ktSetLayout('${m}')" class="p-4 rounded-2xl border text-left flex items-center gap-3 ${lm === m ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid ${ic} text-2xl ${lm === m ? 'text-amber-500' : 'opacity-60'}"></i><span><b class="block text-sm">${t}</b><span class="text-[11px] opacity-70">${d}</span></span></button>`;
             return `<div class="space-y-4 max-w-2xl">
                 <a href="huong-dan.html#ke-toan" class="block bg-theme-card border border-amber-500/40 rounded-3xl p-4 no-underline text-theme-text"><div class="font-bold"><i class="fa-solid fa-book-open text-amber-500 mr-2"></i>Hướng dẫn sử dụng ›</div><div class="text-xs opacity-70 mt-1">Cách dùng app có hình ảnh minh họa, có phần riêng cho Kế toán.</div></a>
+                ${ktDemoCard()}
                 <div class="bg-theme-card border border-theme-border rounded-3xl p-4 space-y-3"><div class="font-bold"><i class="fa-solid fa-display text-amber-500 mr-2"></i>Bố cục</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${lbtn('phone', 'fa-mobile-screen', 'Chế độ Điện thoại', 'Menu dưới đáy, thẻ to dễ bấm')}${lbtn('pc', 'fa-desktop', 'Chế độ Máy tính (PC)', 'Menu dọc bên trái, bảng rộng, biểu đồ')}</div>
                     <div class="text-[11px] opacity-60">Mỗi máy nhớ lựa chọn riêng.</div></div>
@@ -5510,8 +5635,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 161;
+        const APP_VER = 162;
         const APP_NOTES = {
+            162: ['[KT] Kế toán – Cài đặt: chế độ Dùng thử (Demo) – gõ chữ demo để bật; thêm bill / phiếu xuất thử (nhập tay hoặc ⚡ tạo tự động ×1/×5/×10), chuyển, báo cáo, tồn kho, xuất Excel như thật; dữ liệu thử chỉ nằm trên tab đang mở, KHÔNG lưu, KHÔNG gửi lên máy chủ, thoát là tự xóa'],
             161: ['Máy chủ chặn mọi lần ghi làm MẤT đơn bán, nộp tiền, nhập kho, check-in, trả kho, bảo hành, sản phẩm, cửa hàng, bảng chốt – áp dụng cho mọi máy kể cả máy chưa cập nhật', 'Có chặn là gửi EMAIL báo ngay cho chủ tài khoản Google của máy chủ + khung đỏ cảnh báo trên app Admin', 'Muốn cố ý ghi đè (xóa nhiều) phải gõ chữ XAC NHAN, không còn chỉ bấm OK', 'Sao lưu trên Google Drive giữ lâu hơn: theo giờ 7 ngày, theo ngày 60 ngày'],
             160: ['Chống mất dữ liệu: máy nào đang giữ dữ liệu CŨ hơn máy chủ (thiếu đơn, nộp tiền, nhập kho, nhật ký…) sẽ KHÔNG được gửi đè lên máy chủ nữa – app tự tải bản mới về, giữ lại mục mới của máy đó (nếu có) và báo cho bạn', 'Admin → Cài đặt → Khôi phục từ file sao lưu (.json trên Google Drive): xem so sánh với dữ liệu hiện tại, tự tải bản hiện tại về máy trước rồi mới khôi phục', 'Bộ nhớ trình duyệt đầy: luôn cảnh báo ngay (trước đây có lúc im lặng)'],
             159: ['[KT] Kế toán – Chờ xử lý: chọn ngày / khoảng ngày + 2 nút Tổng bill bán và Tổng xuất → tải Excel liệt kê toàn bộ bill (từng sản phẩm, cửa hàng, SĐT, thanh toán, trạng thái) và phiếu xuất, có bộ lọc, dòng tổng theo lọc, sheet Theo ngày'],
@@ -8462,6 +8588,7 @@
             return ws;
         }
         function kpiSaveBlob(blob, name) {
+            if (DEMO && !/^DEMO_/.test(String(name || ''))) name = 'DEMO_' + name;   // v4.9: file xuất khi dùng thử
             try {
                 const file = new File([blob], name, { type: blob.type });
                 if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(err => { if (!(err && err.name === 'AbortError')) kpiDl(blob, name); }); return; }
