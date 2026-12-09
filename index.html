@@ -1051,7 +1051,7 @@
             try { localStorage.setItem('hoangde_safe_fallback_db', JSON.stringify(db, rep)); }
             catch (e) {
                 ok = false;
-                try { localStorage.setItem('hoangde_safe_fallback_db', JSON.stringify(db, stripUnknown)); } catch (e2) {}
+                try { localStorage.setItem('hoangde_safe_fallback_db', JSON.stringify(db, stripUnknown)); } catch (e2) { markStorageFailed(); }   // v4.7: không lưu được bản trong máy → cảnh báo ngay
             }
             if (IDB.db && Object.keys(pending).length) {
                 idbPutMany(pending).then(done => {
@@ -1163,7 +1163,50 @@
             if (data && data.reason === 'auth') { const er = new Error('AUTH'); er.auth = true; er.serverMsg = data.message; throw er; }
             return data;
         }
+        // ===== v4.7: CHỐNG GHI ĐÈ DỮ LIỆU CŨ – máy giữ dữ liệu cũ hơn máy chủ không được gửi đè =====
+        const SYNC_SEEN = new Set();   // các mục đã từng có trong dữ liệu máy chủ / đã gửi thành công trong phiên này (xóa các mục này = xóa có chủ đích)
+        const STALE_COLL = ['returnHistory', 'warranties', 'stockLog', 'activityLog', 'productsMaster', 'stores'];
+        function critMap(d) {   // khóa ổn định của các mục quan trọng → bản ghi
+            const M = new Map(); if (!d || typeof d !== 'object') return M; const A = d.historyArchive || {}, st = d.settings || {};
+            const add = (c, list, kf) => (Array.isArray(list) ? list : []).forEach(x => { if (x && typeof x === 'object') M.set(c + '|' + kf(x), { c, x }); });
+            const idk = c => x => (x.id != null && x.id !== '') ? 'i:' + x.id : mKey(x, c);
+            add('sales', [].concat(d.salesHistory || [], A.sales || []), x => saleKeyOf(x));
+            add('checkin', [].concat(d.checkinHistory || [], A.checkin || []), idk('checkin'));
+            add('imports', [].concat(d.importHistory || [], A.imports || []), idk('imports'));
+            STALE_COLL.forEach(c => add(c, d[c], idk(c)));
+            add('payouts', st.payouts, idk('payouts')); add('closings', st.closings, idk('closings'));
+            return M;
+        }
+        function seenAdd(d) { try { critMap(d).forEach((v, k) => SYNC_SEEN.add(k)); } catch (e) { } }
+        function staleMissing(base, local) {   // mục có ở bản gốc nhưng máy này không có, và phiên này chưa từng thấy → dữ liệu máy này bị CŨ
+            if (!base) return []; const L = critMap(local), out = [];
+            critMap(base).forEach((v, k) => { if (!L.has(k) && !SYNC_SEEN.has(k)) out.push(v); });
+            return out;
+        }
+        const STALE_LBL = { sales: 'đơn bán', checkin: 'check-in', imports: 'dòng nhập kho', payouts: 'lần nộp tiền', closings: 'bảng chốt tồn', returnHistory: 'phiếu trả kho', warranties: 'bảo hành', stockLog: 'dòng nhật ký kho', activityLog: 'dòng nhật ký', productsMaster: 'sản phẩm', stores: 'cửa hàng' };
+        const staleTxt = list => { const c = {}; list.forEach(v => c[v.c] = (c[v.c] || 0) + 1); return Object.keys(c).map(k => c[k] + ' ' + (STALE_LBL[k] || k)).join(', '); };
+        let staleHealing = false;
+        async function staleHeal(cloud, miss) {   // bỏ dữ liệu cũ của máy này, lấy bản máy chủ, giữ lại mục MỚI chỉ máy này có
+            staleHealing = true;
+            try {
+                const base = await baseLoad(), B = critMap(base), C = critMap(cloud), localOnly = [];
+                critMap(db).forEach((v, k) => { if (!B.has(k) && !C.has(k)) localOnly.push(v); });
+                try { const d = await syncIdbOpen(); if (d) await new Promise(r => { const tx = d.transaction('k', 'readwrite'); tx.objectStore('k').put({ at: Date.now(), txt: noPhotoJSON(db) }, 'stale_backup'); tx.oncomplete = tx.onerror = tx.onabort = () => r(); }); } catch (e) { }
+                seenAdd(base); applyFromCloud(cloud); await baseSave(cloud, cloud.version || 0);   // mục máy chủ đã xóa (có trong bản gốc cũ) coi là xóa có chủ đích
+                if (localOnly.length) {
+                    const dest = { sales: () => db.salesHistory, checkin: () => db.checkinHistory, imports: () => db.importHistory, payouts: () => payouts(), closings: () => (db.settings.closings = db.settings.closings || []) };
+                    localOnly.forEach(v => { const L = dest[v.c] ? dest[v.c]() : (db[v.c] = db[v.c] || []); if (Array.isArray(L)) (v.c === 'activityLog' ? L.unshift(v.x) : L.push(v.x)); });
+                    normalizeDb(); setDirty(true); localCacheWrite();
+                }
+                try { actSnap(); } catch (e) { }
+                (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: currentUsername || '', byName: (getCurrentUser() || {}).fullname || currentUsername || '', icon: '🛡️', text: `Chặn ghi đè dữ liệu cũ: máy này thiếu ${staleTxt(miss)} so với máy chủ → đã tải bản mới${localOnly.length ? ', giữ lại ' + localOnly.length + ' mục mới của máy này' : ''}`, owner: 'admin', cat: 'other' });
+                setDirty(true); localCacheWrite(); seenAdd(db);
+                safeRender();
+                setTimeout(() => alert('🛡️ App vừa CHẶN một lần ghi đè dữ liệu cũ.\n\nMáy này đang giữ dữ liệu cũ hơn máy chủ (thiếu ' + staleTxt(miss) + ').\nApp đã tự tải dữ liệu mới nhất từ máy chủ, KHÔNG gửi đè.' + (localOnly.length ? '\n\nĐã giữ lại ' + localOnly.length + ' mục mới chỉ máy này có (' + staleTxt(localOnly) + ') – Admin nên kiểm tra lại tồn kho.' : '') + '\n\nBạn có thể làm việc tiếp bình thường.'), 300);
+            } finally { staleHealing = false; }
+        }
         function applyFromCloud(data) {
+            seenAdd(data);   // v4.7
             db.users = data.users;
             db.productsMaster = data.productsMaster || [];
             db.stores = data.stores || [];
@@ -1293,6 +1336,7 @@
             MERGE.conflicts = MERGE.addedLocal = MERGE.addedCloud = 0; MERGE.noBase = !base; MERGE.mine = false;
             try { const d = await syncIdbOpen(); if (d) await new Promise(r => { const tx = d.transaction('k', 'readwrite'); tx.objectStore('k').put({ at: Date.now(), txt: noPhotoJSON(db) }, 'before_merge'); tx.oncomplete = tx.onerror = tx.onabort = () => r(); }); } catch (e) {}
             const keepMode = db.settings && db.settings.deviceMode;
+            seenAdd(base); seenAdd(cloud);   // v4.7
             const merged = mergeVal(base || undefined, db, cloud, '');
             const keys = new Set([...Object.keys(db), ...Object.keys(merged)]);
             keys.forEach(k => { if (k === 'version') return; if (merged[k] === undefined) delete db[k]; else db[k] = merged[k]; });
@@ -1327,6 +1371,10 @@
                 if (!hasData) {
                     cloudOk = true; cloudState = 'ok'; cloudVersion = (data && data.version) || 0;
                     setDirty(true); pulling = false; await pushCloud(); return;
+                }
+                if (isDirty()) {   // v4.7: máy này còn "thay đổi chưa gửi" nhưng dữ liệu có thể đã CŨ (bộ nhớ không lưu được, mở lại sau thời gian dài…)
+                    const miss = staleMissing(await baseLoad(), db);
+                    if (miss.length) { cloudOk = true; cloudState = 'ok'; pulling = false; await staleHeal(data, miss); if (isDirty()) await pushCloud(); updateSyncBadge(); return; }
                 }
                 if (isDirty() && String(data.version || 0) === savedVer) {
                     cloudOk = true; cloudState = 'ok'; cloudVersion = data.version || 0;
@@ -1412,6 +1460,12 @@
             if (!isCloudConfigured() || !cloudOk) return;
             if (pushing) { pendingPush = true; return; }
             pushing = true; updateSyncBadge();
+            if (!force && !staleHealing) {   // v4.7: KIỂM TRA TRƯỚC KHI GỬI – máy này có đang thiếu mục mà máy chủ đã có không?
+                try {
+                    const miss = staleMissing(await baseLoad(), db);
+                    if (miss.length) { const data = await fetchCloud(false); if (data && Array.isArray(data.users) && data.users.length) { pushing = false; await staleHeal(data, miss); if (isDirty()) return pushCloud(); updateSyncBadge(); return; } }
+                } catch (e) { console.warn('Kiểm tra dữ liệu cũ', e); }
+            }
             try {
                 const sentN = pendingN(), baseTxt = noPhotoJSON(db), useRef = await phPrepare(), body = JSON.stringify({ type: 'sync_all', key: cloudKey(), force: !!force, baseVersion: cloudVersion, data: db }, useRef ? phReplacer : undefined);   // Bản 120: ảnh đã có trên máy chủ chỉ gửi mã
                 const res = await fetchT(CLOUD_API_URL, {
@@ -1421,7 +1475,7 @@
                 }, 90000);
                 const r = await res.json();
                 if (r && r.ok) {
-                    cloudVersion = r.version; mergeTries = 0;
+                    cloudVersion = r.version; mergeTries = 0; seenAdd(JSON.parse(baseTxt));   // v4.7
                     try { localStorage.setItem('hoangde_cloud_version', String(cloudVersion)); } catch (e) {}
                     baseSave(baseTxt, cloudVersion);   // Bản 70: bản gốc = đúng dữ liệu vừa lưu lên cloud
                     if (!pendingPush) { setDirty(false); setPendingN(0); } else setPendingN(Math.max(1, pendingN() - sentN));
@@ -4707,6 +4761,7 @@
         }
         // ===== v3.8: ghi chú cập nhật tách theo đối tượng – Kế toán chỉ thấy cập nhật của Kế toán; Sales không thấy cập nhật của Kế toán =====
         const KT_NOTES = {
+            160: ['Bảo vệ dữ liệu: nếu máy của bạn đang giữ dữ liệu cũ (ví dụ mở lại app sau thời gian dài), app sẽ tự tải bản mới từ máy chủ thay vì gửi đè – bill và phiếu xuất không còn bị mất'],
             159: ['Chờ xử lý: thêm ô chọn ngày / khoảng ngày (Hôm nay, Hôm qua, Tháng này, Tháng trước) và 2 nút Tổng bill bán, Tổng xuất', 'Bấm nút là tải file Excel liệt kê toàn bộ bill bán (mỗi dòng 1 sản phẩm: ngày giờ, sale, cửa hàng, SĐT, địa chỉ, thanh toán, SL, giá, thành tiền, trạng thái) hoặc toàn bộ phiếu xuất trong khoảng ngày', 'File có nút lọc ở mọi cột, dòng TỔNG CỘNG cộng theo lọc, sheet 2 tổng theo từng ngày'],
             158: ['Tồn kho tính theo Kỳ chốt: Tồn đầu kỳ lấy đúng bảng chốt tồn bạn đã xác nhận, cố định, không tự thay đổi', 'Chọn kỳ thay cho chọn ngày: Kỳ hiện tại (từ lần chốt gần nhất đến nay) hoặc các kỳ đã chốt trước', 'Muốn xem theo ngày vẫn được (Xem theo ngày – tạm tính), số đó chỉ để tham khảo', 'Xuất Excel và Phiếu kiểm kho A4 theo đúng kỳ đang xem'],
             155: ['Chốt tồn: khi đội thị trường chốt bảng tồn, Kế toán thấy thẻ "Đội thị trường đã chốt bảng tồn này" ở Tổng quan, Chờ xử lý, chuông và Tồn kho', 'Bấm thẻ để xem bảng tồn chốt (trước chốt · tồn chốt · lệch theo danh mục) → ✅ Xác nhận tồn mới (lưu làm tồn chính thức) hoặc ✖ Không đồng ý (ghi lý do)', 'Tồn kho hiện dòng Tồn chính thức: chốt đến … · ai xác nhận lúc nào; tải được Biên bản chốt tồn Excel'],
@@ -5429,8 +5484,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 159;
+        const APP_VER = 160;
         const APP_NOTES = {
+            160: ['Chống mất dữ liệu: máy nào đang giữ dữ liệu CŨ hơn máy chủ (thiếu đơn, nộp tiền, nhập kho, nhật ký…) sẽ KHÔNG được gửi đè lên máy chủ nữa – app tự tải bản mới về, giữ lại mục mới của máy đó (nếu có) và báo cho bạn', 'Admin → Cài đặt → Khôi phục từ file sao lưu (.json trên Google Drive): xem so sánh với dữ liệu hiện tại, tự tải bản hiện tại về máy trước rồi mới khôi phục', 'Bộ nhớ trình duyệt đầy: luôn cảnh báo ngay (trước đây có lúc im lặng)'],
             159: ['[KT] Kế toán – Chờ xử lý: chọn ngày / khoảng ngày + 2 nút Tổng bill bán và Tổng xuất → tải Excel liệt kê toàn bộ bill (từng sản phẩm, cửa hàng, SĐT, thanh toán, trạng thái) và phiếu xuất, có bộ lọc, dòng tổng theo lọc, sheet Theo ngày'],
             158: ['Thông báo cập nhật: tài khoản Sale chỉ xem bản cập nhật hiện tại (Admin vẫn xem toàn bộ lịch sử)', '[KT] Tồn kho Kế toán tính theo Kỳ chốt: tồn đầu kỳ = bảng chốt tồn đã được Kế toán xác nhận (cố định, có khóa), chọn kỳ thay cho chọn ngày; xem theo ngày vẫn còn nhưng ghi rõ "tạm tính"'],
             157: ['Thông báo (chuông): bấm vào từng thông báo để mở đúng chỗ – đơn bán mở hóa đơn, bảo hành mở phiếu của tiệm đó (tô sáng), nhập kho mở lịch sử nhập của ngày đó, sản phẩm / điều chỉnh kho mở Kho tìm sẵn sản phẩm, cửa hàng / check-in mở thẻ tiệm, yêu cầu duyệt mở mục chờ duyệt'],
@@ -8516,6 +8572,9 @@
                                 <button onclick="exportBackupAppend()" class="h-11 px-4 bg-theme-input border border-theme-border hover:opacity-90 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-layer-group text-amber-500"></i><span>Cộng dồn vào file Excel cũ</span>
                                 </button>
+                                <button onclick="rsOpen()" class="sm:col-span-2 h-11 px-4 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 font-bold rounded-xl text-xs transition border border-sky-500/30 flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-clock-rotate-left"></i><span>Khôi phục từ file sao lưu (.json)</span>
+                                </button>
                                 <button onclick="clearHistoryOnly()" class="sm:col-span-2 h-11 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-semibold rounded-xl text-xs transition border border-rose-500/30 flex items-center justify-center gap-2">
                                     <i class="fa-solid fa-trash-can"></i><span>Xóa bộ nhớ đệm (chỉ ảnh lịch sử)</span>
                                 </button>
@@ -11332,6 +11391,66 @@
 
         
 
+        // ===== v4.7: KHÔI PHỤC TỪ FILE SAO LƯU (.json trên Google Drive: hoangde_db_gio_… / hoangde_db_ngay_…) =====
+        let RS = null;
+        function rsOpen() {
+            if (!isAdminU()) { alert('Chỉ Admin được khôi phục dữ liệu.'); return; }
+            RS = null; let m = document.getElementById('rs-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'rs-modal'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            m.classList.remove('hidden'); rsDraw();
+        }
+        function rsStats(d) {
+            const A = d.historyArchive || {}, S = [].concat(d.salesHistory || [], A.sales || []), st = d.settings || {};
+            const lastAct = (d.activityLog || []).reduce((m, e) => (Number(e.ts) || 0) > (Number(m.ts) || 0) ? e : m, {});
+            const lastSale = S.reduce((m, h) => recTs(h) > recTs(m) ? h : m, S[0] || {});
+            return [['Đơn bán', S.length, lastSale.time ? 'mới nhất ' + lastSale.time : ''], ['Doanh thu (net)', S.reduce((t, h) => t + saleNet(h), 0), ''], ['Lần nộp tiền', (st.payouts || []).length, ((st.payouts || []).slice(-1)[0] || {}).at || ''],
+                ['Dòng nhập kho', (d.importHistory || []).length + (A.imports || []).length, ''], ['Check-in', (d.checkinHistory || []).length + (A.checkin || []).length, ''], ['Phiếu trả kho', (d.returnHistory || []).length, ''],
+                ['Sản phẩm', (d.productsMaster || []).length, ''], ['Cửa hàng', (d.stores || []).length, ''], ['Tổng tồn kho (cái)', (d.warehouse || []).reduce((t, w) => t + (Number(w.qty) || 0), 0), ''], ['Bảng chốt tồn', (st.closings || []).length, ''],
+                ['Nhật ký mới nhất', '', lastAct.time ? lastAct.time + ' – ' + String(lastAct.text || '').slice(0, 60) : '']];
+        }
+        function rsDraw() {
+            const m = document.getElementById('rs-modal'); if (!m) return;
+            const cur = rsStats(db), bk = RS ? rsStats(RS.data) : null, f = v => typeof v === 'number' ? v.toLocaleString('vi-VN') : v;
+            const rows = cur.map((r, i) => { const b = bk ? bk[i] : null, diff = b && typeof r[1] === 'number' && b[1] !== r[1];
+                return `<tr class="border-t border-theme-border"><td class="py-1.5 pr-2 opacity-80">${r[0]}</td><td class="py-1.5 px-2 text-right font-bold">${f(r[1])}${r[2] ? `<div class="text-[10px] font-normal opacity-60">${escHtml(r[2])}</div>` : ''}</td><td class="py-1.5 pl-2 text-right font-bold ${diff ? (b[1] > r[1] ? 'text-emerald-400' : 'text-rose-400') : ''}">${b ? f(b[1]) + (b[2] ? `<div class="text-[10px] font-normal opacity-60">${escHtml(b[2])}</div>` : '') : '–'}</td></tr>`; }).join('');
+            m.innerHTML = `<div class="bg-theme-card border border-theme-border w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[94vh] flex flex-col text-xs">
+                <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><b class="text-sm"><i class="fa-solid fa-clock-rotate-left text-sky-400 mr-2"></i>Khôi phục từ file sao lưu</b><button onclick="document.getElementById('rs-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>
+                <div class="p-4 overflow-y-auto space-y-3">
+                    <div class="opacity-80 leading-relaxed">Google Drive → tìm <b>hoangde_db_gio_</b> (sao lưu mỗi giờ, giữ 24 bản) hoặc <b>hoangde_db_ngay_</b> (mỗi ngày, giữ 14 bản) → tải file <b>.json</b> về máy → chọn file ở đây. App sẽ so sánh với dữ liệu hiện tại trước khi khôi phục.</div>
+                    <label class="flex items-center justify-center gap-2 h-12 rounded-xl border-2 border-dashed border-sky-500/50 bg-sky-500/5 font-bold cursor-pointer"><i class="fa-solid fa-file-arrow-up text-sky-400"></i>${RS ? escHtml(RS.name) : 'Chọn file sao lưu (.json)'}<input type="file" accept=".json,application/json" class="hidden" onchange="rsLoad(this.files[0])"></label>
+                    ${RS && RS.err ? `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-400 font-bold">${escHtml(RS.err)}</div>` : ''}
+                    <table class="w-full"><thead><tr class="opacity-60"><th class="text-left py-1">Mục</th><th class="text-right px-2">Hiện tại</th><th class="text-right pl-2">File sao lưu</th></tr></thead><tbody>${rows}</tbody></table>
+                    ${RS && RS.data ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 leading-relaxed"><b>Khôi phục toàn bộ</b> = thay dữ liệu hiện tại bằng file sao lưu (giữ nguyên tài khoản & mật khẩu hiện tại). Mọi thứ phát sinh <b>sau giờ sao lưu</b> sẽ không còn – hãy so cột "Nhật ký mới nhất" để chắc chắn. Trước khi khôi phục, app <b>tự tải bản hiện tại về máy</b> (file .json) để có thể quay lại.</div>
+                        <button onclick="rsRun()" class="w-full h-12 rounded-xl bg-sky-500 text-slate-950 font-black text-sm"><i class="fa-solid fa-rotate-left mr-1.5"></i>Khôi phục toàn bộ từ file này</button>` : ''}
+                </div></div>`;
+        }
+        function rsLoad(file) {
+            if (!file) return; const fr = new FileReader();
+            fr.onload = () => { try { const d = JSON.parse(fr.result); const data = d && d.data && d.data.users ? d.data : d;
+                    if (!data || !Array.isArray(data.users) || !data.users.length || !Array.isArray(data.stores)) throw new Error('File không phải bản sao lưu của app (thiếu users / stores).');
+                    RS = { name: file.name, data }; } catch (e) { RS = { name: file.name, err: 'Không đọc được file: ' + (e.message || e) }; } rsDraw(); };
+            fr.readAsText(file);
+        }
+        async function rsRun() {
+            if (!RS || !RS.data || !isAdminU()) return;
+            if (!confirm('Khôi phục TOÀN BỘ dữ liệu từ file "' + RS.name + '"?\n\nApp sẽ tải bản hiện tại về máy trước, sau đó ghi bản sao lưu lên máy chủ. Mọi máy khác sẽ tự nhận bản này.')) return;
+            const stamp = vnNowStr().replace(/[: /]/g, '-');
+            try { kpiSaveBlob(new Blob([noPhotoJSON(db)], { type: 'application/json' }), 'truoc-khi-khoi-phuc_' + stamp + '.json'); } catch (e) { if (!confirm('Không tải được bản hiện tại về máy (' + (e.message || e) + '). Vẫn khôi phục?')) return; }
+            const B = JSON.parse(JSON.stringify(RS.data)), cu = new Map((db.users || []).map(u => [u.username, u]));
+            B.users = (B.users || []).map(u => cu.get(u.username) || u).concat((db.users || []).filter(u => !(B.users || []).some(x => x.username === u.username)));
+            const keepMode = db.settings && db.settings.deviceMode;
+            Object.keys(B).forEach(k => { if (k !== 'version' && k !== 'data') db[k] = B[k]; });
+            if (db.settings && keepMode) db.settings.deviceMode = keepMode;
+            normalizeDb(); seenAdd(db);
+            try { actSnap(); } catch (e) { }
+            const u = getCurrentUser() || {};
+            (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: u.username || '', byName: u.fullname || u.username || '', icon: '♻️', text: 'Khôi phục toàn bộ dữ liệu từ file sao lưu ' + RS.name, owner: 'admin', cat: 'other' });
+            try { actSnap(); } catch (e) { }
+            setDirty(true); setPendingN(1); localCacheWrite(); phResolve();
+            document.getElementById('rs-modal').classList.add('hidden'); render();
+            await pushCloud(true);
+            alert(cloudState === 'ok' ? '✅ Đã khôi phục và lưu lên máy chủ.\n\nCác máy khác: tải lại app (iPhone đóng hẳn tab rồi mở lại, máy tính Ctrl+F5) để nhận dữ liệu.' : '⚠️ Đã khôi phục trên máy này nhưng CHƯA lưu được lên máy chủ: ' + (lastSyncError || '') + '\nĐừng đóng app – bấm nút đồng bộ để thử lại.');
+        }
         function lastBackupText() {
             try { const t = localStorage.getItem('hoangde_last_backup_time'); return t ? 'Sao lưu gần nhất: ' + t : 'Chưa từng sao lưu trên máy này'; } catch (e) { return ''; }
         }
