@@ -733,6 +733,15 @@
                 </div>
                 <button onclick="document.getElementById('sales-order-modal').classList.add('hidden')" class="text-theme-text opacity-75 hover:opacity-100 p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
+            <div id="order-retail-box" class="hidden p-3.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 space-y-2 text-xs">
+                <div class="flex justify-between items-center gap-2"><b class="text-sm text-emerald-400"><i class="fa-solid fa-user mr-1"></i>Người mua (khách lẻ)</b><button type="button" onclick="rtHistOpen()" class="px-2.5 py-1 rounded-lg bg-theme-input border border-theme-border font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Lịch sử khách lẻ</button></div>
+                <input id="rt-name" list="rt-names" oninput="rtFill('name')" placeholder="Tên người mua *" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm font-bold">
+                <datalist id="rt-names"></datalist>
+                <input id="rt-phone" type="tel" inputmode="tel" list="rt-phones" oninput="rtFill('phone')" placeholder="Số điện thoại (không bắt buộc)" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
+                <datalist id="rt-phones"></datalist>
+                <input id="rt-addr" placeholder="Địa chỉ (không bắt buộc)" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
+                <div class="opacity-60">Giá bán sửa được ở từng dòng sản phẩm bên dưới. Tồn kho trừ như đơn thường.</div>
+            </div>
             
             <button type="button" onclick="openProductPicker()" class="w-full py-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-2xl text-sm shadow"><i class="fa-solid fa-boxes-stacked mr-2"></i><span id="btn-picker-label">Chọn sản phẩm</span></button>
             <div class="space-y-2 max-h-[200px] overflow-y-auto hide-scrollbar" id="order-product-list"></div>
@@ -5693,8 +5702,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 165;
+        const APP_VER = 166;
         const APP_NOTES = {
+            166: ['Điểm bán: nút 🛍 Bán lẻ (cạnh Tên A–Z) – bán cho khách lẻ không cần tạo điểm bán: nhập tên người mua (bắt buộc), SĐT / địa chỉ (không bắt buộc), gợi ý khách cũ; chọn mọi sản phẩm còn trong kho, sửa giá từng dòng; trừ tồn như đơn thường; bill ghi "Khách lẻ"', 'Nút Lịch sử khách lẻ: xem từng người đã mua bao nhiêu đơn, bấm xem lại bill'],
             165: ['Lịch sử nộp tiền công ty: chọn khoảng ngày (Hôm nay / Tuần này / Tháng này / Tháng trước / tự chọn), tính theo ngày đặt đơn; ô Tổng đơn · Chuyển khoản · Tiền mặt (đã nộp / chưa nộp); nút Xuất ảnh JPG cả bảng báo cáo để gửi Zalo'],
             164: ['Thông báo "Xóa phiếu trả kho": bấm vào xem được chi tiết phiếu đã xóa (sản phẩm, số lượng, người trả, người nhận) – Admin khôi phục lại được ngay', 'Khôi phục phiếu trả kho: chọn được cả file sao lưu .json (hoangde_db_gio_… trên Google Drive, truoc-khi-khoi-phuc_… trong máy) – có tùy chọn trừ lại tồn kho cho đúng'],
             163: ['[KT] Quy trình 2 người cho bill bán: Kế toán lên đơn → Kế toán khác (hoặc Admin) duyệt / trả lại có lý do; người lên đơn không tự duyệt đơn của mình; Excel Tổng bill bán thêm cột người lên đơn / người duyệt', 'Admin → Kế toán: tích quyền Lên đơn / Duyệt cho từng nick kế toán + nút Duyệt bill khi chỉ có 1 kế toán'],
@@ -10166,7 +10176,36 @@
         const CABLE_VARIANTS = ['USB - micro', 'USB - Type C', 'USB sang Lightning', 'C to C', 'Type C - Lightning'];
         let importFilter = { q: '', cat: '' };
         let manualVariant = '';
-        let orderCart = {};
+        let orderCart = {}, orderRetail = false, orderPrice = {};   // v5.3: bán lẻ – giá sửa theo dòng
+        const orderUnit = p => orderRetail && orderPrice[p.id] != null ? orderPrice[p.id] : p.price;
+        function rtBuyers() {   // khách lẻ đã mua: gộp theo SĐT (nếu có) hoặc tên
+            const M = new Map(); allSales().filter(h => h.retail && h.retail.name).forEach(h => { const r = h.retail, k = (r.phone || '').replace(/\D/g, '') || normTxt(r.name);
+                const o = M.get(k) || { name: r.name, phone: r.phone || '', address: r.address || '', list: [], total: 0 }; o.list.push(h); o.total += saleNet(h); if (!o.address && r.address) o.address = r.address; M.set(k, o); });
+            return [...M.values()].sort((a, b) => recTs(b.list[0]) - recTs(a.list[0]));
+        }
+        function openRetailSale() {
+            if (!db.warehouse.some(w => w.qty > 0)) { alert('Kho đã hết hàng!'); return; }
+            openSalesOrderModal('LE'); ['rt-name', 'rt-phone', 'rt-addr'].forEach(i => { document.getElementById(i).value = ''; });
+            const B = rtBuyers(); document.getElementById('rt-names').innerHTML = B.map(b => `<option value="${escHtml(b.name)}">${escHtml(b.phone || '')}</option>`).join('');
+            document.getElementById('rt-phones').innerHTML = B.filter(b => b.phone).map(b => `<option value="${escHtml(b.phone)}">${escHtml(b.name)}</option>`).join('');
+            setTimeout(() => { const n = document.getElementById('rt-name'); if (n) n.focus(); }, 150);
+        }
+        function rtFill(by) {
+            const B = rtBuyers(), el = id => document.getElementById(id);
+            const b = by === 'name' ? B.find(x => x.name === el('rt-name').value) : B.find(x => x.phone && x.phone.replace(/\D/g, '') === el('rt-phone').value.replace(/\D/g, ''));
+            if (!b) return; if (by === 'phone') el('rt-name').value = b.name; else if (!el('rt-phone').value) el('rt-phone').value = b.phone; if (!el('rt-addr').value) el('rt-addr').value = b.address;
+        }
+        function rtHistOpen(q) {
+            const B = rtBuyers(), k = normTxt(q || '').trim(), L = B.filter(b => !k || normTxt(b.name + ' ' + b.phone).includes(k));
+            let m = document.getElementById('rt-hist'); if (!m) { m = document.createElement('div'); m.id = 'rt-hist'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; m.onclick = e => { if (e.target === m) m.classList.add('hidden'); }; document.body.appendChild(m); }
+            m.classList.remove('hidden');
+            const bill = h => { const i = (db.salesHistory || []).indexOf(h); return i >= 0 ? `viewSavedBill(${i}, false)` : `viewSavedBill(${archiveOf().sales.indexOf(h)}, true)`; };
+            const list = L.length ? L.map(b => `<details class="rounded-xl border border-theme-border bg-theme-input/40"><summary class="p-3 cursor-pointer list-none flex justify-between gap-2"><span class="min-w-0"><b class="text-sm">${escHtml(b.name)}</b>${b.phone ? ` · <a href="tel:${escHtml(b.phone)}" onclick="event.stopPropagation()" class="text-sky-400 underline">${escHtml(b.phone)}</a>` : ''}${b.address ? `<span class="block opacity-70">${escHtml(b.address)}</span>` : ''}</span><span class="text-right whitespace-nowrap"><b class="text-amber-500">${b.total.toLocaleString('vi-VN')} đ</b><span class="block opacity-70">${b.list.length} đơn</span></span></summary>
+                <div class="border-t border-theme-border divide-y divide-theme-border">${b.list.map(h => `<button type="button" onclick="document.getElementById('rt-hist').classList.add('hidden');${bill(h)}" class="w-full p-2.5 flex justify-between gap-2 text-left"><span class="opacity-80">${escHtml(h.time)} · ${escHtml(h.pay || '')}</span><b>${saleNet(h).toLocaleString('vi-VN')} đ <i class="fa-solid fa-chevron-right opacity-40 text-[10px]"></i></b></button>`).join('')}</div></details>`).join('') : '<div class="opacity-60 text-center py-6">Chưa có khách lẻ nào.</div>';
+            m.innerHTML = `<div class="bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col text-xs" style="padding-bottom:env(safe-area-inset-bottom)">
+                <div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><b class="text-sm"><i class="fa-solid fa-bag-shopping text-emerald-400 mr-2"></i>Khách lẻ (${B.length} người · ${B.reduce((a, b) => a + b.list.length, 0)} đơn)</b><button onclick="document.getElementById('rt-hist').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>
+                <div class="p-4 space-y-2 overflow-y-auto"><input value="${escHtml(q || '')}" oninput="rtHistOpen(this.value); const i=document.querySelector('#rt-hist input'); i.focus(); i.setSelectionRange(i.value.length,i.value.length)" placeholder="Tìm tên / số điện thoại…" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">${list}</div></div>`;
+        }
         let pickerDraft = {};
         let pickerCat = '', pickerColor = '';
         let importPending = null; // { id, variant }
@@ -10529,7 +10568,7 @@
             return { ok: true, B, cur, next, from, stores, done, V, first: {} };
         }
         function svModeBarHtml(RV) {
-            const chip = (v, l) => `<button type="button" onclick="svSet('${v}')" class="px-3 h-9 rounded-xl text-xs font-bold border ${storeView === v ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-card border-theme-border opacity-80'}">${l}</button>`;
+            const chip = (v, l) => `<button type="button" onclick="svSet('${v}')" class="px-3 h-9 shrink-0 whitespace-nowrap rounded-xl text-xs font-bold border ${storeView === v ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-card border-theme-border opacity-80'}">${l}</button>`;
             let card = '';
             if (storeView === 'route') {
                 if (!RV || !RV.ok) card = `<div class="mt-2 p-4 rounded-2xl bg-theme-card border border-dashed border-amber-500/50 text-center space-y-2"><div class="text-sm font-bold">Chưa có lộ trình hôm nay</div><div class="text-xs opacity-70">Sang Bản đồ → chọn tiệm → Sắp xếp tuyến đường hợp lý. Lộ trình sẽ hiện ở đây theo đúng thứ tự đi.</div><button type="button" onclick="currentTab='map'; render();" class="px-4 h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Mở Bản đồ sắp xếp tuyến</button></div>`;
@@ -10545,7 +10584,7 @@
                     </div>`;
                 }
             }
-            return `<div><div class="flex gap-2 overflow-x-auto hide-scrollbar">${chip('route', '<i class="fa-solid fa-route mr-1"></i>Theo lộ trình hôm nay')}${chip('near', 'Gần tôi')}${chip('az', 'Tên A–Z')}</div>${card}</div>`;
+            return `<div><div class="flex gap-2 items-center"><div class="flex gap-2 overflow-x-auto hide-scrollbar min-w-0 flex-1">${chip('route', '<i class="fa-solid fa-route mr-1"></i>Theo lộ trình hôm nay')}${chip('near', 'Gần tôi')}${chip('az', 'Tên A–Z')}</div><button type="button" onclick="openRetailSale()" class="px-3 h-9 shrink-0 rounded-xl border whitespace-nowrap text-xs font-extrabold bg-emerald-500/15 border-emerald-500/50 text-emerald-400"><i class="fa-solid fa-bag-shopping mr-1"></i>Bán lẻ</button></div>${card}</div>`;
         }
         function svChHead(RV, s, i) {
             const no = (mapState.chOf || {})[String(s.id)] || 0; if (RV.first[no]) return ''; RV.first[no] = 1;
@@ -10799,8 +10838,9 @@
         }
         function openSalesOrderModal(id) {
             activeOrderStoreId = id; window.PRE_ACTIVE = null; try { getFreshPosition(); } catch (e) {}   // Bản 68: lấy GPS sẵn để lưu vào đơn
-            const store = db.stores.find(s=>String(s.id)===String(id));
-            document.getElementById('order-shop-title').innerText = `Lên đơn: ${stName(store)}`;
+            orderRetail = id === 'LE'; orderPrice = {}; document.getElementById('order-retail-box').classList.toggle('hidden', !orderRetail);   // v5.3: bán lẻ
+            const store = orderRetail ? null : db.stores.find(s=>String(s.id)===String(id));
+            document.getElementById('order-shop-title').innerText = orderRetail ? '🛍 Bán lẻ' : `Lên đơn: ${stName(store)}`;
             
             orderPhotos = [];
             renderOrderPhotos();
@@ -10822,7 +10862,7 @@
         function orderStockOf(pid) { const w = db.warehouse.find(x => String(x.productId) === String(pid)); return w ? w.qty : 0; }
         function cartSubTotal(cart) {
             let t = 0;
-            Object.keys(cart).forEach(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)); if (p) t += (cart[pid] || 0) * p.price; });
+            Object.keys(cart).forEach(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)); if (p) t += (cart[pid] || 0) * orderUnit(p); });
             return t;
         }
         function renderOrderSummary() {
@@ -10837,7 +10877,7 @@
                 return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-theme-border bg-theme-input text-xs">
                     <div class="flex items-center gap-2 min-w-0">${p.img ? `<img src="${p.img}" class="w-9 h-9 object-cover rounded-lg border border-theme-border flex-shrink-0" onclick="openGlobalPhotoEdit('product_master','${p.id}')">` : ''}
                     <span class="font-bold truncate">${escHtml(p.name)}</span></div>
-                    <div class="text-right flex-shrink-0"><div class="font-bold">x${q}</div><div class="text-amber-500 font-semibold">${(q * p.price).toLocaleString()} đ</div></div></div>`;
+                    ${orderRetail ? `<div class="flex-shrink-0 flex items-center gap-1.5"><span class="font-bold">x${q}</span><input type="number" inputmode="numeric" min="0" value="${orderUnit(p)}" oninput="orderPrice['${p.id}']=Math.max(0,parseInt(this.value)||0);validateAndCalculateOrderTotal();this.nextElementSibling.innerText=(${q}*orderPrice['${p.id}']).toLocaleString()+' đ'" aria-label="Giá bán" class="w-24 h-9 px-2 rounded-lg bg-theme-card border border-emerald-500/50 text-right font-bold"><span class="w-20 text-right text-amber-500 font-semibold">${(q * orderUnit(p)).toLocaleString()} đ</span></div>` : `<div class="text-right flex-shrink-0"><div class="font-bold">x${q}</div><div class="text-amber-500 font-semibold">${(q * p.price).toLocaleString()} đ</div></div>`}</div>`;
             }).join('');
         }
         function openProductPicker() {
@@ -11003,6 +11043,7 @@
         const saleIsVisit = h => !h.supplement && (!h.gps || !!h.gps.ok);
         function saleGpsBadge(h) {
             if (h.supplement) return '<span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 text-[10px] font-bold">Đơn bổ sung • không tính ghé</span>';
+            if (h.retail) return '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">🛍 Bán lẻ</span>';
             const g = h.gps; if (!g) return '<span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] opacity-70">Đơn cũ (chưa lưu GPS)</span>';
             if (g.ok) return '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">✓ Đúng GPS' + (g.d != null ? ' (~' + kpiFmt(g.d) + 'm)' : '') + '</span>';
             const why = g.d != null ? '~' + kpiFmt(g.d) + 'm' : g.why === 'pc' ? 'bán trên máy tính' : g.why === 'nocoord' ? 'tiệm chưa có tọa độ' : 'không có GPS';
@@ -11010,14 +11051,21 @@
         }
 
         function submitSalesOrder() {
-            const store = db.stores.find(s=>String(s.id)===String(activeOrderStoreId)), user = getCurrentUser();
+            let store = db.stores.find(s=>String(s.id)===String(activeOrderStoreId)); const user = getCurrentUser();
+            let rt = null;
+            if (orderRetail) {   // v5.3: bán lẻ – khách không phải điểm bán
+                rt = { name: (document.getElementById('rt-name').value || '').trim(), phone: (document.getElementById('rt-phone').value || '').trim(), address: (document.getElementById('rt-addr').value || '').trim() };
+                if (!rt.name) { alert('Nhập tên người mua.'); document.getElementById('rt-name').focus(); return; }
+                store = { id: 'LE', name: 'Khách lẻ - ' + rt.name, owner: rt.name, phone: rt.phone, address: rt.address };
+            }
+            if (!store) { alert('Không tìm thấy cửa hàng.'); return; }
             const pay = document.querySelector('input[name="pay_method"]:checked'); 
             if(!pay){alert('Chọn hình thức thanh toán!');return;}
             let summary=[], billHtml='', subTotal=0;
             Object.keys(orderCart).forEach(pid=>{
                 const q=Math.min(parseInt(orderCart[pid])||0, orderStockOf(pid)); if(q>0){
                     const p=db.productsMaster.find(x=>String(x.id)===String(pid)), w=db.warehouse.find(x=>String(x.productId)===String(pid));
-                    if(p&&w){ w.qty-=q; let itemT=q*p.price; subTotal+=itemT; summary.push(`${p.name} x${q}`); billHtml+=`<div class="flex justify-between"><span>- ${p.name} (x${q})</span> <b>${itemT.toLocaleString()}đ</b></div>`; }
+                    if(p&&w){ w.qty-=q; let itemT=q*orderUnit(p); subTotal+=itemT; summary.push(`${p.name} x${q}`); billHtml+=`<div class="flex justify-between"><span>- ${p.name} (x${q})</span> <b>${itemT.toLocaleString()}đ</b></div>`; }
                 }
             });
             if(summary.length===0){alert('Chọn ít nhất 1 sản phẩm để bán!');return;}
@@ -11051,18 +11099,20 @@
                 discountStr: discountStr,
                 gross: subTotal, net: grandTotal, discountAmount: discountAmount, pay: pay.value, vat: !!(document.getElementById('order-vat') || {}).checked || undefined,   // Bản 80
                 owner: store.owner || '', phone: store.phone || '', saleName: user.fullname || user.username,
-                items: Object.keys(orderCart).map(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)); return p ? { name: p.name, q: Math.min(parseInt(orderCart[pid]) || 0, 99999), price: p.price } : null; }).filter(Boolean),
-                gps: saleGpsSnap(store),   // Bản 68: vị trí lúc bán (chỉ để tính đã ghé tiệm)
+                items: Object.keys(orderCart).map(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)); return p ? { name: p.name, q: Math.min(parseInt(orderCart[pid]) || 0, 99999), price: orderUnit(p) } : null; }).filter(Boolean),
+                retail: rt || undefined,   // v5.3: bán lẻ {name, phone, address}
+                gps: rt ? { ok: false, why: 'retail', at: Date.now() } : saleGpsSnap(store),   // Bản 68: vị trí lúc bán (chỉ để tính đã ghé tiệm)
                 photos: [...orderPhotos],
                 photo: orderPhotos.length > 0 ? orderPhotos[0] : (store.storePhoto||'')
             });
+            if (rt) orderRetail = false;
             if (window.PRE_ACTIVE) { const o = (db.preorders || []).find(x => x.id === window.PRE_ACTIVE); if (o && String(o.storeId) === String(store.id)) { o.status = 'done'; o.doneAt = time; o.doneBy = user.username; } window.PRE_ACTIVE = null; }   // Bản 109: trả hàng đơn đặt
             saveData();
             document.getElementById('sales-order-modal').classList.add('hidden');
             
             lastOrderShareText = `🛒 HÓA ĐƠN BÁN HÀNG${db.salesHistory[0].vat ? ' (XUẤT VAT)' : ''}\n🏪 Shop: ${store.name}\n👤 Chủ: ${store.owner} (${store.phone})\n📍 Địa chỉ: ${billAddr(store.address, store)}\n⏰ Giờ: ${time}\n💳 TT: ${pay.value}\n🎁 Chiết khấu: ${discountStr}\n📦 Đơn:\n${summary.map(x=>` • ${x}`).join('\n')}\n💰 TỔNG THANH TOÁN: ${grandTotal.toLocaleString()}đ`;
             
-            billRender({ store: stName(store), owner: store.owner, phone: store.phone, address: billAddr(store.address, store), time, sale: user.fullname || user.username, pay: pay.value,
+            billRender({ store: rt ? store.name : stName(store), owner: store.owner, phone: store.phone, address: rt ? rt.address : billAddr(store.address, store), time, sale: user.fullname || user.username, pay: pay.value,
                 discountStr, discountAmount, items: db.salesHistory[0].items, total: grandTotal, vat: !!db.salesHistory[0].vat });
             
             document.getElementById('bill-title').innerHTML = '<i class="fa-solid fa-circle-check mr-1"></i> Tạo đơn hàng thành công (Đã xuất file JPG)!';
@@ -11099,7 +11149,7 @@
                     <div style="text-align:right;color:#ffffff;font-size:12px;line-height:1.35;white-space:nowrap"><div style="font-weight:700">${escHtml(day)}</div>${hm ? `<div style="color:#cbd5e1">${hm}</div>` : ''}</div>
                 </div>
                 <div style="padding:14px 16px 4px">
-                    <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.35">Cửa hàng ${escHtml(d.store || '--')}${owner ? ` <span style="font-weight:600;color:#334155">- ${escHtml(owner)}</span>` : ''}</div>
+                    <div style="font-weight:800;font-size:14px;color:#0f172a;line-height:1.35">${/^Khách lẻ/.test(String(d.store || '')) ? `Khách lẻ: ${escHtml(owner || String(d.store).replace(/^Khách lẻ\s*-\s*/, ''))}` : `Cửa hàng ${escHtml(d.store || '--')}${owner ? ` <span style="font-weight:600;color:#334155">- ${escHtml(owner)}</span>` : ''}`}</div>
                     <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px">
                         ${row('Số điện thoại:', escHtml(d.phone || '--'))}
                         ${row('Địa chỉ:', escHtml(d.address || '--'))}
