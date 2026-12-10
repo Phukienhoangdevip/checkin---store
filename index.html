@@ -735,11 +735,11 @@
             </div>
             <div id="order-retail-box" class="hidden p-3.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 space-y-2 text-xs">
                 <div class="flex justify-between items-center gap-2"><b class="text-sm text-emerald-400"><i class="fa-solid fa-user mr-1"></i>Người mua (khách lẻ)</b><button type="button" onclick="rtHistOpen()" class="px-2.5 py-1 rounded-lg bg-theme-input border border-theme-border font-bold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Lịch sử khách lẻ</button></div>
-                <input id="rt-name" list="rt-names" oninput="rtFill('name')" placeholder="Tên người mua *" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm font-bold">
-                <datalist id="rt-names"></datalist>
-                <input id="rt-phone" type="tel" inputmode="tel" list="rt-phones" oninput="rtFill('phone')" placeholder="Số điện thoại (không bắt buộc)" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
-                <datalist id="rt-phones"></datalist>
-                <input id="rt-addr" placeholder="Địa chỉ (không bắt buộc)" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
+                <input id="le-name" list="le-names" oninput="rtFill('name')" placeholder="Tên người mua *" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm font-bold">
+                <datalist id="le-names"></datalist>
+                <input id="le-phone" type="tel" inputmode="tel" list="le-phones" oninput="rtFill('phone')" placeholder="Số điện thoại (không bắt buộc)" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
+                <datalist id="le-phones"></datalist>
+                <input id="le-addr" placeholder="Địa chỉ (không bắt buộc)" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
                 <div class="opacity-60">Giá bán sửa được ở từng dòng sản phẩm bên dưới. Tồn kho trừ như đơn thường.</div>
             </div>
             
@@ -10185,15 +10185,15 @@
         }
         function openRetailSale() {
             if (!db.warehouse.some(w => w.qty > 0)) { alert('Kho đã hết hàng!'); return; }
-            openSalesOrderModal('LE'); ['rt-name', 'rt-phone', 'rt-addr'].forEach(i => { document.getElementById(i).value = ''; });
-            const B = rtBuyers(); document.getElementById('rt-names').innerHTML = B.map(b => `<option value="${escHtml(b.name)}">${escHtml(b.phone || '')}</option>`).join('');
-            document.getElementById('rt-phones').innerHTML = B.filter(b => b.phone).map(b => `<option value="${escHtml(b.phone)}">${escHtml(b.name)}</option>`).join('');
-            setTimeout(() => { const n = document.getElementById('rt-name'); if (n) n.focus(); }, 150);
+            openSalesOrderModal('LE'); ['le-name', 'le-phone', 'le-addr'].forEach(i => { document.getElementById(i).value = ''; });
+            const B = rtBuyers(); document.getElementById('le-names').innerHTML = B.map(b => `<option value="${escHtml(b.name)}">${escHtml(b.phone || '')}</option>`).join('');
+            document.getElementById('le-phones').innerHTML = B.filter(b => b.phone).map(b => `<option value="${escHtml(b.phone)}">${escHtml(b.name)}</option>`).join('');
+            setTimeout(() => { const n = document.getElementById('le-name'); if (n) n.focus(); }, 150);
         }
         function rtFill(by) {
             const B = rtBuyers(), el = id => document.getElementById(id);
-            const b = by === 'name' ? B.find(x => x.name === el('rt-name').value) : B.find(x => x.phone && x.phone.replace(/\D/g, '') === el('rt-phone').value.replace(/\D/g, ''));
-            if (!b) return; if (by === 'phone') el('rt-name').value = b.name; else if (!el('rt-phone').value) el('rt-phone').value = b.phone; if (!el('rt-addr').value) el('rt-addr').value = b.address;
+            const b = by === 'name' ? B.find(x => x.name === el('le-name').value) : B.find(x => x.phone && x.phone.replace(/\D/g, '') === el('le-phone').value.replace(/\D/g, ''));
+            if (!b) return; if (by === 'phone') el('le-name').value = b.name; else if (!el('le-phone').value) el('le-phone').value = b.phone; if (!el('le-addr').value) el('le-addr').value = b.address;
         }
         function rtHistOpen(q) {
             const B = rtBuyers(), k = normTxt(q || '').trim(), L = B.filter(b => !k || normTxt(b.name + ' ' + b.phone).includes(k));
@@ -11054,8 +11054,8 @@
             let store = db.stores.find(s=>String(s.id)===String(activeOrderStoreId)); const user = getCurrentUser();
             let rt = null;
             if (orderRetail) {   // v5.3: bán lẻ – khách không phải điểm bán
-                rt = { name: (document.getElementById('rt-name').value || '').trim(), phone: (document.getElementById('rt-phone').value || '').trim(), address: (document.getElementById('rt-addr').value || '').trim() };
-                if (!rt.name) { alert('Nhập tên người mua.'); document.getElementById('rt-name').focus(); return; }
+                rt = { name: (document.getElementById('le-name').value || '').trim(), phone: (document.getElementById('le-phone').value || '').trim(), address: (document.getElementById('le-addr').value || '').trim() };
+                if (!rt.name) { alert('Nhập tên người mua.'); document.getElementById('le-name').focus(); return; }
                 store = { id: 'LE', name: 'Khách lẻ - ' + rt.name, owner: rt.name, phone: rt.phone, address: rt.address };
             }
             if (!store) { alert('Không tìm thấy cửa hàng.'); return; }
