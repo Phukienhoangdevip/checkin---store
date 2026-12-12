@@ -5703,7 +5703,7 @@
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
         const APP_VER = 167;
         const APP_NOTES = {
-            167: ['Kho: gộp các nút kiểm kho thành 1 nút "Kiểm kho & chốt tồn" (Kiểm tra tồn với kế toán · Phiếu kiểm kho A4 · Chốt tổng tồn · lịch sử chốt) – bỏ thanh Chốt tồn trùng', 'Kiểm tra tồn với kế toán: tải file tồn kế toán gửi (.xls xuất từ Sapo, .xlsx, .csv, PDF có chữ) → so từng mã SKU: Kế toán | App | Lệch, lọc mã lệch, gợi ý nhặt nhầm, mã Sapo app chưa có; xuất Excel / gửi kế toán; lưu lịch sử kiểm tra. KHÔNG thay đổi tồn kho app'],
+            167: ['Kho: gộp các nút kiểm kho thành 1 nút "Kiểm kho & chốt tồn" (Kiểm tra tồn với kế toán · Phiếu kiểm kho A4 · Chốt tổng tồn · lịch sử chốt) – bỏ thanh Chốt tồn trùng', 'Kiểm tra tồn với kế toán (bổ sung): thanh lọc – tìm tên/mã, Chỉ lệch / Tất cả, Gộp theo mẫu (bỏ màu, biến thể W / chân vẫn tách riêng); nút Gộp vào… để gộp tay dòng file / dòng app vào sản phẩm khác (chỉ để so sánh, app nhớ cho lần sau, có Bỏ gộp); đọc tên bỏ chữ VT như lúc đọc đơn; ẩn mã tồn 0 app chưa có', 'Kiểm tra tồn với kế toán: tải file tồn kế toán gửi (.xls xuất từ Sapo, .xlsx, .csv, PDF có chữ) → so từng mã SKU: Kế toán | App | Lệch, lọc mã lệch, gợi ý nhặt nhầm, mã Sapo app chưa có; xuất Excel / gửi kế toán; lưu lịch sử kiểm tra. KHÔNG thay đổi tồn kho app'],
             166: ['Điểm bán: nút 🛍 Bán lẻ (cạnh Tên A–Z) – bán cho khách lẻ không cần tạo điểm bán: nhập tên người mua (bắt buộc), SĐT / địa chỉ (không bắt buộc), gợi ý khách cũ; chọn mọi sản phẩm còn trong kho, sửa giá từng dòng; trừ tồn như đơn thường; bill ghi "Khách lẻ"', 'Nút Lịch sử khách lẻ: xem từng người đã mua bao nhiêu đơn, bấm xem lại bill'],
             165: ['Lịch sử nộp tiền công ty: chọn khoảng ngày (Hôm nay / Tuần này / Tháng này / Tháng trước / tự chọn), tính theo ngày đặt đơn; ô Tổng đơn · Chuyển khoản · Tiền mặt (đã nộp / chưa nộp); nút Xuất ảnh JPG cả bảng báo cáo để gửi Zalo'],
             164: ['Thông báo "Xóa phiếu trả kho": bấm vào xem được chi tiết phiếu đã xóa (sản phẩm, số lượng, người trả, người nhận) – Admin khôi phục lại được ngay', 'Khôi phục phiếu trả kho: chọn được cả file sao lưu .json (hoangde_db_gio_… trên Google Drive, truoc-khi-khoi-phuc_… trong máy) – có tùy chọn trừ lại tồn kho cho đúng'],
@@ -7316,16 +7316,32 @@
             if (!items.length) throw new Error('File không có dòng sản phẩm nào có mã SKU và số tồn.');
             return { items, fileTotal };
         }
+        const scMerges = () => (db.settings && db.settings.scMerge && typeof db.settings.scMerge === 'object') ? db.settings.scMerge : {};
+        const scItemKey = it => { const k = qiCodeKey(it.sku); return k ? 'sku:' + k : 'name:' + normTxt(qiStripVT(it.name + ' ' + (it.v || ''))).replace(/[^a-z0-9]+/g, ' ').trim(); };
         function scCompare(P) {
-            const byP = new Map(), noApp = [];
-            const findP = it => { const k = qiCodeKey(it.sku); let p = k ? (db.productsMaster.find(x => x.code && qiCodeKey(x.code) === k) || db.productsMaster.find(x => (x.aliasCodes || []).some(c => qiCodeKey(c) === k))) : null;
-                if (!p && it.name) { const want = normTxt(it.name + ' ' + it.v).replace(/[^a-z0-9]+/g, ' ').trim(); p = db.productsMaster.find(x => normTxt(x.name).replace(/[^a-z0-9]+/g, ' ').trim() === want) || null; } return p; };
-            P.items.forEach(it => { const p = findP(it); if (!p) { noApp.push(it); return; } const o = byP.get(p.id) || { pid: p.id, code: prodCode(p), name: p.name, kt: 0, sku: it.sku }; o.kt += it.q; byP.set(p.id, o); });
-            const rows = [...byP.values()].map(o => { const p = db.productsMaster.find(x => x.id === o.pid); o.app = p ? dupStock(p) : 0; o.diff = o.app - o.kt; return o; });
-            const appOnly = db.productsMaster.filter(p => !byP.has(p.id) && dupStock(p) > 0).map(p => ({ pid: p.id, code: prodCode(p), name: p.name, app: dupStock(p), kt: 0, diff: dupStock(p) }));
+            const byP = new Map(), noApp = [], MG = scMerges(), prodById = id => db.productsMaster.find(x => String(x.id) === String(id));
+            const loose = n => normTxt(qiStripVT(n)).replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim();
+            const findP = it => {
+                const mk = MG[scItemKey(it)]; if (mk) { const p = prodById(mk); if (p) return p; }
+                const k = qiCodeKey(it.sku); let p = k ? (db.productsMaster.find(x => x.code && qiCodeKey(x.code) === k) || db.productsMaster.find(x => (x.aliasCodes || []).some(c => qiCodeKey(c) === k))) : null;
+                if (!p && it.name) { const full = it.name + (it.v ? ' (' + it.v + ')' : ''), want = loose(full);   // v5.4: bỏ (VT) như lúc đọc đơn
+                    p = db.productsMaster.find(x => loose(x.name) === want) || invProdLoose(qiStripVT(full)) || null; }
+                return p;
+            };
+            P.items.forEach(it => { const p = findP(it); if (!p) { if (it.q) noApp.push(it); return; } const o = byP.get(p.id) || { pid: p.id, code: prodCode(p), name: p.name, kt: 0, sku: it.sku }; o.kt += it.q; byP.set(p.id, o); });
+            byP.forEach(o => { const p = prodById(o.pid); o.app = p ? dupStock(p) : 0; });
+            db.productsMaster.forEach(p => { if (!byP.has(p.id) && dupStock(p) > 0) byP.set(p.id, { pid: p.id, code: prodCode(p), name: p.name, app: dupStock(p), kt: 0, notInFile: true }); });
+            // gộp tay: dòng app (pid) → sản phẩm khác
+            Object.keys(MG).filter(k => k.startsWith('pid:')).forEach(k => {
+                const src = byP.get(k.slice(4)) || byP.get(Number(k.slice(4))) || [...byP.values()].find(o => String(o.pid) === k.slice(4)); if (!src) return;
+                const tp = prodById(MG[k]); if (!tp || String(tp.id) === String(src.pid)) return;
+                let t = byP.get(tp.id); if (!t) { t = { pid: tp.id, code: prodCode(tp), name: tp.name, kt: 0, app: dupStock(tp) }; byP.set(tp.id, t); }
+                t.kt += src.kt; t.app += src.app; t.notInFile = t.notInFile && src.notInFile; (t.merged = t.merged || []).push(src.name); byP.delete(src.pid);
+            });
+            const all = [...byP.values()]; all.forEach(o => { o.diff = o.app - o.kt; });
+            const rows = all.filter(o => !o.notInFile), appOnly = all.filter(o => o.notInFile);
             const ktTotal = P.items.reduce((a, x) => a + x.q, 0), appTotal = db.warehouse.reduce((a, w) => a + (Number(w.qty) || 0), 0);
-            // gợi ý nhặt nhầm: 2 mã cùng mẫu lệch ngược nhau cùng số lượng
-            const all = rows.concat(appOnly), hint = {};
+            const hint = {};
             all.forEach(a => { if (a.diff >= 0) return; all.forEach(b => { if (b !== a && b.diff === -a.diff && ktModelOf(a.name) === ktModelOf(b.name)) { hint[a.pid] = b.name; hint[b.pid] = a.name; } }); });
             return { rows, appOnly, noApp, ktTotal, appTotal, fileTotal: P.fileTotal, hint };
         }
@@ -7334,6 +7350,12 @@
             if (!m) { m = document.createElement('div'); m.id = 'sc-modal'; m.className = 'fixed inset-0 z-[70] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
             m.classList.remove('hidden'); return m; }
         function scOpen() { SC = null; scModal(); scRender(); }
+        function scSaveRec() {   // lưu KẾT QUẢ kiểm tra (không đụng db.warehouse)
+            const S = SC, u = getCurrentUser(), diffRows = S.rows.concat(S.appOnly).filter(r => r.diff).map(r => ({ c: r.code, n: r.name, k: r.kt, a: r.app }));
+            const rec = { id: S.id || newRecId(), ts: S.ts, at: S.at, by: u.username, byName: S.byName, file: S.file, ktTotal: S.ktTotal, appTotal: S.appTotal, nDiff: diffRows.length, rows: diffRows.slice(0, 300), noApp: S.noApp.slice(0, 100).map(x => ({ c: x.sku, n: (x.name + (x.v ? ' (' + x.v + ')' : '')), k: x.q })) };
+            S.id = rec.id; db.settings = db.settings || {}; db.settings.stockChecks = [rec].concat(stockChecks().filter(c => c.id !== rec.id)).slice(0, 20); saveData();
+        }
+        function scRecalc() { const keep = { file: SC.file, at: SC.at, ts: SC.ts, by: SC.by, byName: SC.byName, only: SC.only, grp: SC.grp, q: SC.q, id: SC.id, P: SC.P }; SC = Object.assign(scCompare(SC.P), keep); scSaveRec(); scRender(); }
         async function scFile(inp) {
             const f = inp.files && inp.files[0]; if (!f) return; const msg = document.getElementById('sc-msg'); if (msg) msg.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang đọc file…';
             try {
@@ -7343,45 +7365,82 @@
                 else if (u8[0] === 0x25 && u8[1] === 0x50) rows = await scPdfRows(buf);
                 else if (/\.(csv|tsv|txt)$/.test(nm)) rows = qiCsvRows(new TextDecoder().decode(buf));
                 else throw new Error('Chỉ nhận file .xls / .xlsx / .csv / .pdf');
-                const R = scCompare(scParseRows(rows)), u = getCurrentUser();
-                SC = Object.assign(R, { file: f.name, at: vnNowStr(), ts: Date.now(), by: u.username, byName: u.fullname || u.username, only: true });
-                const diffRows = R.rows.concat(R.appOnly).filter(r => r.diff).map(r => ({ c: r.code, n: r.name, k: r.kt, a: r.app }));
-                const rec = { id: newRecId(), ts: SC.ts, at: SC.at, by: u.username, byName: SC.byName, file: f.name, ktTotal: R.ktTotal, appTotal: R.appTotal, nDiff: diffRows.length, rows: diffRows.slice(0, 300), noApp: R.noApp.slice(0, 100).map(x => ({ c: x.sku, n: (x.name + (x.v ? ' (' + x.v + ')' : '')), k: x.q })) };
-                db.settings = db.settings || {}; db.settings.stockChecks = [rec].concat(stockChecks()).slice(0, 20); SC.id = rec.id;
-                saveData();   // chỉ lưu KẾT QUẢ kiểm tra – không đụng db.warehouse
-                scRender();
+                const P = scParseRows(rows), u = getCurrentUser();
+                SC = Object.assign(scCompare(P), { P, file: f.name, at: vnNowStr(), ts: Date.now(), by: u.username, byName: u.fullname || u.username, only: true, grp: false, q: '' });
+                scSaveRec(); scRender();
             } catch (e) { console.error(e); if (msg) msg.innerHTML = '<span class="text-rose-500 font-bold">' + escHtml(e.message || String(e)) + '</span>'; }
             inp.value = '';
         }
         function scShowSaved(id) {
             const c = stockChecks().find(x => x.id === id); if (!c) return;
-            SC = { saved: true, id: c.id, file: c.file, at: c.at, byName: c.byName, ktTotal: c.ktTotal, appTotal: c.appTotal, fileTotal: null, hint: {}, only: true,
-                rows: c.rows.map(r => ({ code: r.c, name: r.n, kt: r.k, app: r.a, diff: r.a - r.k })), appOnly: [], noApp: (c.noApp || []).map(x => ({ sku: x.c, name: x.n, v: '', q: x.k })) };
+            SC = { saved: true, id: c.id, file: c.file, at: c.at, byName: c.byName, ktTotal: c.ktTotal, appTotal: c.appTotal, fileTotal: null, hint: {}, only: true, grp: false, q: '',
+                rows: c.rows.map(r => ({ code: r.c, name: r.n, kt: r.k, app: r.a, diff: r.a - r.k })), appOnly: [], noApp: (c.noApp || []).map(x => ({ sku: x.c, name: x.n, v: '', q: x.k })).filter(x => x.q) };
             scModal(); scRender();
         }
+        // ----- gộp tay trong bảng (chỉ để so sánh – không đổi tên / mã / tồn sản phẩm) -----
+        function scMergePick(key, label) {
+            let m = document.getElementById('sc-pick'); if (!m) { m = document.createElement('div'); m.id = 'sc-pick'; m.className = 'fixed inset-0 z-[75] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; m.onclick = e => { if (e.target === m) m.classList.add('hidden'); }; document.body.appendChild(m); }
+            m.classList.remove('hidden'); m.dataset.key = key; m.dataset.label = label; scPickDraw('');
+        }
+        function scPickDraw(q) {
+            const m = document.getElementById('sc-pick'), key = m.dataset.key, label = m.dataset.label, k = normTxt(q || '').trim(), lb = qiStripVT(String(label).split(' · ')[0]), base = normTxt(ktModelOf(lb));
+            const tok = t => normTxt(qiStripVT(t)).replace(/đ/g, 'd').split(/[^a-z0-9]+/).filter(x => x.length > 1), bt = tok(lb);
+            const self = key.startsWith('pid:') ? key.slice(4) : null;
+            const L = db.productsMaster.filter(p => String(p.id) !== self && (!k || normTxt(p.name + ' ' + (p.code || '')).includes(k)))
+                .map(p => { const pt = tok(p.name); return { p, s: normTxt(ktModelOf(p.name)) === base ? 99 : bt.filter(t => pt.includes(t)).length }; }).sort((a, b) => b.s - a.s || a.p.name.localeCompare(b.p.name)).slice(0, 60);
+            m.innerHTML = `<div class="bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col text-xs" style="padding-bottom:env(safe-area-inset-bottom)">
+                <div class="p-4 border-b border-theme-border flex justify-between items-start gap-2"><div class="min-w-0"><b class="text-sm"><i class="fa-solid fa-link text-amber-500 mr-1"></i>Gộp vào sản phẩm…</b><div class="opacity-70 break-words mt-0.5">${escHtml(label)}</div></div><button onclick="document.getElementById('sc-pick').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold shrink-0">Đóng</button></div>
+                <div class="p-4 space-y-2 overflow-y-auto"><input id="sc-pick-q" value="${escHtml(q || '')}" oninput="scPickDraw(this.value);const i=document.getElementById('sc-pick-q');i.focus();i.setSelectionRange(i.value.length,i.value.length)" placeholder="Tìm tên / mã sản phẩm trên app…" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
+                ${L.map(({ p, s }) => `<button type="button" onclick="scMergeSet('${escHtml(encodeURIComponent(key))}','${escHtml(String(p.id))}')" class="w-full p-2.5 rounded-xl border ${s >= Math.max(2, bt.length - 1) ? 'border-amber-500/60 bg-amber-500/10' : 'border-theme-border bg-theme-input/40'} flex justify-between gap-2 text-left"><span class="min-w-0"><b class="break-words">${escHtml(p.name)}</b><span class="block opacity-60">${escHtml(prodCode(p))}</span></span><span class="whitespace-nowrap opacity-80">tồn ${dupStock(p)}</span></button>`).join('') || '<div class="opacity-60 text-center py-4">Không tìm thấy.</div>'}
+                <div class="opacity-60">Gộp chỉ dùng để so sánh với file kế toán – không đổi tên, mã hay tồn sản phẩm trên app. Lần đọc file sau app tự gộp theo lựa chọn này.</div></div></div>`;
+        }
+        function scMergeSet(encKey, pid) {
+            const key = decodeURIComponent(encKey); db.settings = db.settings || {}; db.settings.scMerge = Object.assign({}, scMerges(), { [key]: pid });
+            document.getElementById('sc-pick').classList.add('hidden'); if (SC && SC.P) scRecalc(); else saveData();
+        }
+        function scMergeDel(encKey) { const key = decodeURIComponent(encKey), M = Object.assign({}, scMerges()); delete M[key]; db.settings.scMerge = M; if (SC && SC.P) scRecalc(); else { saveData(); scRender(); } }
+        function scMergeLabel(key) { if (key.startsWith('pid:')) { const p = db.productsMaster.find(x => String(x.id) === key.slice(4)); return p ? p.name : '(sản phẩm đã xóa)'; } const it = SC && SC.P ? SC.P.items.find(x => scItemKey(x) === key) : null; return it ? it.name + (it.v ? ' (' + it.v + ')' : '') + ' · ' + it.sku : key.replace(/^(sku|name):/, 'Mã file ').toUpperCase(); }
         function scRender() {
             const m = document.getElementById('sc-modal'); if (!m) return; const S = SC, f = n => Number(n || 0).toLocaleString('vi-VN');
             const head = `<div class="p-4 border-b border-theme-border flex justify-between items-center gap-2"><b class="text-sm"><i class="fa-solid fa-magnifying-glass-chart text-sky-400 mr-2"></i>Kiểm tra tồn với kế toán</b><button onclick="document.getElementById('sc-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>`;
             const pick = `<label class="block w-full py-3.5 rounded-xl border-2 border-dashed border-sky-500/50 text-center font-bold text-sky-400 cursor-pointer"><i class="fa-solid fa-file-arrow-up mr-1"></i>${S ? 'Chọn file khác' : 'Tải file tồn kế toán gửi'}<input type="file" accept=".xls,.xlsx,.csv,.pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf,text/csv" class="hidden" onchange="scFile(this)"></label><div id="sc-msg" class="text-center opacity-70">.xls xuất từ Sapo, .xlsx, .csv hoặc PDF có chữ. Chỉ so sánh – <b>không thay đổi tồn kho trên app</b>.</div>`;
             let body = pick;
             if (S) {
-                const d = S.appTotal - S.ktTotal, all = S.rows.concat(S.appOnly), L = all.filter(r => !S.only || r.diff).sort((a, b) => (!!b.diff - !!a.diff) || Math.abs(b.diff) - Math.abs(a.diff) || String(a.name).localeCompare(b.name));
-                const nd = all.filter(r => r.diff).length;
+                const d = S.appTotal - S.ktTotal, all = S.rows.concat(S.appOnly), canMerge = !S.saved && !!S.P;
+                // gộp theo mẫu (bỏ màu) – biến thể khác (W, chân…) vẫn tách riêng
+                let view = all;
+                if (S.grp) { const G = new Map(); all.forEach(r => { const k = normTxt(ktModelOf(r.name)); const g = G.get(k) || { name: ktModelOf(r.name), code: '', kt: 0, app: 0, kids: [], pid: 'g:' + k }; g.kt += r.kt; g.app += r.app; g.kids.push(r); G.set(k, g); });
+                    view = [...G.values()].map(g => { g.diff = g.app - g.kt; if (g.kids.length === 1) return g.kids[0]; g.code = g.kids.length + ' màu'; return g; }); }
+                const q = normTxt(S.q || '').trim(), match = r => !q || normTxt(r.name + ' ' + (r.code || '') + ' ' + (r.kids || []).map(x => x.name + ' ' + x.code).join(' ')).includes(q);
+                const L = view.filter(r => (!S.only || r.diff) && match(r)).sort((a, b) => (!!b.diff - !!a.diff) || Math.abs(b.diff) - Math.abs(a.diff) || String(a.name).localeCompare(b.name));
+                const nd = view.filter(r => r.diff).length;
                 const card = (t, v, cls) => `<div class="p-2.5 rounded-xl border border-theme-border bg-theme-input/40 text-center"><div class="opacity-70">${t}</div><div class="text-lg font-black ${cls}">${v}</div></div>`;
+                const G4 = 'style="display:grid;grid-template-columns:1fr 3rem 3rem 3.2rem"';
+                const num = r => `<span class="text-right">${f(r.kt)}</span><span class="text-right">${f(r.app)}</span><b class="text-right ${r.diff > 0 ? 'text-sky-400' : r.diff < 0 ? 'text-rose-500' : 'text-emerald-500 opacity-70'}">${r.diff > 0 ? '+' : ''}${r.diff ? f(r.diff) : '✓'}</b>`;
+                const mBtn = (key, label) => canMerge ? `<button type="button" onclick="event.stopPropagation();scMergePick('${escHtml(key)}', decodeURIComponent('${encodeURIComponent(label).replace(/'/g, '%27')}'))" class="mt-1 block w-fit px-2 py-0.5 rounded-md bg-theme-input border border-theme-border font-semibold"><i class="fa-solid fa-link mr-1 text-amber-500"></i>Gộp vào…</button>` : '';
+                const one = r => `<div ${G4} class="gap-1 px-2.5 py-2 border-t border-theme-border ${r.diff ? 'bg-rose-500/5' : ''}"><span class="min-w-0"><b class="block break-words">${escHtml(r.name)}</b><span class="opacity-60">${escHtml(r.code || '')}${r.notInFile ? ' · <span class="text-amber-500">file KT không có mã này</span>' : ''}${r.merged ? ' · <span class="text-sky-400">đã gộp: ' + escHtml(r.merged.join(', ')) + '</span>' : ''}</span>${S.hint[r.pid] ? `<span class="block text-amber-500">↔ có thể nhặt nhầm với ${escHtml(S.hint[r.pid])}</span>` : ''}${r.pid != null && !String(r.pid).startsWith('g:') ? mBtn('pid:' + r.pid, r.name) : ''}</span>${num(r)}</div>`;
+                const grpRow = g => `<details class="border-t border-theme-border ${g.diff ? 'bg-rose-500/5' : ''}"><summary ${G4} class="gap-1 px-2.5 py-2 cursor-pointer list-none"><span class="min-w-0"><b class="block break-words"><i class="fa-solid fa-layer-group text-amber-500 mr-1"></i>${escHtml(g.name)}</b><span class="opacity-60">${escHtml(g.code)} · bấm xem từng màu</span></span>${num(g)}</summary><div class="pl-3 bg-black/10">${g.kids.map(one).join('')}</div></details>`;
+                const MG = scMerges(), mk = Object.keys(MG);
                 body = `${S.saved ? `<div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30">Kết quả đã lưu lúc <b>${escHtml(S.at)}</b> · ${escHtml(S.byName || '')} · chỉ còn các mã lệch</div>` : ''}
                     <div class="opacity-80"><i class="fa-solid fa-file mr-1"></i>${escHtml(S.file || '')} · ${escHtml(S.at)}</div>
                     <div class="grid grid-cols-3 gap-2">${card('Kế toán', f(S.ktTotal), '')}${card('App', f(S.appTotal), '')}${card('Lệch (App − KT)', (d > 0 ? '+' : '') + f(d), d ? 'text-rose-500' : 'text-emerald-500')}</div>
                     ${S.fileTotal != null ? `<div class="${S.fileTotal === S.ktTotal ? 'text-emerald-500' : 'text-amber-500'} font-semibold">${S.fileTotal === S.ktTotal ? '✓ Khớp với dòng "Tổng" trong file kế toán (' + f(S.fileTotal) + ')' : '⚠ Dòng "Tổng" trong file ghi ' + f(S.fileTotal) + ', app cộng được ' + f(S.ktTotal)}</div>` : ''}
-                    <div class="p-2.5 rounded-xl ${nd ? 'bg-rose-500/10 border border-rose-500/30' : 'bg-emerald-500/10 border border-emerald-500/30'} font-bold">${nd ? `${nd} mã lệch · ${all.length - nd} mã khớp` : '✅ Tất cả mã đều khớp'}${S.noApp.length ? ` · ${S.noApp.length} mã Sapo app chưa có` : ''}</div>
-                    ${S.saved ? '' : `<div class="flex gap-2"><button onclick="SC.only=true;scRender()" class="flex-1 h-9 rounded-lg font-bold border ${S.only ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}">Chỉ mã lệch (${nd})</button><button onclick="SC.only=false;scRender()" class="flex-1 h-9 rounded-lg font-bold border ${!S.only ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}">Tất cả (${all.length})</button></div>`}
-                    <div class="rounded-xl border border-theme-border overflow-hidden"><div style="display:grid;grid-template-columns:1fr 3.2rem 3.2rem 3.4rem" class="gap-1 px-2.5 py-2 bg-black/20 font-bold opacity-80"><span>Sản phẩm</span><span class="text-right">KT</span><span class="text-right">App</span><span class="text-right">Lệch</span></div>
-                    ${L.length ? L.map(r => `<div style="display:grid;grid-template-columns:1fr 3.2rem 3.2rem 3.4rem" class="gap-1 px-2.5 py-2 border-t border-theme-border ${r.diff ? 'bg-rose-500/5' : ''}"><span class="min-w-0"><b class="block break-words">${escHtml(r.name)}</b><span class="opacity-60">${escHtml(r.code || '')}${S.appOnly.includes(r) ? ' · <span class="text-amber-500">file KT không có mã này</span>' : ''}</span>${S.hint[r.pid] ? `<span class="block text-amber-500">↔ có thể nhặt nhầm với ${escHtml(S.hint[r.pid])}</span>` : ''}</span><span class="text-right">${f(r.kt)}</span><span class="text-right">${f(r.app)}</span><b class="text-right ${r.diff > 0 ? 'text-sky-400' : r.diff < 0 ? 'text-rose-500' : 'text-emerald-500 opacity-70'}">${r.diff > 0 ? '+' : ''}${r.diff ? f(r.diff) : '✓'}</b></div>`).join('') : '<div class="p-4 text-center opacity-60">Không có mã lệch.</div>'}</div>
-                    ${S.noApp.length ? `<details open class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/5"><summary class="cursor-pointer font-bold text-amber-500">Có trong file kế toán nhưng app chưa có mã (${S.noApp.length})</summary><div class="mt-2 space-y-1">${S.noApp.map(x => `<div class="flex justify-between gap-2"><span class="min-w-0">${escHtml(x.name)}${x.v ? ' (' + escHtml(x.v) + ')' : ''} <span class="opacity-60">· ${escHtml(x.sku)}</span></span><b>${f(x.q)}</b></div>`).join('')}</div><div class="mt-2 opacity-70">Gợi ý: vào Kho / Lịch sử nhập hàng để gõ đúng mã SKU cho sản phẩm tương ứng, lần sau app sẽ ghép được.</div></details>` : ''}
+                    <div class="p-2.5 rounded-xl ${nd ? 'bg-rose-500/10 border border-rose-500/30' : 'bg-emerald-500/10 border border-emerald-500/30'} font-bold">${nd ? `${nd} ${S.grp ? 'mẫu' : 'mã'} lệch · ${view.length - nd} khớp` : '✅ Tất cả đều khớp'}${S.noApp.length ? ` · ${S.noApp.length} mã Sapo app chưa có` : ''}</div>
+                    <div class="sticky top-0 z-10 -mx-4 px-4 py-2 bg-theme-card space-y-2 border-b border-theme-border">
+                        <div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 opacity-50"></i><input id="sc-q" value="${escHtml(S.q || '')}" oninput="SC.q=this.value;scRender();const i=document.getElementById('sc-q');i.focus();i.setSelectionRange(i.value.length,i.value.length)" placeholder="Lọc theo tên / mã SKU…" class="w-full h-10 pl-9 pr-3 rounded-xl bg-theme-input border border-theme-border text-sm"></div>
+                        <div class="flex gap-2 overflow-x-auto hide-scrollbar">${[['only', true, 'Chỉ lệch (' + nd + ')'], ['only', false, 'Tất cả (' + view.length + ')']].map(([k, v, t]) => `<button onclick="SC.${k}=${v};scRender()" class="shrink-0 h-9 px-3 rounded-lg font-bold border ${S[k] === v ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}">${t}</button>`).join('')}<button onclick="SC.grp=!SC.grp;scRender()" class="shrink-0 h-9 px-3 rounded-lg font-bold border ${S.grp ? 'bg-sky-500 text-white border-sky-500' : 'bg-theme-input border-theme-border'}"><i class="fa-solid fa-layer-group mr-1"></i>Gộp theo mẫu (bỏ màu)</button></div>
+                    </div>
+                    <div class="rounded-xl border border-theme-border overflow-hidden"><div ${G4} class="gap-1 px-2.5 py-2 bg-black/20 font-bold opacity-80"><span>Sản phẩm</span><span class="text-right">KT</span><span class="text-right">App</span><span class="text-right">Lệch</span></div>
+                    ${L.length ? L.map(r => r.kids ? grpRow(r) : one(r)).join('') : '<div class="p-4 text-center opacity-60">Không có dòng nào.</div>'}</div>
+                    ${S.noApp.length ? `<details open class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/5"><summary class="cursor-pointer font-bold text-amber-500">Có trong file kế toán nhưng app chưa có mã (${S.noApp.length})</summary><div class="mt-2 space-y-2">${S.noApp.map(x => `<div class="flex justify-between gap-2"><span class="min-w-0">${escHtml(x.name)}${x.v ? ' (' + escHtml(x.v) + ')' : ''} <span class="opacity-60">· ${escHtml(x.sku)}</span>${canMerge ? mBtn(scItemKey(x), x.name + (x.v ? ' (' + x.v + ')' : '') + ' · ' + x.sku) : ''}</span><b>${f(x.q)}</b></div>`).join('')}</div><div class="mt-2 opacity-70">Bấm <b>Gộp vào…</b> để chọn sản phẩm tương ứng trên app (app nhớ cho lần sau), hoặc gõ đúng mã SKU cho sản phẩm.</div></details>` : ''}
+                    ${mk.length ? `<details class="p-3 rounded-xl border border-sky-500/40 bg-sky-500/5"><summary class="cursor-pointer font-bold text-sky-400"><i class="fa-solid fa-link mr-1"></i>Đã gộp (${mk.length})</summary><div class="mt-2 space-y-1.5">${mk.map(k => { const t = db.productsMaster.find(p => String(p.id) === String(MG[k])); return `<div class="flex justify-between items-center gap-2"><span class="min-w-0 break-words">${escHtml(scMergeLabel(k))} <span class="opacity-60">→</span> <b>${escHtml(t ? t.name : '(đã xóa)')}</b></span><button onclick="scMergeDel('${escHtml(encodeURIComponent(k))}')" class="shrink-0 px-2 py-1 rounded-md bg-rose-500/15 text-rose-400 font-bold">Bỏ gộp</button></div>`; }).join('')}</div></details>` : ''}
                     <div class="grid grid-cols-2 gap-2"><button onclick="scExcel(false)" class="h-11 rounded-xl bg-emerald-600 text-white font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Xuất Excel</button><button onclick="scExcel(true)" class="h-11 rounded-xl bg-sky-600 text-white font-bold"><i class="fa-solid fa-paper-plane mr-1"></i>Gửi kế toán</button></div>
                     <div class="opacity-60 text-center">Lệch = App − Kế toán. Dương: app nhiều hơn file KT · Âm: app ít hơn. Màn này không sửa tồn – muốn điều chỉnh hãy dùng <b>Chốt tổng tồn</b>.</div>
                     ${pick}`;
             }
+            const sc = m.querySelector('.overflow-y-auto'), top = sc ? sc.scrollTop : 0;
             m.innerHTML = `<div class="bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-2xl max-h-[94vh] flex flex-col text-xs" style="padding-bottom:env(safe-area-inset-bottom)">${head}<div class="p-4 space-y-3 overflow-y-auto">${body}</div></div>`;
+            const sc2 = m.querySelector('.overflow-y-auto'); if (sc2 && top) sc2.scrollTop = top;
         }
         async function scExcel(share) {
             const S = SC; if (!S) return; if (typeof ExcelJS === 'undefined') { alert('Chưa tải được thư viện Excel, kiểm tra mạng rồi thử lại.'); return; }
