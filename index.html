@@ -2575,7 +2575,7 @@
                         <div class="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">${chips}</div>
                         ${isAdmin ? `<details id="tool-common" ${(() => { try { return localStorage.getItem('hoangde_tools_open') === '1' ? 'open' : ''; } catch (e) { return ''; } })()} ontoggle="try{localStorage.setItem('hoangde_tools_open',this.open?'1':'0')}catch(e){}" class="rounded-xl border border-theme-border bg-theme-input/40">
                             <summary class="cursor-pointer select-none px-3 py-2.5 text-xs font-bold flex items-center justify-between"><span><i class="fa-solid fa-gear text-amber-500 mr-1"></i>Tính năng chung</span><span class="opacity-60 font-normal">${skuMissList().length ? skuMissList().length + ' sản phẩm chưa có mã SKU' : 'bấm để mở'}</span></summary>
-                            <div class="px-3 pb-3"><button type="button" style="margin-top:6px" onclick="openCleanTool()" class="w-full py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-500 text-xs font-bold"><i class="fa-solid fa-broom mr-1"></i>Dọn sản phẩm chưa từng nhập / chưa từng bán</button><button type="button" style="margin-top:6px" onclick="openDupTool()" class="w-full py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 text-xs font-bold"><i class="fa-solid fa-code-merge mr-1"></i>Quét & gộp sản phẩm trùng (và chuẩn hóa tên cũ)</button><button type="button" style="margin-top:6px" onclick="openSkuSync()" class="w-full py-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-500 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Đồng bộ mã SKU từ Sapo (chỉ đọc mã, không thêm sản phẩm)</button><button type="button" style="margin-top:6px" onclick="openSkuMiss()" class="w-full py-2.5 rounded-xl border border-violet-500/40 bg-violet-500/10 text-violet-400 text-xs font-bold"><i class="fa-solid fa-tags mr-1"></i>Sản phẩm chưa đồng bộ mã (${skuMissList().length})</button></div>
+                            <div class="px-3 pb-3"><button type="button" style="margin-top:6px" onclick="openCleanTool()" class="w-full py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-500 text-xs font-bold"><i class="fa-solid fa-broom mr-1"></i>Dọn sản phẩm chưa từng nhập / chưa từng bán</button><button type="button" style="margin-top:6px" onclick="openDupTool()" class="w-full py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 text-xs font-bold"><i class="fa-solid fa-code-merge mr-1"></i>Quét & gộp sản phẩm trùng (và chuẩn hóa tên cũ)</button><button type="button" style="margin-top:6px" onclick="mpSyncOpen()" class="w-full py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500 text-xs font-bold"><i class="fa-solid fa-tags mr-1"></i>Đồng bộ giá theo hóa đơn gần nhất (mọi màu cùng mẫu)</button><button type="button" style="margin-top:6px" onclick="openSkuSync()" class="w-full py-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-500 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Đồng bộ mã SKU từ Sapo (chỉ đọc mã, không thêm sản phẩm)</button><button type="button" style="margin-top:6px" onclick="openSkuMiss()" class="w-full py-2.5 rounded-xl border border-violet-500/40 bg-violet-500/10 text-violet-400 text-xs font-bold"><i class="fa-solid fa-tags mr-1"></i>Sản phẩm chưa đồng bộ mã (${skuMissList().length})</button></div>
                         </details>` : ''}
                     </div>
                     ${db.productsMaster.length === 0 ? `<div class="bg-theme-card border border-theme-border rounded-2xl p-8 text-center opacity-60 text-sm">Chưa có sản phẩm nào. Hãy vào mục "Kho Tồn" để nhập hàng mới.</div>` : ''}
@@ -4050,7 +4050,8 @@
             const n = qiRows.filter(r => r.name && r.qty > 0).length, q = qiRows.reduce((a, r) => a + (r.name && r.qty > 0 ? r.qty : 0), 0);
             const moneyAll = qiRows.reduce((a, r) => { if (!(r.name && r.qty > 0)) return a; const x = resolveRow(r), b = x.exact || x.matched; const unit = Number(r.price) > 0 ? Number(r.price) : ((b && b.price) || 0); return a + r.qty * unit; }, 0);
             let nNew = 0; qiRows.forEach(r => { if (r.name && r.qty > 0 && !resolveRow(r).exact) nNew++; });
-            document.getElementById('qc-summary').innerHTML = `${n} dòng • ${q} cái • <span class="text-amber-500">${nNew} mới</span> • ${n - nNew} đã có trong kho<br><span class="text-emerald-400 text-sm">Tổng tiền: ${moneyAll.toLocaleString()} đ</span>`;
+            const mpPv = mpPlan(qiRows.filter(r => r.name && r.qty > 0 && Number(r.price) > 0).map(r => { const x = resolveRow(r); if (x.pc && r.pa === 'keep') return null; return { p: x.exact || { id: '__new' + Math.random(), name: x.final, category: x.cat }, price: Number(r.price) }; }).filter(o => o && o.p));
+            document.getElementById('qc-summary').innerHTML = (mpPv.length ? `<div class="mb-1 text-amber-500">🏷️ Giá theo mẫu (mọi màu): ${mpPv.map(g => `${escHtml(g.name)} → ${g.price.toLocaleString()} đ (${g.items.length} màu khác: ${g.items.map(x => x.old.toLocaleString()).join(', ')} → ${g.price.toLocaleString()})`).join(' • ')}</div>` : '') + `${n} dòng • ${q} cái • <span class="text-amber-500">${nNew} mới</span> • ${n - nNew} đã có trong kho<br><span class="text-emerald-400 text-sm">Tổng tiền: ${moneyAll.toLocaleString()} đ</span>`;
             { const rep = [];
               qiRows.forEach((r, i) => { if (!(r.name && r.qty > 0)) return; const x = resolveRow(r); if (!x.pc) return; const e = x.pc.existing;
                   rep.push(`<div class="cursor-pointer underline-offset-2 hover:underline" onclick="qcGoRow(${i})">• Dòng ${i + 1}: <b>${escHtml(e.name)}</b> — hóa đơn <b>${(Number(r.price) || 0).toLocaleString()} đ</b> ≠ kho ${Number(e.price).toLocaleString()} đ → ${x.pc.type === 'T1' ? ((r.pa || 'upd') === 'upd' ? 'cập nhật giá kho theo hóa đơn' : r.pa === 'keep' ? 'giữ giá kho' : (x.dupName ? '<span class="text-rose-400 font-bold">CHỌN BIẾN THỂ KHÁC</span>' : 'lưu thêm biến thể mới')) : 'tạo sản phẩm mới theo giá hóa đơn'}</div>`); });
@@ -4233,6 +4234,49 @@
             el.className = 'mx-4 mt-3 p-3 rounded-xl text-xs border max-h-[38vh] overflow-y-auto ' + (ok ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10');
             el.innerHTML = h;
         }
+        // ===== v5.5 (Bản 168): giá đi theo MẪU sản phẩm – mọi màu cùng giá (W / chân / dung lượng vẫn giá riêng) =====
+        const mpKey = p => prodCat(p) + '|' + normTxt(ktModelOf(p.name));
+        function mpPlan(rows) {   // rows: [{ p, price }] từ hóa đơn → danh sách đổi giá các màu khác cùng mẫu
+            const G = new Map(), ids = new Set(); rows.forEach(({ p, price }) => { if (!(price > 0) || !p) return; ids.add(String(p.id)); const k = mpKey(p), g = G.get(k) || { name: ktModelOf(p.name), max: 0 }; g.max = Math.max(g.max, price); G.set(k, g); });
+            const out = [];
+            G.forEach((g, k) => { const sibs = db.productsMaster.filter(q => mpKey(q) === k && !ids.has(String(q.id))); const ch = sibs.filter(q => Number(q.price) !== g.max);
+                if (ch.length) out.push({ name: g.name, price: g.max, items: ch.map(q => ({ p: q, old: Number(q.price) || 0 })) }); });
+            return out;
+        }
+        function mpSyncPlan() {   // mỗi mẫu: lấy giá của lần nhập mới nhất (mọi màu)
+            const G = new Map(); db.productsMaster.forEach(p => { const k = mpKey(p); (G.get(k) || G.set(k, []).get(k)).push(p); });
+            const imps = allImports().filter(i => Number(i.price) > 0).map(i => ({ i, ts: recTs(i) })).sort((a, b) => b.ts - a.ts), out = [];
+            G.forEach(ps => {
+                const names = new Set(), codes = new Set(); ps.forEach(p => { names.add(p.name); (p.aliases || []).forEach(a => names.add(a)); if (p.code) codes.add(qiCodeKey(p.code)); });
+                const hit = imps.find(({ i }) => names.has(i.productName) || (i.code && codes.has(qiCodeKey(i.code)))); if (!hit) return;
+                const price = Number(hit.i.price), ch = ps.filter(p => Number(p.price) !== price);
+                if (ch.length) out.push({ name: ktModelOf(ps[0].name), price, time: hit.i.time, items: ch.map(p => ({ p, old: Number(p.price) || 0 })), n: ps.length });
+            });
+            return out.sort((a, b) => a.name.localeCompare(b.name));
+        }
+        let MP = [];
+        function mpSyncOpen() {
+            MP = mpSyncPlan().map(g => Object.assign(g, { on: true }));
+            let m = document.getElementById('mp-modal'); if (!m) { m = document.createElement('div'); m.id = 'mp-modal'; m.className = 'fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; document.body.appendChild(m); }
+            m.classList.remove('hidden'); mpRender();
+        }
+        function mpRender() {
+            const m = document.getElementById('mp-modal'), f = n => Number(n || 0).toLocaleString('vi-VN'), sel = MP.filter(g => g.on);
+            m.innerHTML = `<div class="bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92vh] flex flex-col text-xs" style="padding-bottom:env(safe-area-inset-bottom)">
+                <div class="p-4 border-b border-theme-border flex justify-between items-center"><b class="text-sm"><i class="fa-solid fa-tags text-amber-500 mr-2"></i>Đồng bộ giá theo hóa đơn gần nhất</b><button onclick="document.getElementById('mp-modal').classList.add('hidden')" class="px-3 py-1 rounded-lg bg-theme-input font-bold">Đóng</button></div>
+                <div class="p-4 space-y-2 overflow-y-auto">
+                    <div class="opacity-80">Mỗi mẫu lấy giá của <b>lần nhập mới nhất</b> và áp cho <b>mọi màu</b>. Khác công suất (W), loại chân, dung lượng vẫn giữ giá riêng. Hóa đơn bán cũ không đổi.</div>
+                    ${MP.length ? MP.map((g, i) => `<label class="block p-3 rounded-2xl border ${g.on ? 'border-amber-500/60 bg-amber-500/5' : 'border-theme-border'} space-y-1"><span class="flex items-center gap-2 font-bold"><input type="checkbox" ${g.on ? 'checked' : ''} onchange="MP[${i}].on=this.checked;mpRender()" class="w-5 h-5 accent-amber-500">${escHtml(g.name)} → <span class="text-amber-500">${f(g.price)} đ</span></span>
+                        <span class="block opacity-60">theo hóa đơn nhập ${escHtml(g.time)}</span>${g.items.map(x => `<span class="block pl-7">${escHtml(x.p.name)}: ${f(x.old)} → <b>${f(g.price)}</b></span>`).join('')}</label>`).join('') : '<div class="p-4 text-center opacity-70">✅ Giá mọi mẫu đã khớp hóa đơn nhập gần nhất.</div>'}
+                </div>
+                <div class="p-4 border-t border-theme-border"><button onclick="mpSyncRun()" ${sel.length ? '' : 'disabled'} class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 font-black disabled:opacity-40">Cập nhật giá ${sel.reduce((a, g) => a + g.items.length, 0)} sản phẩm</button></div></div>`;
+        }
+        function mpSyncRun() {
+            const sel = MP.filter(g => g.on); if (!sel.length) return; let n = 0;
+            sel.forEach(g => g.items.forEach(x => { const p = db.productsMaster.find(q => q.id === x.p.id); if (p) { p.price = g.price; n++; } }));
+            const u = getCurrentUser(); (db.activityLog = db.activityLog || []).unshift({ id: newRecId(), ts: Date.now(), time: vnNowStr(), by: u.username, byName: u.fullname || u.username, icon: '🏷️', text: `Đồng bộ giá theo hóa đơn gần nhất: ${n} sản phẩm (${sel.map(g => g.name).slice(0, 4).join(', ')}${sel.length > 4 ? '…' : ''})`, owner: 'admin', cat: 'product' });
+            saveData(); document.getElementById('mp-modal').classList.add('hidden'); render(); alert('Đã cập nhật giá ' + n + ' sản phẩm theo hóa đơn nhập gần nhất.');
+        }
         function confirmQuickImport() {
             syncQiFromDom();
             const rows = qiRows.filter(r => r.name && r.qty > 0);
@@ -4246,7 +4290,7 @@
             { const RC = qiRecon(); if (RC.target != null && RC.cur !== RC.target && !confirm(`⚠ Tổng tiền đọc được ${RC.cur.toLocaleString()} đ lệch ${Math.abs(RC.cur - RC.target).toLocaleString()} đ so với hóa đơn ${RC.target.toLocaleString()} đ.\n\nBấm Hủy để quay lại bấm "Tự động sửa theo hóa đơn", hoặc OK để vẫn nhập kho.`)) return; }
             const dups = rows.map((r, i) => ({ r, x: resolveRow(r) })).filter(o => o.x.dupName);
             if (dups.length) { alert('⚠ Có ' + dups.length + ' dòng trùng tên và khác giá nhưng chưa chọn biến thể khác:\n\n' + dups.map(o => '- ' + o.x.final + ' (hóa đơn ' + (Number(o.r.price) || 0).toLocaleString() + ' đ)').join('\n') + '\n\nHãy chọn biến thể khác ở dòng đó, hoặc đổi cách xử lý thành "cập nhật giá kho" / "giữ giá kho".'); const k = qiRows.findIndex(r => r === dups[0].r); if (k >= 0) qcGoRow(k); return; }
-            const done = [], skuWarn = []; let grand = 0, created = 0; const QB = newRecId();   // v2.0: 1 lần nhập = 1 phiếu (batch) cho kế toán
+            const done = [], skuWarn = [], mpRows = []; let grand = 0, created = 0; const QB = newRecId();   // v2.0: 1 lần nhập = 1 phiếu (batch) cho kế toán
             rows.forEach(r => {
                 rememberVariant(r.variant); rememberColor(r.color);
                 const x = resolveRow(r); let target = x.exact;
@@ -4264,7 +4308,10 @@
                 db.importHistory.unshift({ id: newRecId(), time: vnNowStr(), src: QI_FILE.kind || 'text', file: QI_FILE.name || '', productName: target.name, code: prodCode(target), qty: r.qty, price: (Number(r.price) > 0 ? Number(r.price) : (Number(target.price) || 0)), amount: r.qty * (Number(r.price) > 0 ? Number(r.price) : (target.price || 0)), username: currentUsername, batch: QB });
                 if (rc.length >= 4 && qiCodeKey(prodCode(target)) !== rc && !(target.aliasCodes || []).some(c => qiCodeKey(c) === rc)) { const ow = db.productsMaster.find(p => p !== target && qiCodeKey(prodCode(p)) === rc); if (ow) skuWarn.push(`${rc}: hóa đơn ghi cho "${target.name}" nhưng mã này đang thuộc "${ow.name}"`); }
                 done.push(`${prodCode(target)} – ${target.name} x${r.qty}`);
+                if (Number(r.price) > 0 && !(x.pc && r.pa === 'keep')) mpRows.push({ p: target, price: Number(r.price) });
             });
+            const MPL = mpPlan(mpRows); let mpN = 0; MPL.forEach(g => g.items.forEach(x => { x.p.price = g.price; mpN++; }));   // v5.5: mọi màu cùng mẫu theo giá hóa đơn
+            if (mpN) done.push(`🏷️ Cập nhật giá ${mpN} màu khác cùng mẫu: ` + MPL.map(g => g.name + ' → ' + g.price.toLocaleString() + ' đ').join('; '));
             saveData();
             document.getElementById('quick-confirm-modal').classList.add('hidden'); qiRows = [];
             alert(`Đã nhập kho ${done.length} dòng (${created} sản phẩm mới thêm vào kho, ${done.length - created} sản phẩm đã có chỉ cộng số lượng) • Tổng tiền: ${grand.toLocaleString()} đ\n` + done.join('\n') + (skuWarn.length ? '\n\n⚠ Mã SKU chưa gán được (đang thuộc sản phẩm khác) – anh kiểm tra lại:\n' + skuWarn.join('\n') : ''));
@@ -5703,7 +5750,7 @@
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
         const APP_VER = 168;
         const APP_NOTES = {
-            168: ['Nhập hàng (PDF / Excel / ảnh): sản phẩm trùng nhưng hóa đơn khác giá → mặc định DÙNG MÃ CŨ và cập nhật giá theo hóa đơn mới nhất (tồn cộng vào mã cũ, không tách mã); muốn tách mã mới phải tự chọn', 'Quét & gộp sản phẩm trùng: nhận ra mã bị tách do tăng giá; gộp xong giá = giá hóa đơn nhập gần nhất (có sao lưu để khôi phục). Hóa đơn bán cũ giữ nguyên giá'],
+            168: ['Giá theo MẪU sản phẩm: nhập hóa đơn có 1 màu tăng giá → mọi màu cùng mẫu lên giá đó (khác W / loại chân / dung lượng vẫn giữ giá riêng); nút "Đồng bộ giá theo hóa đơn gần nhất" trong Sản phẩm → Tính năng chung', 'Quét & gộp: chạm vào sản phẩm trong nhóm là tự chọn nhóm, ô chọn nhóm to và rõ hơn', 'Nhập hàng (PDF / Excel / ảnh): sản phẩm trùng nhưng hóa đơn khác giá → mặc định DÙNG MÃ CŨ và cập nhật giá theo hóa đơn mới nhất (tồn cộng vào mã cũ, không tách mã); muốn tách mã mới phải tự chọn', 'Quét & gộp sản phẩm trùng: nhận ra mã bị tách do tăng giá; gộp xong giá = giá hóa đơn nhập gần nhất (có sao lưu để khôi phục). Hóa đơn bán cũ giữ nguyên giá'],
             167: ['Kho: gộp các nút kiểm kho thành 1 nút "Kiểm kho & chốt tồn" (Kiểm tra tồn với kế toán · Phiếu kiểm kho A4 · Chốt tổng tồn · lịch sử chốt) – bỏ thanh Chốt tồn trùng', 'Báo cáo: hàng tiêu đề cột Sản phẩm | Tồn đầu | Nhập | Đã bán | Trả kho | Tồn cuối | K.tra đi theo khi kéo màn hình xuống', 'Kiểm tra tồn với kế toán: nút Gộp sản phẩm – gom các tên giống nhau dễ nhầm vào từng ô; bấm chọn lần lượt, sản phẩm bấm cuối là sản phẩm giữ lại → bấm Gộp', 'Kiểm tra tồn với kế toán (bổ sung): thanh lọc – tìm tên/mã, Chỉ lệch / Tất cả, Gộp theo mẫu (bỏ màu, biến thể W / chân vẫn tách riêng); nút Gộp vào… để gộp tay dòng file / dòng app vào sản phẩm khác (chỉ để so sánh, app nhớ cho lần sau, có Bỏ gộp); đọc tên bỏ chữ VT như lúc đọc đơn; ẩn mã tồn 0 app chưa có', 'Kiểm tra tồn với kế toán: tải file tồn kế toán gửi (.xls xuất từ Sapo, .xlsx, .csv, PDF có chữ) → so từng mã SKU: Kế toán | App | Lệch, lọc mã lệch, gợi ý nhặt nhầm, mã Sapo app chưa có; xuất Excel / gửi kế toán; lưu lịch sử kiểm tra. KHÔNG thay đổi tồn kho app'],
             166: ['Điểm bán: nút 🛍 Bán lẻ (cạnh Tên A–Z) – bán cho khách lẻ không cần tạo điểm bán: nhập tên người mua (bắt buộc), SĐT / địa chỉ (không bắt buộc), gợi ý khách cũ; chọn mọi sản phẩm còn trong kho, sửa giá từng dòng; trừ tồn như đơn thường; bill ghi "Khách lẻ"', 'Nút Lịch sử khách lẻ: xem từng người đã mua bao nhiêu đơn, bấm xem lại bill'],
             165: ['Lịch sử nộp tiền công ty: chọn khoảng ngày (Hôm nay / Tuần này / Tháng này / Tháng trước / tự chọn), tính theo ngày đặt đơn; ô Tổng đơn · Chuyển khoản · Tiền mặt (đã nộp / chưa nộp); nút Xuất ảnh JPG cả bảng báo cáo để gửi Zalo'],
@@ -10416,7 +10463,7 @@
         }
         function dupClose() { const m = document.getElementById('dup-modal'); if (m) m.classList.add('hidden'); }
         function dupSelAll(level, on) { dupState.forEach(g => { if (!level || g.level === level) g.on = on; }); dupRender(); }
-        function dupToggleInc(i, id, on) { const g = dupState[i], k = String(id); g.inc = g.inc.filter(x => x !== k); if (on) g.inc.push(k); dupRender(); }
+        function dupToggleInc(i, id, on) { const g = dupState[i], k = String(id); g.inc = g.inc.filter(x => x !== k); if (on) g.inc.push(k); g.on = g.inc.some(x => x !== String(g.keep)); dupRender(); }   // v5.5: chạm vào sản phẩm trong nhóm là tự chọn nhóm
         function dupRender() {
             const m = document.getElementById('dup-modal'); if (!m) return;
             const ren = dupRenameList(), sure = dupState.filter(g => g.level === 'sure').length, nr = dupState.length - sure;
@@ -10425,7 +10472,7 @@
                 const ps = g.ids.map(id => db.productsMaster.find(p => String(p.id) === String(id))).filter(Boolean), diff = new Set(ps.filter(p => g.inc.includes(String(p.id))).map(p => Number(p.price) || 0)).size > 1;
                 const tot = ps.filter(p => g.inc.includes(String(p.id))).reduce((a, p) => a + dupStock(p), 0);
                 return `<div class="p-3 rounded-2xl border ${g.on ? 'border-emerald-500/60' : 'border-theme-border'} bg-theme-input/40 space-y-1.5">
-                    <label class="flex items-center gap-2 font-bold"><input type="checkbox" ${g.on ? 'checked' : ''} onchange="dupState[${i}].on=this.checked;dupRender()" class="w-4 h-4 accent-emerald-500"> Nhóm ${i + 1}
+                    <label class="flex items-center gap-2 font-bold"><input type="checkbox" ${g.on ? 'checked' : ''} onchange="dupState[${i}].on=this.checked;dupRender()" class="w-6 h-6 accent-emerald-500"> ${g.on ? '<span class="text-emerald-500">Gộp nhóm ' + (i + 1) + '</span>' : 'Tick để gộp nhóm ' + (i + 1)}
                         <span class="px-1.5 py-0.5 rounded text-[10px] ${g.level === 'sure' ? 'bg-emerald-500/20 text-emerald-500' : 'bg-amber-500/20 text-amber-500'}">${g.level === 'sure' ? 'Chắc chắn trùng' : 'Gần giống – xem kỹ'}</span></label>
                     <div class="opacity-70">Lý do: ${escHtml(g.why)} • Sau gộp tồn: <b>${tot}</b> cái</div>
                     ${ps.map(p => { const inf = g.info[p.id] || {}, keep = String(g.keep) === String(p.id), inc = g.inc.includes(String(p.id)) || keep;
@@ -10448,7 +10495,7 @@
         }
         function dupRun() {
             const groups = dupState.filter(g => g.on), doRen = document.getElementById('dup-ren') && document.getElementById('dup-ren').checked;
-            if (!groups.length && !(doRen && dupRenameList().length)) { alert('Chưa chọn nhóm nào để gộp.'); return; }
+            if (!groups.length && !(doRen && dupRenameList().length)) { alert('Chưa chọn nhóm nào để gộp.\n\nHãy tick vào ô vuông "Nhóm …" ở đầu nhóm muốn gộp (ô bên trái chữ Nhóm), rồi bấm Thực hiện gộp.'); return; }
             const near = groups.filter(g => g.level === 'near').length;
             if (!confirm('Gộp ' + groups.length + ' nhóm' + (doRen ? ' và chuẩn hóa tên cũ' : '') + (near ? '\n(có ' + near + ' nhóm "gần giống" – hãy chắc là đúng cùng sản phẩm)' : '') + '?\n\nHệ thống sẽ tự sao lưu trước. Có thể khôi phục lại.')) return;
             let bkNote = '';
