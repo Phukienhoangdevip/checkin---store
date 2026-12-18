@@ -3549,7 +3549,7 @@
             const sibs = matched ? db.productsMaster.filter(p => qiEntry(p).key === be.key) : [];
             if (exact && rp > 0 && exact.price > 0 && rp !== Number(exact.price)) {
                 pc = { type: 'T1', existing: exact, sibs };
-                if ((r.pa || 'new') === 'new') { dupName = db.productsMaster.some(p => p.name === final); exact = null; finalName = final; }
+                if ((r.pa || 'upd') === 'new') { dupName = db.productsMaster.some(p => p.name === final); exact = null; finalName = final; }   // v5.5: mặc định dùng mã cũ + cập nhật giá theo hóa đơn
             } else if (!exact && matched && !vmis && rp > 0 && matched.price > 0 && rp !== Number(matched.price)) pc = { type: 'T2', existing: matched, sibs };
             return { matched, cat, variant, final: finalName, exact, score: bs, ent: be, vmis, pc, dupName, vat };
         }
@@ -4037,10 +4037,10 @@
             card.querySelector('[data-wrap="variant"]').classList.toggle('hidden', !isCableCat(x.cat));
             { const w = card.querySelector('[data-wrap="pa"]'), sel = w.querySelector('select'), note = w.querySelector('[data-pa-note]');
               if (x.pc && x.pc.type === 'T1') {
-                  const e = x.pc.existing, cur = r.pa || (x.byCode ? 'upd' : 'new'); r.pa = cur;
+                  const e = x.pc.existing, cur = r.pa || 'upd'; r.pa = cur;
                   const sib = (x.pc.sibs || []).filter(p => p !== e).slice(0, 4).map(p => `${p.name}: ${Number(p.price).toLocaleString()} đ`).join(' • ');
                   note.innerHTML = `⚠ Trùng tên "${escHtml(e.name)}" nhưng KHÁC GIÁ: hóa đơn ${(Number(r.price) || 0).toLocaleString()} đ ≠ kho ${Number(e.price).toLocaleString()} đ.` + (sib ? `<br><span class="opacity-80 font-normal">Cùng tên trong kho: ${escHtml(sib)}</span>` : '') + (x.dupName ? '<br><span class="font-bold">Chọn biến thể khác ở ô phía trên để phân biệt với sản phẩm đã có.</span>' : '');
-                  const opts = (x.byCode ? [] : [['new', 'Lưu thêm biến thể mới vào kho (giá theo hóa đơn)']]).concat([['upd', 'Dùng sản phẩm có sẵn và cập nhật giá kho theo hóa đơn'], ['keep', 'Dùng sản phẩm có sẵn, giữ giá kho']]);
+                  const opts = [['upd', 'Dùng mã cũ, cập nhật giá theo hóa đơn mới nhất (mặc định)'], ['keep', 'Dùng mã cũ, giữ giá kho']].concat(x.byCode ? [] : [['new', 'Tách thành mã mới (biến thể khác, giá theo hóa đơn)']]);
                   sel.innerHTML = opts.map(o => `<option value="${o[0]}" ${o[0] === cur ? 'selected' : ''}>${o[1]}</option>`).join('');
                   w.classList.remove('hidden');
               } else w.classList.add('hidden'); }
@@ -4053,7 +4053,7 @@
             document.getElementById('qc-summary').innerHTML = `${n} dòng • ${q} cái • <span class="text-amber-500">${nNew} mới</span> • ${n - nNew} đã có trong kho<br><span class="text-emerald-400 text-sm">Tổng tiền: ${moneyAll.toLocaleString()} đ</span>`;
             { const rep = [];
               qiRows.forEach((r, i) => { if (!(r.name && r.qty > 0)) return; const x = resolveRow(r); if (!x.pc) return; const e = x.pc.existing;
-                  rep.push(`<div class="cursor-pointer underline-offset-2 hover:underline" onclick="qcGoRow(${i})">• Dòng ${i + 1}: <b>${escHtml(e.name)}</b> — hóa đơn <b>${(Number(r.price) || 0).toLocaleString()} đ</b> ≠ kho ${Number(e.price).toLocaleString()} đ → ${x.pc.type === 'T1' ? (r.pa === 'upd' ? 'cập nhật giá kho theo hóa đơn' : r.pa === 'keep' ? 'giữ giá kho' : (x.dupName ? '<span class="text-rose-400 font-bold">CHỌN BIẾN THỂ KHÁC</span>' : 'lưu thêm biến thể mới')) : 'tạo sản phẩm mới theo giá hóa đơn'}</div>`); });
+                  rep.push(`<div class="cursor-pointer underline-offset-2 hover:underline" onclick="qcGoRow(${i})">• Dòng ${i + 1}: <b>${escHtml(e.name)}</b> — hóa đơn <b>${(Number(r.price) || 0).toLocaleString()} đ</b> ≠ kho ${Number(e.price).toLocaleString()} đ → ${x.pc.type === 'T1' ? ((r.pa || 'upd') === 'upd' ? 'cập nhật giá kho theo hóa đơn' : r.pa === 'keep' ? 'giữ giá kho' : (x.dupName ? '<span class="text-rose-400 font-bold">CHỌN BIẾN THỂ KHÁC</span>' : 'lưu thêm biến thể mới')) : 'tạo sản phẩm mới theo giá hóa đơn'}</div>`); });
               const el = document.getElementById('qc-report');
               if (rep.length) { el.className = 'mx-4 mt-3 p-3 rounded-xl text-xs border border-rose-500/50 bg-rose-500/10 space-y-1'; el.innerHTML = `<div class="font-bold text-rose-400">⚠ ${rep.length} sản phẩm trùng tên nhưng khác giá (ưu tiên giá trên hóa đơn) — bấm vào dòng để xem và chọn lại biến thể:</div>` + rep.join(''); }
               else el.className = 'hidden'; }
@@ -4256,7 +4256,7 @@
                     target = { id: newProductId(), code: codeOk ? rc : newProductCode(), category: x.cat, name: x.final, price: mp, img: x.matched ? x.matched.img : '', color: r.color || '' };
                     db.productsMaster.push(target); created++;
                     if (!db.categories.includes(x.cat)) db.categories.push(x.cat);
-                } else { if ((!(target.price > 0) || r.updPrice || (x.pc && r.pa === 'upd')) && Number(r.price) > 0) target.price = Number(r.price); if (codeOk && !x.byCode && !x.pc) target.code = rc; }
+                } else { if ((!(target.price > 0) || r.updPrice || (x.pc && (r.pa || 'upd') === 'upd')) && Number(r.price) > 0) target.price = Number(r.price); if (codeOk && !x.byCode && !x.pc) target.code = rc; }
                 if (x.vat) target.vat = true;
                 grand += r.qty * (Number(r.price) > 0 ? Number(r.price) : (target.price || 0));
                 const w = db.warehouse.find(z => String(z.productId) === String(target.id));
@@ -5701,8 +5701,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 167;
+        const APP_VER = 168;
         const APP_NOTES = {
+            168: ['Nhập hàng (PDF / Excel / ảnh): sản phẩm trùng nhưng hóa đơn khác giá → mặc định DÙNG MÃ CŨ và cập nhật giá theo hóa đơn mới nhất (tồn cộng vào mã cũ, không tách mã); muốn tách mã mới phải tự chọn', 'Quét & gộp sản phẩm trùng: nhận ra mã bị tách do tăng giá; gộp xong giá = giá hóa đơn nhập gần nhất (có sao lưu để khôi phục). Hóa đơn bán cũ giữ nguyên giá'],
             167: ['Kho: gộp các nút kiểm kho thành 1 nút "Kiểm kho & chốt tồn" (Kiểm tra tồn với kế toán · Phiếu kiểm kho A4 · Chốt tổng tồn · lịch sử chốt) – bỏ thanh Chốt tồn trùng', 'Báo cáo: hàng tiêu đề cột Sản phẩm | Tồn đầu | Nhập | Đã bán | Trả kho | Tồn cuối | K.tra đi theo khi kéo màn hình xuống', 'Kiểm tra tồn với kế toán: nút Gộp sản phẩm – gom các tên giống nhau dễ nhầm vào từng ô; bấm chọn lần lượt, sản phẩm bấm cuối là sản phẩm giữ lại → bấm Gộp', 'Kiểm tra tồn với kế toán (bổ sung): thanh lọc – tìm tên/mã, Chỉ lệch / Tất cả, Gộp theo mẫu (bỏ màu, biến thể W / chân vẫn tách riêng); nút Gộp vào… để gộp tay dòng file / dòng app vào sản phẩm khác (chỉ để so sánh, app nhớ cho lần sau, có Bỏ gộp); đọc tên bỏ chữ VT như lúc đọc đơn; ẩn mã tồn 0 app chưa có', 'Kiểm tra tồn với kế toán: tải file tồn kế toán gửi (.xls xuất từ Sapo, .xlsx, .csv, PDF có chữ) → so từng mã SKU: Kế toán | App | Lệch, lọc mã lệch, gợi ý nhặt nhầm, mã Sapo app chưa có; xuất Excel / gửi kế toán; lưu lịch sử kiểm tra. KHÔNG thay đổi tồn kho app'],
             166: ['Điểm bán: nút 🛍 Bán lẻ (cạnh Tên A–Z) – bán cho khách lẻ không cần tạo điểm bán: nhập tên người mua (bắt buộc), SĐT / địa chỉ (không bắt buộc), gợi ý khách cũ; chọn mọi sản phẩm còn trong kho, sửa giá từng dòng; trừ tồn như đơn thường; bill ghi "Khách lẻ"', 'Nút Lịch sử khách lẻ: xem từng người đã mua bao nhiêu đơn, bấm xem lại bill'],
             165: ['Lịch sử nộp tiền công ty: chọn khoảng ngày (Hôm nay / Tuần này / Tháng này / Tháng trước / tự chọn), tính theo ngày đặt đơn; ô Tổng đơn · Chuyển khoản · Tiền mặt (đã nộp / chưa nộp); nút Xuất ảnh JPG cả bảng báo cáo để gửi Zalo'],
@@ -10155,11 +10156,18 @@
                 if (arr.some(p => qiHasVT(p.name))) whys.push('có chữ (VT) trong tên');
                 if (arr.some(p => qiFixTypo(p.name) !== p.name)) whys.push('sai chính tả "Tyce"');
                 const ws = arr.map(p => qiEntry(p).watt || ''); if (new Set(ws).size > 1) whys.push('chỗ ghi W chỗ không');
+                if (new Set(arr.map(p => Number(p.price) || 0)).size > 1) whys.push('khác giá – có thể bị tách mã do tăng giá');
                 let level = nearRoots.has(root) ? 'near' : 'sure';
                 let why = level === 'near' ? ([...near.entries()].find(([k]) => find(k) === root) || [0, 'tên gần giống'])[1] : (whys.join(', ') || 'cùng sản phẩm, khác cách ghi tên');
                 out.push({ prods: arr, level, why });
             });
             return out.sort((a, b) => (a.level === b.level ? 0 : a.level === 'sure' ? -1 : 1) || b.prods.length - a.prods.length);
+        }
+        // v5.5: giá hóa đơn nhập gần nhất trong nhóm (dùng làm giá sau khi gộp mã bị tách do tăng giá)
+        function dupLatestPrice(ps) {
+            const names = new Set(), codes = new Set(); ps.forEach(p => { names.add(p.name); (p.aliases || []).forEach(a => names.add(a)); if (p.code) codes.add(qiCodeKey(p.code)); });
+            let best = null; allImports().forEach(i => { const pr = Number(i.price) || 0; if (!(pr > 0)) return; if (!(names.has(i.productName) || (i.code && codes.has(qiCodeKey(i.code))))) return; const t = recTs(i); if (!best || t > best.ts) best = { price: pr, time: i.time, ts: t }; });
+            return best;
         }
         function dupInfo(p, imps, sales) {
             const nm = p.name; const im = imps.filter(i => i.productName === nm); const sl = sales.reduce((a, h) => a + (String(h.note || '').includes(nm) ? 1 : 0), 0);
@@ -10424,7 +10432,7 @@
                         return `<div class="flex items-start gap-2 ${inc ? '' : 'opacity-40'}"><input type="radio" name="dk${i}" ${keep ? 'checked' : ''} onchange="dupState[${i}].keep='${p.id}';dupToggleInc(${i},'${p.id}',true)" class="mt-0.5 accent-emerald-500" title="Giữ lại sản phẩm này">
                             <span class="flex-1">${escHtml(p.name)}${p.vat ? ' [VAT]' : ''}<br><span class="opacity-70">Mã ${escHtml(String(prodCode(p)))} • Tồn ${dupStock(p)} • ${Number(p.price || 0).toLocaleString()} đ • nhập ${inf.imports || 0} lần • ${inf.sales || 0} đơn${inf.lastImp ? ' • nhập gần nhất ' + escHtml(inf.lastImp) : ''}</span></span>
                             ${keep ? '<span class="text-[10px] font-bold text-emerald-500 whitespace-nowrap">GIỮ LẠI</span>' : `<label class="text-[10px] whitespace-nowrap"><input type="checkbox" ${inc ? 'checked' : ''} onchange="dupToggleInc(${i},'${p.id}',this.checked)" class="accent-emerald-500"> gộp</label>`}</div>`; }).join('')}
-                    ${diff ? '<div class="text-amber-500 font-semibold">⚠ Khác giá bán – giá của sản phẩm GIỮ LẠI sẽ được dùng.</div>' : ''}
+                    ${diff ? (() => { const L = dupLatestPrice(ps.filter(p => g.inc.includes(String(p.id)) || String(g.keep) === String(p.id))), kp = ps.find(p => String(p.id) === String(g.keep)); return L ? `<div class="text-amber-500 font-semibold">⚠ Khác giá – sau gộp dùng <b>giá hóa đơn nhập gần nhất: ${L.price.toLocaleString()} đ</b> (${escHtml(L.time)})${kp && Number(kp.price) !== L.price ? ` • giá mã giữ lại ${Number(kp.price || 0).toLocaleString()} → ${L.price.toLocaleString()} đ` : ''}</div>` : '<div class="text-amber-500 font-semibold">⚠ Khác giá bán – chưa thấy lịch sử nhập, giữ giá của sản phẩm GIỮ LẠI.</div>'; })() : ''}
                 </div>`;
             };
             m.innerHTML = `<div class="bg-theme-card border border-theme-border rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92vh] flex flex-col">
@@ -10449,6 +10457,8 @@
             let merged = 0, moved = 0;
             groups.forEach(g => {
                 const keep = db.productsMaster.find(p => String(p.id) === String(g.keep)); if (!keep) return;
+                const gPs = g.ids.map(id => db.productsMaster.find(p => String(p.id) === String(id))).filter(p => p && (g.inc.includes(String(p.id)) || p === keep));
+                const LP = new Set(gPs.map(p => Number(p.price) || 0)).size > 1 ? dupLatestPrice(gPs) : null;   // v5.5
                 g.ids.filter(id => String(id) !== String(keep.id) && g.inc.includes(String(id))).forEach(id => {
                     const o = db.productsMaster.find(p => String(p.id) === String(id)); if (!o) return;
                     const q = dupStock(o); moved += q;
@@ -10465,6 +10475,7 @@
                     if (o.vat || qiHasVT(o.name)) keep.vat = true;
                     db.productsMaster = db.productsMaster.filter(p => String(p.id) !== String(o.id)); merged++;
                 });
+                if (LP && LP.price > 0) keep.price = LP.price;   // v5.5: giá theo hóa đơn nhập gần nhất
             });
             let ren = 0;
             if (doRen) dupRenameList().forEach(p => { const n = dupFixName(p.name); if (qiHasVT(p.name)) p.vat = true; if (n !== p.name && !db.productsMaster.some(x => x !== p && x.name === n)) { p.aliases = [...new Set([...(p.aliases || []), p.name])]; p.name = n; ren++; } });
