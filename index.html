@@ -262,6 +262,7 @@
                     <input type="file" id="store-file-input" accept="image/*" class="hidden" onchange="handleStoreFile(this)">
                     <button type="button" onclick="document.getElementById('store-file-input').click()" class="w-full py-3 bg-theme-input hover:opacity-80 font-bold rounded-xl text-xs transition border border-theme-border"><i class="fa-solid fa-images mr-1 text-blue-400"></i> Tải ảnh từ thư viện</button>
                 </div>
+                <label class="flex items-center gap-3 p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 cursor-pointer select-none"><input type="checkbox" id="s-visited" checked class="w-5 h-5 accent-emerald-500 shrink-0"><span class="text-sm font-bold text-emerald-500">✅ Đã ghé thăm<span class="block text-[11px] font-normal opacity-80 text-theme-text">Bỏ tích = chỉ tạo điểm, tiệm vẫn tính là chưa ghé</span></span></label>
                 <button type="button" onclick="handleSaleAddStore()" class="w-full py-4 mt-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition shadow-lg">Lưu Khách Hàng Mới</button>
             </div>
         </div>
@@ -5768,8 +5769,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 170;
+        const APP_VER = 171;
         const APP_NOTES = {
+            171: ['Thêm điểm bán bằng GPS: ô tích "✅ Đã ghé thăm" (mặc định có tích). Bỏ tích = chỉ tạo điểm, tiệm vẫn tính là chưa ghé (không cộng lượt ghé trên bản đồ, lộ trình, báo cáo)'],
             170: ['Mã SP trong hóa đơn = mã SKU chính: sản phẩm mới lấy đúng mã hóa đơn (không tự cấp); trùng mã trong kho = đúng sản phẩm đó; sản phẩm đã có mà còn mã tự cấp SP… sẽ được đổi sang mã hóa đơn (mã cũ giữ làm mã phụ)'],
             169: ['Nhập hàng bằng PDF: sửa lỗi đọc nhầm số lượng thành giá (hóa đơn có ký hiệu ₫, cột Chiết khấu %, Mã SP toàn số như 0089, tên SP bị xuống dòng); tự đọc Tổng tiền có ₫; không lấy dòng ghi chú dưới bảng làm tên SP'],
             168: ['Giá theo MẪU sản phẩm: nhập hóa đơn có 1 màu tăng giá → mọi màu cùng mẫu lên giá đó (khác W / loại chân / dung lượng vẫn giữ giá riêng); nút "Đồng bộ giá theo hóa đơn gần nhất" trong Sản phẩm → Tính năng chung', 'Quét & gộp: chạm vào sản phẩm trong nhóm là tự chọn nhóm, ô chọn nhóm to và rõ hơn', 'Nhập hàng (PDF / Excel / ảnh): sản phẩm trùng nhưng hóa đơn khác giá → mặc định DÙNG MÃ CŨ và cập nhật giá theo hóa đơn mới nhất (tồn cộng vào mã cũ, không tách mã); muốn tách mã mới phải tự chọn', 'Quét & gộp sản phẩm trùng: nhận ra mã bị tách do tăng giá; gộp xong giá = giá hóa đơn nhập gần nhất (có sao lưu để khôi phục). Hóa đơn bán cũ giữ nguyên giá'],
@@ -11045,7 +11047,7 @@
             const u = trkUserSel(), since = trkSinceTs(), out = [], mine = h => !h.closed && (u === 'all' || h.username === u);
             for (let t = new Date(new Date(since).toDateString()).getTime(); t <= Date.now(); t += 864e5) {
                 const d = dKeyTs(t), ck = allCheckins().filter(h => mine(h) && dayKeyOf(h.time) === d && recTs(h) >= since), ids = new Set(ck.map(h => h.storeId != null ? String(h.storeId) : '').filter(Boolean));
-                (db.stores || []).forEach(s => { const id = Number(s.id); if (id > 1.5e12 && id >= since && dKeyTs(id) === d && (u === 'all' || !s.createdBy || s.createdBy === u)) ids.add(String(s.id)); });
+                (db.stores || []).forEach(s => { const id = Number(s.id); if (!s.noVisit && id > 1.5e12 && id >= since && dKeyTs(id) === d && (u === 'all' || !s.createdBy || s.createdBy === u)) ids.add(String(s.id)); });
                 if (!ids.size) continue;
                 const sales = allSales().filter(h => dayKeyOf(h.time) === d && (u === 'all' || h.username === u)), pts = trkPoints(d, u).filter(p => p.ts >= since);
                 out.push({ d, n: ids.size, name: vpName([...ids]), km: pts.length > 1 ? trkLineKm(pts) : 0, orders: sales.length, net: sales.reduce((a, h) => a + saleNet(h), 0) });
@@ -11572,7 +11574,7 @@
         function openSaleAddModal() {
             document.getElementById('sale-add-store-modal').classList.remove('hidden');
             ['s-shop','s-owner','s-phone','s-phone2','s-zalo','s-address','s-city','s-district','s-ward'].forEach(i=>document.getElementById(i).value=''); zaloToggle('s', false); document.getElementById('s-area-note').innerText = '';
-            gpsCaptured = false;
+            gpsCaptured = false; { const cb = document.getElementById('s-visited'); if (cb) cb.checked = true; }
             resetChips('s');
             newStoreLat = currentLivePos.lat;
             newStoreLng = currentLivePos.lng;
@@ -11692,6 +11694,7 @@
                 visitTimeStr: '',
                 createdBy: (getCurrentUser() || {}).username || ''
             });
+            { const cb = document.getElementById('s-visited'); if (cb && !cb.checked) db.stores[0].noVisit = true; }   // v5.8: bỏ tích "Đã ghé thăm" = chỉ tạo điểm
             saveData(); 
             Object.assign(db.stores[0], getChipValues('s')); saveData(); alert('Lưu Khách Hàng Thành Công!'); 
             closeSaleAddModal(); 
@@ -12911,7 +12914,7 @@
         const isTodayTime = t => typeof t === 'string' && dayKeyOf(t) === todayVN();
         const moneyOf = txt => { const m = (txt || '').match(/Tổng:\s*([\d.,]+)\s*đ/); return m ? (parseInt(m[1].replace(/[.,]/g, '')) || 0) : 0; };
         const addedToday = s => !isNaN(Number(s.id)) && new Date(Number(s.id)).toDateString() === new Date().toDateString();
-        const visitedToday = s => (s.visited && s.lastVisitDate === new Date().toDateString()) || addedToday(s);   // Bản 117: tiệm tạo mới hôm nay = đã ghé
+        const visitedToday = s => (s.visited && s.lastVisitDate === new Date().toDateString()) || (addedToday(s) && !s.noVisit);   // Bản 117: tiệm tạo mới hôm nay = đã ghé
 
         let leafMap = null, mapLayer = null, mapMeMarker = null;
         let mapState = { sel: null, order: [], legs: [], total: 0, round: false, start: 'me', road: null, roadLoading: false, name: '', view: null, key: '', drive: false, chang: 0, chRoad: {} };
@@ -13373,7 +13376,7 @@
         function trkVisitedSince(un) {   // un: username, 'all' = mọi nhân viên (từ lần Đặt lại của người đang dùng)
             const u = un && un !== 'all' ? { username: un } : (un === 'all' ? null : getCurrentUser()), since = trkSinceTs(u ? u.username : undefined), set = new Map();
             allCheckins().forEach(h => { if (h.closed || (u && h.username !== u.username)) return; const t = recTs(h); if (t >= since && h.storeId != null) { const k = String(h.storeId); if (!set.has(k) || set.get(k) < t) set.set(k, t); } });
-            (db.stores || []).forEach(s => { const id = Number(s.id); if (id >= since && id > 1.5e12 && (!u || s.createdBy === u.username)) set.set(String(s.id), id); });
+            (db.stores || []).forEach(s => { const id = Number(s.id); if (!s.noVisit && id >= since && id > 1.5e12 && (!u || s.createdBy === u.username)) set.set(String(s.id), id); });
             return set;
         }
         function trkDrawInto(layer) {
