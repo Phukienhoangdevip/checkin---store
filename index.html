@@ -3486,9 +3486,9 @@
         }
         function resolveRow(r) {
             let byCode = r.code ? qiFindByCode(r.code) : null;
-            if (!byCode && r.skuIn && r.name) {   // Bản 80: mã SKU trong file – chỉ dùng khi tên cũng giống sản phẩm mang mã đó
-                const bc = qiFindByCode(r.skuIn);
-                if (bc) { const e = qiEntry(bc), nm = baseProductName(String(r.name).trim()), sc = Math.max(qiScore(qiSig(qiCleanName(nm).base), e.sigBase), qiScore(qiSig(nm), e.sigFull)); if (sc >= 0.6) byCode = bc; }
+            if (!byCode && r.skuIn) {   // v5.6: mã SP (SKU) trong hóa đơn là mã chính – trùng mã SKU thật trong kho = đúng sản phẩm đó (không cần tên giống)
+                const k = qiCodeKey(r.skuIn);
+                if (k && k.length >= 4) byCode = db.productsMaster.find(p => p.code && qiCodeKey(p.code) === k) || db.productsMaster.find(p => (p.aliasCodes || []).some(c => qiCodeKey(c) === k)) || null;
             }
             if (byCode) {
                 const pn = parseProductName(byCode); let conflict = '';
@@ -4042,7 +4042,8 @@
             else if (x.matched && x.vmis) { st.className = 'text-[11px] font-semibold text-blue-400'; st.innerText = `➕ Tạo mới: ${x.final} • biến thể "${x.variant}" chưa có trong kho (kho chỉ có: ${x.ent && x.ent.variant ? x.ent.variant : 'không biến thể'}) → dùng giá hóa đơn ${(Number(r.price) || 0).toLocaleString()} đ`; }
             else if (x.matched) { st.className = 'text-[11px] font-semibold text-blue-400'; st.innerText = `➕ Tạo mới: ${x.final} • ${x.matched.price > 0 ? 'giá ' + Number(x.matched.price).toLocaleString() + ' đ (theo ' + x.matched.name + ')' : 'chưa có giá → dùng đơn giá hóa đơn'}`; }
             else if (x.strictNew) { st.className = 'text-[11px] font-semibold text-amber-500'; st.innerText = `🆕 Mã ${r.code} chưa có trong kho → thêm sản phẩm mới: ${x.final} • nhóm "${x.cat}"${db.categories.includes(x.cat) ? '' : ' (tạo nhóm mới)'}`; }
-            else { st.className = 'text-[11px] font-semibold text-amber-500'; st.innerText = `🆕 Sản phẩm mới: ${x.final} • nhóm "${x.cat}"${db.categories.includes(x.cat) ? '' : ' (tạo nhóm mới)'} • mã tự cấp`; }
+            else { const sk = qiFixCode(r.skuIn || ''); st.className = 'text-[11px] font-semibold text-amber-500'; st.innerText = `🆕 Sản phẩm mới: ${x.final} • nhóm "${x.cat}"${db.categories.includes(x.cat) ? '' : ' (tạo nhóm mới)'} • ${sk.length >= 4 ? 'mã SP ' + sk + ' (theo hóa đơn)' : 'mã tự cấp'}`; }
+            { const sk = qiFixCode(r.skuIn || ''); if (sk.length >= 4 && !x.byCode && (x.exact || x.matched) && !/mã SP /.test(st.innerText)) st.innerText += x.exact && x.exact.code && !/^SP\d+$/.test(x.exact.code) && qiCodeKey(x.exact.code) !== sk ? ` • mã kho ${x.exact.code} ≠ mã hóa đơn ${sk}` : ` • mã SP ${sk} (theo hóa đơn)`; }
             const base = x.exact || x.matched;
             card.querySelector('[data-wrap="price"]').classList.toggle('hidden', !!(base && base.price > 0) && !card.dataset.pw);
             const inf = card.querySelector('[data-info]');
@@ -4317,7 +4318,7 @@
                     target = { id: newProductId(), code: codeOk ? rc : newProductCode(), category: x.cat, name: x.final, price: mp, img: x.matched ? x.matched.img : '', color: r.color || '' };
                     db.productsMaster.push(target); created++;
                     if (!db.categories.includes(x.cat)) db.categories.push(x.cat);
-                } else { if ((!(target.price > 0) || r.updPrice || (x.pc && (r.pa || 'upd') === 'upd')) && Number(r.price) > 0) target.price = Number(r.price); if (codeOk && !x.byCode && !x.pc) target.code = rc; }
+                } else { if ((!(target.price > 0) || r.updPrice || (x.pc && (r.pa || 'upd') === 'upd')) && Number(r.price) > 0) target.price = Number(r.price); if (codeOk && !x.byCode) { if (!target.code || /^SP\d+$/.test(target.code)) { if (target.code) target.aliasCodes = Array.from(new Set([...(target.aliasCodes || []), target.code])); target.code = rc; } else target.aliasCodes = Array.from(new Set([...(target.aliasCodes || []), rc])); } }   // v5.6: SP chưa có mã SKU -> gán mã hóa đơn (mã tự cấp cũ giữ làm mã phụ); đã có mã SKU khác -> thêm mã hóa đơn làm mã phụ
                 if (x.vat) target.vat = true;
                 grand += r.qty * (Number(r.price) > 0 ? Number(r.price) : (target.price || 0));
                 const w = db.warehouse.find(z => String(z.productId) === String(target.id));
@@ -5767,8 +5768,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 169;
+        const APP_VER = 170;
         const APP_NOTES = {
+            170: ['Mã SP trong hóa đơn = mã SKU chính: sản phẩm mới lấy đúng mã hóa đơn (không tự cấp); trùng mã trong kho = đúng sản phẩm đó; sản phẩm đã có mà còn mã tự cấp SP… sẽ được đổi sang mã hóa đơn (mã cũ giữ làm mã phụ)'],
             169: ['Nhập hàng bằng PDF: sửa lỗi đọc nhầm số lượng thành giá (hóa đơn có ký hiệu ₫, cột Chiết khấu %, Mã SP toàn số như 0089, tên SP bị xuống dòng); tự đọc Tổng tiền có ₫; không lấy dòng ghi chú dưới bảng làm tên SP'],
             168: ['Giá theo MẪU sản phẩm: nhập hóa đơn có 1 màu tăng giá → mọi màu cùng mẫu lên giá đó (khác W / loại chân / dung lượng vẫn giữ giá riêng); nút "Đồng bộ giá theo hóa đơn gần nhất" trong Sản phẩm → Tính năng chung', 'Quét & gộp: chạm vào sản phẩm trong nhóm là tự chọn nhóm, ô chọn nhóm to và rõ hơn', 'Nhập hàng (PDF / Excel / ảnh): sản phẩm trùng nhưng hóa đơn khác giá → mặc định DÙNG MÃ CŨ và cập nhật giá theo hóa đơn mới nhất (tồn cộng vào mã cũ, không tách mã); muốn tách mã mới phải tự chọn', 'Quét & gộp sản phẩm trùng: nhận ra mã bị tách do tăng giá; gộp xong giá = giá hóa đơn nhập gần nhất (có sao lưu để khôi phục). Hóa đơn bán cũ giữ nguyên giá'],
             167: ['Kho: gộp các nút kiểm kho thành 1 nút "Kiểm kho & chốt tồn" (Kiểm tra tồn với kế toán · Phiếu kiểm kho A4 · Chốt tổng tồn · lịch sử chốt) – bỏ thanh Chốt tồn trùng', 'Báo cáo: hàng tiêu đề cột Sản phẩm | Tồn đầu | Nhập | Đã bán | Trả kho | Tồn cuối | K.tra đi theo khi kéo màn hình xuống', 'Kiểm tra tồn với kế toán: nút Gộp sản phẩm – gom các tên giống nhau dễ nhầm vào từng ô; bấm chọn lần lượt, sản phẩm bấm cuối là sản phẩm giữ lại → bấm Gộp', 'Kiểm tra tồn với kế toán (bổ sung): thanh lọc – tìm tên/mã, Chỉ lệch / Tất cả, Gộp theo mẫu (bỏ màu, biến thể W / chân vẫn tách riêng); nút Gộp vào… để gộp tay dòng file / dòng app vào sản phẩm khác (chỉ để so sánh, app nhớ cho lần sau, có Bỏ gộp); đọc tên bỏ chữ VT như lúc đọc đơn; ẩn mã tồn 0 app chưa có', 'Kiểm tra tồn với kế toán: tải file tồn kế toán gửi (.xls xuất từ Sapo, .xlsx, .csv, PDF có chữ) → so từng mã SKU: Kế toán | App | Lệch, lọc mã lệch, gợi ý nhặt nhầm, mã Sapo app chưa có; xuất Excel / gửi kế toán; lưu lịch sử kiểm tra. KHÔNG thay đổi tồn kho app'],
