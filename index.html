@@ -3697,8 +3697,12 @@
         function qiRecordToRow(cells) {
             let code = '', bh = false; const texts = [], nums = [];
             cells.forEach((c0, idx) => {
-                const c = String(c0 || '').replace(/\s+/g, ' ').trim(); if (!c) return;
+                let c = String(c0 || '').replace(/\s+/g, ' ').trim(); if (!c) return;
                 if (!code && QI_CODE_RE.test(c) && idx <= 3) { code = c; return; }
+                // v5.5: mã SP toàn số (vd. 0089, 12345) đứng ngay sau STT, trước tên -> là MÃ, không phải số lượng/giá
+                if (!code && !texts.length && idx >= 1 && idx <= 2 && nums.length === 1 && (/^0\d{2,}$/.test(c) || /^\d{4,7}$/.test(c)) && cells.slice(idx + 1).some(x => (String(x || '').match(/\p{L}/gu) || []).length >= 3)) { code = c; return; }
+                if (/^-?[\d.,]+\s*%$/.test(c)) return;                                         // ô chiết khấu % -> bỏ
+                if (/\d/.test(c) && /^[\d.,\s]+\s*(₫|đ|vnđ|vnd|d)$/i.test(c)) c = c.replace(/\s*(₫|đ|vnđ|vnd|d)$/i, '').trim();   // 70,000₫ -> 70,000
                 if (/^\d{1,3}\s*(th[aáàảãạ]ng|n[aăâ]m|ng[aàáảãạ]y)$/i.test(c) || /^(kh[oô]ng\s*)?(bh|b[aả]o\s*h[aàạ]nh)$/i.test(c)) { bh = true; return; }
                 const v = qiNum(c); if (v !== null && /^[\d.,\s]+$/.test(c)) { nums.push({ v, i: nums.length }); return; }
                 if ((c.match(/\p{L}/gu) || []).length >= 1) texts.push(c);
@@ -3718,7 +3722,20 @@
             const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/ /g, ' '));
             const recs = [];
             const tabbed = lines.filter(l => (l.match(/\t/g) || []).length >= 3);
-            if (tabbed.length) tabbed.forEach(l => recs.push(l.split('\t')));
+            if (tabbed.length) {
+                const isTab = l => (l.match(/\t/g) || []).length >= 3, hasName = l => l.split('\t').some(x => /\p{L}/u.test(x) && (x.match(/\p{L}/gu) || []).length >= 3 && !/^(₫|đ|vnd|vnđ)$/i.test(x.trim()));
+                const used = new Set();
+                lines.forEach((l, i) => {
+                    if (!isTab(l)) return; const cells = l.split('\t');
+                    if (!hasName(l)) {   // v5.5: tên SP bị ngắt dòng trong PDF -> lấy dòng chữ ngay trên + ngay dưới
+                        const pre = i > 0 && !isTab(lines[i - 1]) && !used.has(i - 1) && /\p{L}/u.test(lines[i - 1]) ? lines[i - 1].trim() : '';
+                        const post = i + 1 < lines.length && !isTab(lines[i + 1]) && /\p{L}/u.test(lines[i + 1]) && lines[i + 1].trim().length <= 25 ? lines[i + 1].trim() : '';
+                        const nm = [pre, post].filter(Boolean).join(' ');
+                        if (nm) { if (pre) used.add(i - 1); if (post) used.add(i + 1); const at = cells.findIndex((x, k) => k >= 1 && /^\d/.test(x.trim()) && !/^0\d{2,}$/.test(x.trim()) && !QI_CODE_RE.test(x.trim()) && k > (QI_CODE_RE.test((cells[1] || '').trim()) ? 1 : 0)); cells.splice(at > 0 ? at : 2, 0, nm); }
+                    }
+                    recs.push(cells);
+                });
+            }
             else {
                 const starts = []; lines.forEach((l, i) => { if (QI_CODE_RE.test(l.trim())) starts.push(i); });
                 if (!starts.length) {
@@ -4544,7 +4561,7 @@
             const clusterLines = (ws, tol) => { const L = []; ws.slice().sort((a, b) => a.yc - b.yc).forEach(w => { const l = L[L.length - 1]; if (l && Math.abs(w.yc - l.yc) <= tol) { l.ws.push(w); l.yc = l.ws.reduce((a, z) => a + z.yc, 0) / l.ws.length; } else L.push({ yc: w.yc, ws: [w] }); }); return L; };
             for (const pw of pages) {
                 let W = pw.map(x => ({ t: String(x.text).trim(), x0: x.bbox.x0, x1: x.bbox.x1, y0: x.bbox.y0, y1: x.bbox.y1 })).filter(w => w.t);
-                W.forEach(w => { w.xc = (w.x0 + w.x1) / 2; w.yc = (w.y0 + w.y1) / 2; w.h = w.y1 - w.y0; w.n = /^[\d.,]+$/.test(w.t) && /\d/.test(w.t) ? w.t : null; });
+                W.forEach(w => { w.xc = (w.x0 + w.x1) / 2; w.yc = (w.y0 + w.y1) / 2; w.h = w.y1 - w.y0; { const tt = w.t.replace(/(₫|đ|vnđ|vnd)$/i, ''); w.n = /^[\d.,]+$/.test(tt) && /\d/.test(tt) ? tt : null; } });
                 if (W.length < 8) continue;
                 const mh = qiMedian(W.map(w => w.h)) || 10;
                 // dòng Tổng cuối bảng
@@ -4569,7 +4586,8 @@
                     { const rg = cl.filter(c => ['qty', 'price', 'disc', 'total'].includes(c.type)).map(c => [c.x0 - 2.5 * mh, c.x1 + 2.5 * mh]); data = qiTableLines(data, rg, mh); }
                     // phân cột theo khoảng trống dọc
                     const mn = Math.floor(Math.min(...data.map(w => w.x0))), mx = Math.ceil(Math.max(...data.map(w => w.x1))), cov = new Uint8Array(mx - mn + 2);
-                    data.forEach(w => { for (let x = Math.floor(w.x0) - mn; x <= Math.ceil(w.x1) - mn; x++) cov[x] = 1; });
+                    { const LN = clusterLines(data, 0.45 * mh), numL = LN.filter(l => l.ws.filter(w => w.n !== null || /^[\d.,]+(₫|đ|vnđ|vnd|%)$/i.test(w.t)).length >= 2);   // v5.5: chỉ lấy dòng dữ liệu (có số) để tìm khe cột – bỏ dòng chú thích dài dưới bảng
+                      (numL.length >= 2 ? numL.flatMap(l => l.ws) : data).forEach(w => { for (let x = Math.floor(w.x0) - mn; x <= Math.ceil(w.x1) - mn; x++) cov[x] = 1; }); }
                     const sg = []; let st = -1, gapStart = -1; const gmin = Math.max(4, 0.7 * mh);
                     for (let x = 0; x < cov.length; x++) {
                         if (cov[x]) { if (st < 0) st = x; else if (gapStart >= 0 && x - gapStart >= gmin) { sg.push({ x0: st + mn, x1: gapStart - 1 + mn }); st = x; } gapStart = -1; }
@@ -4594,7 +4612,8 @@
                 const gaps = DL.slice(1).map((l, i) => l.yc - DL[i].yc), medGap = qiMedian(gaps) || mh;
                 const bounds = []; // bounds[k] = chỉ số dòng cuối cùng của hàng k
                 for (let k = 0; k < aLine.length; k++) {
-                    if (k === aLine.length - 1) { let e = aLine[k]; while (e + 1 < DL.length && DL[e + 1].yc - DL[e].yc <= 1.9 * medGap) e++; bounds.push(e); break; }
+                    if (k === aLine.length - 1) { const numSeg = new Set(segs.map((g2, gi) => ['qty', 'price', 'disc', 'total'].includes(g2.type) ? gi : -1).filter(gi => gi >= 0)), isNote = l => l.ws.some(w => w.n === null && /\p{L}/u.test(w.t) && numSeg.has(segOf(w)));   // v5.5: dòng ghi chú chạy ngang qua cột số -> không phải tên SP
+                        let e = aLine[k]; while (e + 1 < DL.length && DL[e + 1].yc - DL[e].yc <= 1.9 * medGap && !isNote(DL[e + 1])) e++; bounds.push(e); break; }
                     const a = aLine[k], b = aLine[k + 1]; let best = a, bg = -1, mid = (a + b - 1) / 2;
                     for (let j = a; j < b; j++) { const g = DL[j + 1].yc - DL[j].yc; if (g > bg + 0.1 * medGap || (Math.abs(g - bg) <= 0.1 * medGap && Math.abs(j - mid) < Math.abs(best - mid))) { bg = Math.max(g, bg); best = j; } }
                     bounds.push(best);
@@ -5748,8 +5767,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 168;
+        const APP_VER = 169;
         const APP_NOTES = {
+            169: ['Nhập hàng bằng PDF: sửa lỗi đọc nhầm số lượng thành giá (hóa đơn có ký hiệu ₫, cột Chiết khấu %, Mã SP toàn số như 0089, tên SP bị xuống dòng); tự đọc Tổng tiền có ₫; không lấy dòng ghi chú dưới bảng làm tên SP'],
             168: ['Giá theo MẪU sản phẩm: nhập hóa đơn có 1 màu tăng giá → mọi màu cùng mẫu lên giá đó (khác W / loại chân / dung lượng vẫn giữ giá riêng); nút "Đồng bộ giá theo hóa đơn gần nhất" trong Sản phẩm → Tính năng chung', 'Quét & gộp: chạm vào sản phẩm trong nhóm là tự chọn nhóm, ô chọn nhóm to và rõ hơn', 'Nhập hàng (PDF / Excel / ảnh): sản phẩm trùng nhưng hóa đơn khác giá → mặc định DÙNG MÃ CŨ và cập nhật giá theo hóa đơn mới nhất (tồn cộng vào mã cũ, không tách mã); muốn tách mã mới phải tự chọn', 'Quét & gộp sản phẩm trùng: nhận ra mã bị tách do tăng giá; gộp xong giá = giá hóa đơn nhập gần nhất (có sao lưu để khôi phục). Hóa đơn bán cũ giữ nguyên giá'],
             167: ['Kho: gộp các nút kiểm kho thành 1 nút "Kiểm kho & chốt tồn" (Kiểm tra tồn với kế toán · Phiếu kiểm kho A4 · Chốt tổng tồn · lịch sử chốt) – bỏ thanh Chốt tồn trùng', 'Báo cáo: hàng tiêu đề cột Sản phẩm | Tồn đầu | Nhập | Đã bán | Trả kho | Tồn cuối | K.tra đi theo khi kéo màn hình xuống', 'Kiểm tra tồn với kế toán: nút Gộp sản phẩm – gom các tên giống nhau dễ nhầm vào từng ô; bấm chọn lần lượt, sản phẩm bấm cuối là sản phẩm giữ lại → bấm Gộp', 'Kiểm tra tồn với kế toán (bổ sung): thanh lọc – tìm tên/mã, Chỉ lệch / Tất cả, Gộp theo mẫu (bỏ màu, biến thể W / chân vẫn tách riêng); nút Gộp vào… để gộp tay dòng file / dòng app vào sản phẩm khác (chỉ để so sánh, app nhớ cho lần sau, có Bỏ gộp); đọc tên bỏ chữ VT như lúc đọc đơn; ẩn mã tồn 0 app chưa có', 'Kiểm tra tồn với kế toán: tải file tồn kế toán gửi (.xls xuất từ Sapo, .xlsx, .csv, PDF có chữ) → so từng mã SKU: Kế toán | App | Lệch, lọc mã lệch, gợi ý nhặt nhầm, mã Sapo app chưa có; xuất Excel / gửi kế toán; lưu lịch sử kiểm tra. KHÔNG thay đổi tồn kho app'],
             166: ['Điểm bán: nút 🛍 Bán lẻ (cạnh Tên A–Z) – bán cho khách lẻ không cần tạo điểm bán: nhập tên người mua (bắt buộc), SĐT / địa chỉ (không bắt buộc), gợi ý khách cũ; chọn mọi sản phẩm còn trong kho, sửa giá từng dòng; trừ tồn như đơn thường; bill ghi "Khách lẻ"', 'Nút Lịch sử khách lẻ: xem từng người đã mua bao nhiêu đơn, bấm xem lại bill'],
