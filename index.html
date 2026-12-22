@@ -1806,6 +1806,7 @@
                                     <input type="password" id="login-pass" required class="w-full px-4 py-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm focus:outline-none focus:border-amber-500 transition" placeholder="Nhập mật khẩu...">
                                 </div>
                                 <button type="submit" class="w-full py-3.5 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 font-black rounded-xl shadow-lg shadow-amber-500/20 transition uppercase tracking-wide text-xs">Đăng nhập hệ thống</button>
+                            <button type="button" onclick="recLoginOpen()" class="w-full text-center text-xs opacity-70 underline py-1">Quên mật khẩu Admin?</button>
                             </form>` : `
                             <form onsubmit="handleRegister(event)" class="space-y-4">
                                 <div>
@@ -5769,8 +5770,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 173;
+        const APP_VER = 174;
         const APP_NOTES = {
+            174: ['Mã khôi phục Admin dùng 1 lần: chỉ Admin tự tạo (cần mật khẩu hiện tại), chỉ hiện 1 lần; quên mật khẩu → màn đăng nhập "Quên mật khẩu Admin?" hoặc nhập mã vào ô Mật khẩu cũ. Sai 5 lần khóa 15 phút', 'Bỏ nút đặt lại bằng chữ ADMIN của bản 173'],
             173: ['Admin quên mật khẩu cũ: trong Thông tin tài khoản có nút "Quên mật khẩu cũ? Đặt mật khẩu mới" (gõ ADMIN để xác nhận), được ghi vào Lịch sử đổi mật khẩu'],
             172: ['Bấm biểu tượng vương miện góc trái: xem Thông tin tài khoản (vai trò, quyền, lần đổi mật khẩu gần nhất…), đổi mật khẩu, đăng xuất', 'Admin: Lịch sử đổi mật khẩu của tất cả tài khoản (Quản lý tài khoản → 🔐), lọc theo nick – không lưu mật khẩu'],
             171: ['Thêm điểm bán bằng GPS: ô tích "✅ Đã ghé thăm" (mặc định có tích). Bỏ tích = chỉ tạo điểm, tiệm vẫn tính là chưa ghé (không cộng lượt ghé trên bản đồ, lộ trình, báo cáo)'],
@@ -8736,9 +8738,14 @@
                     ${row('Phiên bản app', verLabel(APP_VER) + ' · Bản ' + APP_VER)}${row('Chế độ', isPcMode() ? 'PC' : 'Mobile')}
                 </div>
                 <details class="mt-3 rounded-2xl border border-theme-border p-3"><summary class="font-bold text-sm cursor-pointer"><i class="fa-solid fa-key text-amber-500 mr-1"></i>Đổi mật khẩu</summary>
-                    <div class="space-y-2 mt-3">${inp('acc-old', 'Mật khẩu cũ')}${inp('acc-new', 'Mật khẩu mới (ít nhất 6 ký tự)')}${inp('acc-cf', 'Nhập lại mật khẩu mới')}
+                    <div class="space-y-2 mt-3">${inp('acc-old', u.role === 'admin' ? 'Mật khẩu cũ (hoặc mã khôi phục)' : 'Mật khẩu cũ')}${inp('acc-new', 'Mật khẩu mới (ít nhất 6 ký tự)')}${inp('acc-cf', 'Nhập lại mật khẩu mới')}
                     <button onclick="accPwSave()" class="w-full py-3 bg-amber-500 text-slate-950 font-bold rounded-xl text-xs">Xác nhận đổi mật khẩu</button>
-                    ${u.role === 'admin' ? `<button onclick="accPwReset()" class="w-full py-2.5 rounded-xl border border-dashed border-rose-500/50 text-rose-500 font-bold text-xs">Quên mật khẩu cũ? Đặt mật khẩu mới</button>` : ''}</div></details>
+                    ${u.role === 'admin' ? `<div class="text-[11px] opacity-60">Quên mật khẩu cũ: nhập <b>mã khôi phục</b> vào ô "Mật khẩu cũ".</div>` : ''}</div></details>
+                ${u.role === 'admin' ? `<details class="mt-3 rounded-2xl border border-theme-border p-3"><summary class="font-bold text-sm cursor-pointer">🔑 Mã khôi phục (dùng 1 lần)</summary>
+                    <div class="space-y-2 mt-3"><div class="text-xs opacity-75">${u.rec && u.rec.h ? '✅ Đang có 1 mã chưa dùng (tạo lúc ' + escHtml(u.rec.at || '') + '). Tạo mã mới thì mã cũ hết hiệu lực.' : 'Chưa có mã khôi phục.'}</div>
+                    ${inp('acc-rec-pw', 'Nhập mật khẩu hiện tại để tạo mã')}
+                    <button onclick="recCreate()" class="w-full py-3 bg-theme-input border border-amber-500/50 text-amber-500 font-bold rounded-xl text-xs">Tạo mã khôi phục</button>
+                    <div id="acc-rec-out"></div></div></details>` : ''}
                 <div class="flex gap-2 mt-3">${u.role === 'admin' ? `<button onclick="accClose();pwLogOpen()" class="flex-1 py-3 rounded-xl bg-theme-input border border-theme-border font-bold text-xs">🔐 Lịch sử đổi mật khẩu</button>` : ''}<button onclick="accClose();logout()" class="flex-1 py-3 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-500 font-bold text-xs"><i class="fa-solid fa-right-from-bracket mr-1"></i>Đăng xuất</button></div>
             </div>`;
             document.body.appendChild(d);
@@ -8746,22 +8753,57 @@
         async function accPwSave() {
             const u = getCurrentUser(), g = id => document.getElementById(id).value.trim(), o = g('acc-old'), n = g('acc-new'), c = g('acc-cf');
             if (!o || !n || !c) { alert('Vui lòng điền đủ 3 ô mật khẩu!'); return; }
-            if (!(await pwCheck(u, o))) { alert('Mật khẩu cũ không chính xác!'); return; }
+            let byRec = false;
+            if (!(await pwCheck(u, o))) {
+                if (u.role === 'admin' && u.rec && u.rec.h) { const lk = recLocked(); if (lk) { alert(lk); return; } if (await recCheck(u, o)) byRec = true; else { recFail(); alert('Mật khẩu cũ / mã khôi phục không chính xác!'); return; } }
+                else { alert('Mật khẩu cũ không chính xác!'); return; }
+            }
             if (n.length < 6) { alert('Mật khẩu mới cần ít nhất 6 ký tự.'); return; }
             if (n !== c) { alert('Hai lần nhập mật khẩu mới không giống nhau!'); return; }
             if (n === o) { alert('Mật khẩu mới phải khác mật khẩu cũ!'); return; }
-            u.password = await pwHash(u.username, n); u.pwChangedAt = vnNowStr(); pwLogAdd(u, 'Tự đổi trong Thông tin tài khoản', u); saveData();
+            u.password = await pwHash(u.username, n); u.pwChangedAt = vnNowStr(); if (byRec) { delete u.rec; recOk(); } pwLogAdd(u, byRec ? 'Đặt lại bằng mã khôi phục (mã đã hết hiệu lực)' : 'Tự đổi trong Thông tin tài khoản', u); saveData();
             alert('Đổi mật khẩu thành công!'); accOpen();
         }
-        async function accPwReset() {   // v6.0: Admin đang đăng nhập quên mật khẩu cũ -> đặt mới (không cần mật khẩu cũ)
-            const u = getCurrentUser(); if (!u || u.role !== 'admin') { alert('Chỉ Admin đang đăng nhập mới dùng được chức năng này.'); return; }
-            const g = id => document.getElementById(id).value.trim(), n = g('acc-new'), c = g('acc-cf');
-            if (n.length < 6) { alert('Nhập mật khẩu mới (ít nhất 6 ký tự) vào 2 ô "Mật khẩu mới" và "Nhập lại mật khẩu mới" trước, rồi bấm lại nút này.'); return; }
-            if (n !== c) { alert('Hai lần nhập mật khẩu mới không giống nhau!'); return; }
-            const k = prompt('Đặt lại mật khẩu cho tài khoản @' + u.username + ' mà KHÔNG cần mật khẩu cũ.\n\nGõ chữ ADMIN để xác nhận:');
-            if (k === null) return; if (k.trim().toUpperCase() !== 'ADMIN') { alert('Chưa gõ đúng chữ ADMIN – chưa đổi mật khẩu.'); return; }
-            u.password = await pwHash(u.username, n); u.pwChangedAt = vnNowStr(); delete u.mustChangePw; pwLogAdd(u, 'Admin đặt lại khi đang đăng nhập (quên mật khẩu cũ)', u); saveData();
-            alert('Đã đặt mật khẩu mới! Lần sau đăng nhập: tài khoản ' + u.username + ' + mật khẩu mới.'); accOpen();
+        // v6.1: Mã khôi phục Admin – chỉ Admin tự tạo (cần mật khẩu hiện tại), chỉ hiện 1 lần, lưu dạng mã hóa, dùng 1 lần
+        const REC_AB = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', recNorm = c => String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+        async function recHash(u, code) { const h = await pwHash(u.username, 'REC#' + recNorm(code)); return pwIsHash(h) ? h : null; }
+        async function recCheck(u, code) { if (!u || !u.rec || !u.rec.h || recNorm(code).length !== 8) return false; const h = await recHash(u, code); return !!h && h === u.rec.h; }
+        function recLocked() { try { const x = JSON.parse(localStorage.getItem('hd_rec_fail') || '{}'); if (x.until && Date.now() < x.until) return 'Nhập sai mã khôi phục quá 5 lần. Thử lại sau ' + Math.ceil((x.until - Date.now()) / 60000) + ' phút.'; } catch (e) {} return ''; }
+        function recFail() { try { const x = JSON.parse(localStorage.getItem('hd_rec_fail') || '{}'); x.n = (x.until && Date.now() >= x.until ? 0 : (x.n || 0)) + 1; if (x.n >= 5) { x.until = Date.now() + 15 * 60000; x.n = 0; } else delete x.until; localStorage.setItem('hd_rec_fail', JSON.stringify(x)); } catch (e) {} }
+        function recOk() { try { localStorage.removeItem('hd_rec_fail'); } catch (e) {} }
+        async function recCreate() {
+            const u = getCurrentUser(); if (!u || u.role !== 'admin') { alert('Chỉ tài khoản Admin mới tạo được mã khôi phục.'); return; }
+            const pw = document.getElementById('acc-rec-pw').value.trim();
+            if (!pw || !(await pwCheck(u, pw))) { alert('Mật khẩu hiện tại không đúng – chưa tạo mã.'); return; }
+            if (u.rec && u.rec.h && !confirm('Đang có 1 mã khôi phục chưa dùng. Tạo mã mới thì mã cũ hết hiệu lực. Tiếp tục?')) return;
+            const r = new Uint32Array(8); crypto.getRandomValues(r); const code = Array.from(r, x => REC_AB[x % REC_AB.length]).join(''), show = code.slice(0, 4) + '-' + code.slice(4);
+            const h = await recHash(u, code); if (!h) { alert('Thiết bị không hỗ trợ mã hóa – hãy mở app bằng link https.'); return; }
+            u.rec = { h, at: vnNowStr() }; pwLogAdd(u, 'Tạo mã khôi phục mới', u); saveData();
+            document.getElementById('acc-rec-pw').value = '';
+            document.getElementById('acc-rec-out').innerHTML = `<div class="p-3 rounded-xl border border-amber-500 bg-amber-500/10 text-center space-y-2"><div class="text-[11px] font-bold text-amber-500">MÃ KHÔI PHỤC – CHỈ HIỆN 1 LẦN, HÃY CHÉP LẠI NGAY</div><div class="text-2xl font-black tracking-[0.25em] select-all">${show}</div><div class="text-[11px] opacity-70">Dùng 1 lần để đặt mật khẩu mới khi quên (màn đăng nhập → "Quên mật khẩu Admin?"). Đóng cửa sổ này là không xem lại được.</div></div>`;
+        }
+        function recLoginOpen() {
+            const el = document.getElementById('rec-modal'); if (el) el.remove();
+            const inp = (id, ph, t) => `<input type="${t || 'password'}" id="${id}" autocomplete="off" class="w-full px-4 py-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm" placeholder="${ph}">`;
+            const d = document.createElement('div'); d.id = 'rec-modal'; d.className = 'fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-[70] flex items-center justify-center p-4';
+            d.innerHTML = `<div class="bg-theme-card border border-theme-border rounded-3xl max-w-md w-full p-5 shadow-2xl text-theme-text space-y-3">
+                <div class="flex justify-between items-center border-b border-theme-border pb-3"><h3 class="font-bold text-base">🔑 Quên mật khẩu Admin</h3><button onclick="document.getElementById('rec-modal').remove()" class="p-2 opacity-75"><i class="fa-solid fa-xmark text-lg"></i></button></div>
+                <div class="text-xs opacity-75">Dùng <b>mã khôi phục</b> Admin đã tự tạo trong Thông tin tài khoản. Mỗi mã chỉ dùng được 1 lần. Nhân viên quên mật khẩu: nhờ Admin cấp lại.</div>
+                ${inp('rec-user', 'Tên đăng nhập Admin', 'text')}${inp('rec-code', 'Mã khôi phục (8 ký tự)', 'text')}${inp('rec-n1', 'Mật khẩu mới (ít nhất 6 ký tự)')}${inp('rec-n2', 'Nhập lại mật khẩu mới')}
+                <button onclick="recLoginDo()" class="w-full py-3 bg-amber-500 text-slate-950 font-black rounded-xl text-sm">Đặt mật khẩu mới</button></div>`;
+            document.body.appendChild(d);
+        }
+        async function recLoginDo() {
+            const g = id => document.getElementById(id).value.trim(), un = g('rec-user'), code = g('rec-code'), a = g('rec-n1'), b = g('rec-n2');
+            const lk = recLocked(); if (lk) { alert(lk); return; }
+            if (!un || !code) { alert('Nhập tên đăng nhập và mã khôi phục.'); return; }
+            if (a.length < 6) { alert('Mật khẩu mới cần ít nhất 6 ký tự.'); return; }
+            if (a !== b) { alert('Hai lần nhập mật khẩu mới không giống nhau.'); return; }
+            const u = (db.users || []).find(x => x.username.toLowerCase() === un.toLowerCase());
+            if (!u || u.role !== 'admin' || !(await recCheck(u, code))) { recFail(); alert('Tên đăng nhập hoặc mã khôi phục không đúng (hoặc mã đã được dùng).'); return; }
+            u.password = await pwHash(u.username, a); u.pwChangedAt = vnNowStr(); delete u.mustChangePw; delete u.rec; recOk();
+            pwLogAdd(u, 'Đặt lại bằng mã khôi phục ở màn đăng nhập (mã đã hết hiệu lực)', u); saveData();
+            document.getElementById('rec-modal').remove(); alert('Đã đặt mật khẩu mới! Mã khôi phục vừa dùng đã hết hiệu lực. Hãy đăng nhập bằng mật khẩu mới.');
         }
         let PWLOG_U = 'all';
         function pwLogOpen() {
