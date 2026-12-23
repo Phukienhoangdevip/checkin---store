@@ -2270,11 +2270,15 @@
             const box = b.querySelector('#mm-map');
             if (!mmMap) {
                 mmMap = L.map(box, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false });
-                const T = MAP_TILES[mapBaseIdx != null ? mapBaseIdx : (location.protocol === 'file:' ? 1 : 0)];
-                L.tileLayer(T.url, Object.assign({ maxZoom: 19, referrerPolicy: 'origin' }, T.opt)).addTo(mmMap);
+                // v6.4: nền Esri Đường phố (OSM hay bị chặn trên iPhone -> màn đen); lỗi ảnh thì tự đổi nền
+                const order = [mapBaseIdx > 0 ? mapBaseIdx : 2, 2, 1, 3].filter((v, i, a) => a.indexOf(v) === i); let oi = 0, ok = 0, err = 0, lay = null;
+                const useBase = () => { if (lay) try { mmMap.removeLayer(lay); } catch (e) { } ok = 0; err = 0; const T = MAP_TILES[order[oi]];
+                    lay = L.tileLayer(T.url, Object.assign({ maxZoom: 19, referrerPolicy: 'origin', keepBuffer: 4 }, T.opt)).addTo(mmMap);
+                    lay.on('tileload', () => { ok++; }); lay.on('tileerror', () => { err++; if (ok === 0 && err >= 3 && oi < order.length - 1) { oi++; useBase(); } }); };
+                useBase();
                 try { if (mmMap.zoomControl) mmMap.zoomControl.remove(); } catch (e) { } mmLayer = L.layerGroup().addTo(mmMap); mmMap.setView([currentLivePos.lat, currentLivePos.lng], 14);
             }
-            setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 50);
+            setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 50); setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 600);
             mmLayer.clearLayers();
             st.forEach(x => { if (!storeHasCoords(x)) return; const v = V(x), isN = nx && x === nx; L.marker([Number(x.lat), Number(x.lng)], { interactive: false, icon: mapIcon(v ? '#30d158' : isN ? '#ff9f0a' : '#8e8e93', isN ? 18 : 13, v ? '✓' : '', '#fff') }).addTo(mmLayer); });
             const me = [currentLivePos.lat, currentLivePos.lng];
