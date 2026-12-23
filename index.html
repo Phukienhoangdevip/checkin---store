@@ -2263,15 +2263,17 @@
             if (!full && Date.now() - mmLast < 4000) return; mmLast = Date.now();
             const b = mmEl(), card = b.querySelector('#mm-card'), pill = b.querySelector('#mm-pill'); b.style.display = '';
             let RV = null; try { RV = svRouteData(); } catch (e) { RV = null; }
-            const st = RV && RV.ok ? RV.stores : [], V = RV && RV.ok ? RV.V : (() => false), done = st.filter(V).length, nx = st.find(x => !V(x));
+            const st = RV && RV.ok ? RV.stores : [], V = RV && RV.ok ? RV.V : (() => false), done = st.filter(V).length, nx = st.find(x => !V(x) && laterState(x) === 2) || st.find(x => !V(x) && !laterState(x)) || st.find(x => !V(x));
             b.querySelector('#mm-pill-n').textContent = st.length ? (st.length - done) : '';
             b.querySelector('#mm-pill-n').style.display = st.length && st.length > done ? '' : 'none';
             mmPos(b, c.corner || 'br');
             if (c.mode === 'min') { card.style.display = 'none'; pill.style.display = ''; return; }
             card.style.display = ''; pill.style.display = 'none';
-            const LS = rtVisitedLast(st, V).sort((a, c2) => (a === nx ? -1 : c2 === nx ? 1 : 0));
+            const rk = x => V(x) ? 3 : [1, 2, 0][laterState(x)], ixs = new Map(st.map((x, i) => [x, i]));
+            const LS = rtVisitedLast(st, V).sort((a, c2) => (rk(a) - rk(c2)) || (rk(a) === 3 ? 0 : ixs.get(a) - ixs.get(c2)));
             b.querySelector('#mm-list').innerHTML = LS.length ? LS.map(x => { const v = V(x), isN = x === nx, t = v ? ckTimeToday(x.id) : '';
-                return `<div onclick="mmFocus('${x.id}')" style="padding:5px 10px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${v ? 'text-decoration:line-through;color:rgba(235,235,245,.4)' : isN ? 'color:#ff9f0a;font-weight:600' : 'color:#fff'}">${v ? '✓ ' : isN ? '➜ ' : ''}${escHtml(String(stName(x)).replace(/^#\d+\s*/, ''))}${t ? ' <span style="font-size:10px">' + t + '</span>' : ''}</div>`; }).join('') : '<div style="padding:10px;font-size:11px;color:rgba(235,235,245,.6)">Chưa có lộ trình. Lưu tuyến trên Bản đồ → Đi hôm nay.</div>';
+                const lt = laterState(x);
+                return `<div onclick="mmFocus('${x.id}')" style="padding:5px 10px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${v ? 'text-decoration:line-through;color:rgba(235,235,245,.4)' : isN ? 'color:#ff9f0a;font-weight:600' : lt === 1 ? 'color:#ffd60a' : 'color:#fff'}">${v ? '✓ ' : isN ? (lt === 2 ? '⏰ ' : '➜ ') : lt === 1 ? '⏰ ' : ''}${escHtml(String(stName(x)).replace(/^#\d+\s*/, ''))}${t ? ' <span style="font-size:10px">' + t + '</span>' : ''}</div>`; }).join('') : '<div style="padding:10px;font-size:11px;color:rgba(235,235,245,.6)">Chưa có lộ trình. Lưu tuyến trên Bản đồ → Đi hôm nay.</div>';
             b.querySelector('#mm-foot').innerHTML = st.length ? `<b style="color:#fff;font-weight:600">Đã ghé ${done}/${st.length}</b>${nx ? ' · tiếp: ' + escHtml(stName(nx)) : ' · xong 🎉'}` : 'Chưa có lộ trình hôm nay';
             const box = b.querySelector('#mm-map');
             if (!mmMap) {
@@ -2286,7 +2288,7 @@
             }
             setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 50); setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 600);
             mmLayer.clearLayers();
-            st.forEach(x => { if (!storeHasCoords(x)) return; const v = V(x), isN = nx && x === nx; L.marker([Number(x.lat), Number(x.lng)], { interactive: false, icon: mapIcon(v ? '#30d158' : isN ? '#ff9f0a' : '#8e8e93', isN ? 18 : 13, v ? '✓' : '', '#fff') }).addTo(mmLayer); });
+            st.forEach(x => { if (!storeHasCoords(x)) return; const v = V(x), isN = nx && x === nx; L.marker([Number(x.lat), Number(x.lng)], { interactive: false, icon: mapIcon(v ? '#30d158' : isN ? '#ff9f0a' : laterState(x) === 1 ? '#ffd60a' : '#8e8e93', isN ? 18 : 13, v ? '✓' : '', '#fff') }).addTo(mmLayer); });
             const me = [currentLivePos.lat, currentLivePos.lng];
             if (hasRealGPS) L.marker(me, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: '<div style="width:16px;height:16px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,.25)"></div>' }) }).addTo(mmLayer);
             const pts = [hasRealGPS ? me : null, nx && storeHasCoords(nx) ? [Number(nx.lat), Number(nx.lng)] : null].filter(Boolean);
@@ -2475,6 +2477,7 @@
                                             ${(!isTodayVisited && !isCheckedIn) ? `<button onclick="openCheckinModal(${s.id})" class="h-11 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[13.5px] shadow transition ${canCheckin?'':'opacity-50'}"><i class="fa-solid fa-camera mr-1.5"></i>Check-in ảnh</button>` : ''}
                                             <button onclick="openSalesOrderModal(${s.id})" class="h-11 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold text-[13.5px] shadow"><i class="fa-solid fa-cart-shopping mr-1.5"></i>Bán hàng</button>
                                         </div>
+                                        ${storeView === 'route' && !isTodayVisited && !isCheckedIn ? laterBtnHtml(s) : ''}
                                         <div class="grid grid-cols-5 gap-1.5 text-[10px] font-bold">
                                             <button type="button" onclick="preOpen(${s.id})" class="relative h-[52px] rounded-xl bg-theme-input border border-theme-border flex flex-col items-center justify-center gap-1"><i class="fa-solid fa-clipboard-list text-sm text-amber-500"></i>Đặt hàng${preBadge(s.id)}</button>
                                             <button type="button" onclick="pushToggle('${s.id}')" class="h-[52px] rounded-xl border flex flex-col items-center justify-center gap-1 ${s.push ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-input border-theme-border'}"><i class="${s.push ? 'fa-solid' : 'fa-regular'} fa-star text-sm ${s.push ? '' : 'text-amber-500'}"></i>${s.push ? 'Hồ sơ' : 'Đẩy mạnh'}</button>
@@ -5856,8 +5859,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 179;
+        const APP_VER = 180;
         const APP_NOTES = {
+            180: ['Điểm bán → Theo lộ trình: nút ⏰ Ghé sau (15 phút / 30 phút / 1 tiếng / cuối ngày) khi chủ đi vắng – tiệm xuống dưới, không tính check-in; đến giờ tự lên đầu "Đến giờ quay lại"; Bỏ hẹn; bản đồ nhỏ hiện ⏰ vàng'],
             179: ['Lịch trình: tiệm đã check-in gạch tên và xuống cuối (trong từng chặng) ở Bản đồ, Điểm bán → Theo lộ trình, Hôm nay – thứ tự tuyến đã lưu giữ nguyên', 'Bản đồ nhỏ thành khung chữ nhật: bản đồ + cột tên cửa hàng (tiệm tiếp theo trên cùng, đã ghé gạch tên trôi xuống), bấm tên để xem tiệm trên bản đồ'],
             178: ['Sửa bản đồ nhỏ đen khi mở lại app: dùng nền Đường phố (Esri), không tải được thì tự đổi nền; tự vẽ lại khi quay lại app'],
             177: ['Hôm nay → thẻ Doanh thu: bấm Tháng này / Tháng trước / Tháng kia / Tùy chỉnh / Toàn bộ hiện 4 ô: Doanh thu, Điểm đã mở, Điểm bán được hàng, Ngày đi làm của kỳ đó'],
@@ -11355,19 +11359,39 @@
             return `<div class="rounded-2xl border border-amber-500/40 px-3 mt-3"><div class="flex justify-between items-center pt-3"><b class="text-sm">⭐ Tuyến tự chọn (${C.length})</b><button onclick="vcAdd()" class="px-3 h-8 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">+ Thêm tuyến</button></div>
                 ${C.length ? C.map(row).join('') : '<div class="text-[11px] opacity-60 py-3">Thêm tuyến đã lưu trên Bản đồ (hoặc tuyến đang vẽ) để đi theo lịch. Ngày đi tính theo ngày thực đi.</div>'}<div class="h-1"></div></div>`;
         }
+        // ===== v6.7: Ghé sau (chủ đi vắng) – hẹn trong ngày, không tính check-in =====
+        function laterMap() { const u = (getCurrentUser() || {}).username || '', L = db.settings && db.settings.later && db.settings.later[u]; return L && L.date === todayKey() ? L.m || {} : {}; }
+        function laterState(s) { if (!s || visitedToday(s)) return 0; const t = laterMap()[String(s.id)]; return t == null ? 0 : (Date.now() >= t ? 2 : 1); }   // 0 không hẹn, 1 đang chờ, 2 đến giờ
+        function laterSetTs(id, ts) { const u = (getCurrentUser() || {}).username || ''; db.settings = db.settings || {}; const A = db.settings.later = db.settings.later || {}; if (!A[u] || A[u].date !== todayKey()) A[u] = { date: todayKey(), m: {} }; if (ts == null) delete A[u].m[String(id)]; else A[u].m[String(id)] = ts; saveData(); render(); }
+        function laterPick(id) {
+            const s = mapById(String(id)); if (!s) return; const el = document.getElementById('later-modal'); if (el) el.remove();
+            const end = new Date(); end.setHours(17, 0, 0, 0); const eod = Math.max(end.getTime(), Date.now() + 30 * 60000);
+            const opt = [[15, '15 phút'], [30, '30 phút'], [60, '1 tiếng']].map(([m, l]) => `<button onclick="laterSetTs('${s.id}', Date.now() + ${m} * 60000); document.getElementById('later-modal').remove()" class="h-12 rounded-xl bg-theme-input border border-theme-border font-bold text-sm">${l}</button>`).join('');
+            const d = document.createElement('div'); d.id = 'later-modal'; d.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4'; d.onclick = e => { if (e.target === d) d.remove(); };
+            d.innerHTML = `<div class="w-full sm:max-w-sm bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-5 space-y-3"><div class="font-bold text-sm">⏰ Ghé sau · ${escHtml(stName(s))}</div><div class="text-xs opacity-70">Chủ đi vắng? Tiệm xuống dưới danh sách, không tính check-in. Đến giờ sẽ tự lên lại đầu.</div>
+                <div class="grid grid-cols-3 gap-2">${opt}</div><button onclick="laterSetTs('${s.id}', ${eod}); document.getElementById('later-modal').remove()" class="w-full h-11 rounded-xl bg-theme-input border border-theme-border font-bold text-sm">Cuối ngày</button>
+                <button onclick="document.getElementById('later-modal').remove()" class="w-full h-10 text-xs opacity-70">Hủy</button></div>`;
+            document.body.appendChild(d);
+        }
+        function laterBtnHtml(s) {
+            const st = laterState(s), t = laterMap()[String(s.id)], hm = t ? new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+            if (!st) return `<button type="button" onclick="laterPick('${s.id}')" class="w-full h-10 rounded-xl border border-dashed border-amber-500/60 text-amber-500 text-xs font-bold">⏰ Ghé sau (chủ đi vắng)</button>`;
+            return `<div class="flex gap-2"><div class="flex-1 h-10 rounded-xl flex items-center justify-center text-xs font-bold ${st === 2 ? 'bg-amber-500 text-slate-950' : 'bg-amber-500/15 text-amber-500 border border-amber-500/40'}">${st === 2 ? '⏰ Đến giờ quay lại (hẹn ' + hm + ')' : '⏰ Ghé sau · ' + hm}</div><button type="button" onclick="laterSetTs('${s.id}', null)" class="px-3 h-10 rounded-xl border border-theme-border text-xs font-bold">Bỏ hẹn</button></div>`;
+        }
         function rtVisitedLast(list, V) {   // v6.6: giữ nhóm chặng, trong chặng: chưa ghé trước (thứ tự tuyến), đã ghé xuống cuối (theo giờ check-in)
             const chO = {}, ix = new Map(list.map((s, i) => [s, i])), ch = s => (mapState.chOf || {})[String(s.id)] || 0;
             list.forEach((s, i) => { const c = ch(s); if (!(c in chO)) chO[c] = i; });
             const tk = s => { const t = ckTimeToday(s.id); return t ? t.padStart(5, '0') : '99:99'; };
-            return list.slice().sort((a, b) => (chO[ch(a)] - chO[ch(b)]) || ((V(a) ? 1 : 0) - (V(b) ? 1 : 0)) || (V(a) && V(b) ? tk(a).localeCompare(tk(b)) : 0) || (ix.get(a) - ix.get(b)));
+            const rk = s => V(s) ? 3 : [1, 2, 0][laterState(s)];   // v6.7: đến giờ quay lại -> trước; chưa ghé; ghé sau; đã ghé
+            return list.slice().sort((a, b) => (chO[ch(a)] - chO[ch(b)]) || (rk(a) - rk(b)) || (V(a) && V(b) ? tk(a).localeCompare(tk(b)) : 0) || (ix.get(a) - ix.get(b)));
         }
         function rtTodayListHtml(RV) {   // danh sách tiệm lộ trình hôm nay – check-in hôm nay thì tự gạch
             if (!RV || !RV.ok || !RV.stores.length) return '';
-            const done = RV.stores.filter(s => RV.V(s)), nx = RV.stores.find(s => !RV.V(s)), a = vpActive(), note = a ? vpNoteOf(a.kind, a.key) : '';
+            const done = RV.stores.filter(s => RV.V(s)), nx = RV.stores.find(s => !RV.V(s) && laterState(s) === 2) || RV.stores.find(s => !RV.V(s) && !laterState(s)) || RV.stores.find(s => !RV.V(s)), a = vpActive(), note = a ? vpNoteOf(a.kind, a.key) : '';
             return (note ? `<div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-xs"><b class="text-amber-500">📝 Ghi chú:</b> ${escHtml(note)}${a ? ` <button type="button" onclick="vpNoteEdit('${a.kind}','${a.key}')" class="underline opacity-70 ml-1">sửa</button>` : ''}</div>` : (a ? `<button type="button" onclick="vpNoteEdit('${a.kind}','${a.key}')" class="text-[11px] opacity-60">📝 Thêm ghi chú lịch trình</button>` : '')) +
                 `<details class="rounded-xl border border-theme-border px-3 py-2 text-xs"><summary class="font-bold cursor-pointer">Danh sách tiệm hôm nay · đã ghé ${done.length}/${RV.stores.length}</summary><div class="mt-2 space-y-1">` +
                 rtVisitedLast(RV.stores, RV.V).map(s => { const i = RV.stores.indexOf(s), v = RV.V(s), t = v ? ckTimeToday(s.id) : '', isN = nx && s === nx;
-                    return `<div class="flex justify-between gap-2 ${v ? 'line-through opacity-50' : isN ? 'text-amber-500 font-bold' : ''}"><span class="min-w-0 truncate">${i + 1}. ${escHtml(stName(s))}${isN ? ' ← tiếp theo' : ''}</span><span class="shrink-0">${v ? '✓ ' + (t || 'đã ghé') : ''}</span></div>`; }).join('') + '</div></details>';
+                    return `<div class="flex justify-between gap-2 ${v ? 'line-through opacity-50' : isN ? 'text-amber-500 font-bold' : ''}"><span class="min-w-0 truncate">${i + 1}. ${escHtml(stName(s))}${isN ? ' ← tiếp theo' : ''}${!v && laterState(s) === 1 ? ' <span class="text-amber-500">⏰ ' + new Date(laterMap()[String(s.id)]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + '</span>' : ''}</span><span class="shrink-0">${v ? '✓ ' + (t || 'đã ghé') : ''}</span></div>`; }).join('') + '</div></details>';
         }
         function vpGo(no) {
             const S = vpStat(); if (!S) return; const N = S.P.n || vpN(), i0 = S.days.findIndex(d => d.no === no); if (i0 < 0) return;
