@@ -1248,7 +1248,7 @@
             db.historyArchive = data.historyArchive || { sales: [], checkin: [], imports: [] };
             if (data.settings) db.settings = data.settings;
             if (data.categories && data.categories.length) db.categories = data.categories;
-            ['pendingSales', 'warranties', 'stockLog', 'careLog', 'returnTrash', 'activityLog', 'routeDays', 'routeResets', 'preorders'].forEach(k => { if (Array.isArray(data[k])) db[k] = data[k]; });   // Bản 65: các mục mới cũng lấy từ máy chủ
+            ['pendingSales', 'warranties', 'stockLog', 'careLog', 'returnTrash', 'saleTrash', 'activityLog', 'routeDays', 'routeResets', 'preorders'].forEach(k => { if (Array.isArray(data[k])) db[k] = data[k]; });   // Bản 65: các mục mới cũng lấy từ máy chủ
             normalizeDb();
             cloudVersion = data.version || 0;
             try { localStorage.setItem('hoangde_cloud_version', String(cloudVersion)); } catch (e) {}
@@ -5939,8 +5939,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 184;
+        const APP_VER = 185;
         const APP_NOTES = {
+            185: ['Lịch sử bán hàng: 🗑 Thùng rác đơn hàng (Khôi phục, giữ 30 ngày) + 🔍 tìm đơn đã xóa còn trong bản sao của máy', 'Xóa đơn hỏi TRẢ HÀNG VỀ KHO; 🔁 Đổi tiệm cho đơn bán nhầm (giữ hàng, tiền, kho, trạng thái nộp tiền)', '↩️ Hoàn kho đơn đã xóa (Kho / Lịch sử bán): cộng lại tồn, không tạo phiếu nhập; đơn mới lưu kèm mã sản phẩm'],
             184: ['Lịch Ngày đi làm: bấm ngày → ➕ Ghi công (🚗 kiểm xe, 👥 họp, 📦 kho/văn phòng, 🧳 công tác, ✏️ khác) – vẫn tính ngày đi làm, ô màu tím; sửa/xóa được; Admin chọn nhân viên'],
             183: ['Hôm nay → ô 📅 Ngày đi làm: bấm mở lịch tháng (xanh = có bán, xanh dương = chỉ check-in/điểm mới – vẫn tính đi làm); bấm từng ngày xem doanh thu, check-in, điểm bán được hàng, điểm mở mới'],
             182: ['Bản đồ & ✍ Vẽ tuyến: tiệm đã ghé trong vòng hiện tại hiện chấm xanh nhạt ✓ (hôm nay: xanh đậm) – chỉ khi Đặt lại vòng mới trở về vàng; thanh vẽ tuyến hiện "Vòng này đã ghé x/y tiệm"'],
@@ -7534,6 +7535,7 @@
                 <div class="p-4 space-y-2.5 overflow-y-auto">
                     ${act('scOpen()', 'fa-magnifying-glass-chart', 'bg-sky-500/15 text-sky-400', 'Kiểm tra tồn với kế toán', 'Tải file tồn kế toán gửi (.xls Sapo / .xlsx / PDF) – so từng mã, không đổi tồn app')}
                     ${admin ? act('ksOpen()', 'fa-print', 'bg-amber-500/15 text-amber-500', 'Phiếu kiểm kho A4', 'In ngay / gửi kế toán in') : ''}
+                    ${act('hkOpen()', 'fa-rotate-left', 'bg-emerald-500/15 text-emerald-500', 'Hoàn kho đơn đã xóa', 'Cộng lại tồn cho hàng của đơn xóa nhầm – không tạo phiếu nhập')}
                     ${admin ? act('closeOpen()', 'fa-lock', 'bg-emerald-500/15 text-emerald-500', 'Chốt tổng tồn', 'Nhập tồn thực tế – gửi kế toán xác minh') : ''}
                     ${cl}
                     ${C.length ? `<details class="p-3 rounded-2xl border border-theme-border bg-theme-input/30"><summary class="cursor-pointer font-bold"><i class="fa-solid fa-magnifying-glass-chart text-sky-400 mr-1"></i>Lịch sử kiểm tra với kế toán (${C.length})</summary><div class="mt-2 divide-y divide-theme-border">${C.map(c => `<button type="button" onclick="document.getElementById('kh-hub').classList.add('hidden');scShowSaved('${c.id}')" class="w-full py-2 flex justify-between gap-2 text-left"><span class="min-w-0"><b>${escHtml(c.at)}</b> · ${escHtml(c.byName || c.by)}<span class="block opacity-60 truncate">${escHtml(c.file || '')}</span></span><span class="text-right whitespace-nowrap">KT ${c.ktTotal.toLocaleString('vi-VN')} · App ${c.appTotal.toLocaleString('vi-VN')}<span class="block font-bold ${c.nDiff ? 'text-rose-500' : 'text-emerald-500'}">${c.nDiff ? c.nDiff + ' mã lệch' : 'Khớp hết'}</span></span></button>`).join('')}</div></details>` : ''}
@@ -8274,11 +8276,109 @@
             }
             db.returnHistory.splice(i, 1); saveData(); render();
         }
+        // ===== v7.2: thùng rác đơn hàng + trả kho + đổi cửa hàng + hoàn kho (không tạo phiếu nhập) =====
+        function saleItemPid(it) {
+            if (it.pid && db.productsMaster.some(p => String(p.id) === String(it.pid))) return String(it.pid);
+            const n = normTxt(String(it.name || '')), M = db.productsMaster.filter(p => normTxt(p.name) === n); return M.length === 1 ? String(M[0].id) : null;
+        }
+        function saleRestock(h, sign, why) {   // sign +1: trả về kho, -1: trừ lại kho (khôi phục đơn). Ghi lịch sử kho, KHÔNG tạo phiếu nhập
+            const done = [], miss = [];
+            (h.items || []).forEach(it => { const q = Number(it.q) || 0; if (q <= 0) return; const pid = saleItemPid(it), w = pid && db.warehouse.find(x => String(x.productId) === pid);
+                if (!w) { miss.push({ name: it.name, q }); return; } w.qty = (Number(w.qty) || 0) + sign * q; stockLog(sign > 0 ? 'sale_undo' : 'sale_redo', pid, sign * q, why); done.push({ pid, name: it.name, q }); });
+            return { done, miss };
+        }
+        function strashPrune() { const lim = Date.now() - 30 * 864e5; db.saleTrash = (db.saleTrash || []).filter(t => (t.ts || 0) >= lim); }
+        async function strashScanBackups() {   // tìm đơn đã xóa còn trong bản sao trên máy này (trước bản 7.2)
+            const have = new Set(allSales().map(h => recSig('sales', h))), inTrash = new Set((db.saleTrash || []).map(t => recSig('sales', t.rec))), out = new Map();
+            const take = (src, label) => { if (!src) return; [].concat(src.salesHistory || [], (src.historyArchive && src.historyArchive.sales) || []).forEach(h => { const k = recSig('sales', h); if (h && h.time && !have.has(k) && !inTrash.has(k) && !out.has(k)) out.set(k, { rec: h, label }); }); };
+            try { const d = await syncIdbOpen(); if (d) for (const key of ['base', 'before_merge']) { const v = await new Promise(r => { const rq = d.transaction('k', 'readonly').objectStore('k').get(key); rq.onsuccess = () => r(rq.result || null); rq.onerror = () => r(null); }); if (v && v.txt) try { take(JSON.parse(v.txt), key === 'base' ? 'bản đồng bộ gần nhất' : 'bản trước lần gộp'); } catch (e) { } } } catch (e) { }
+            ['hoangde_conflict_backup', 'hoangde_safe_fallback_db'].forEach(k => { try { take(JSON.parse(localStorage.getItem(k) || 'null'), 'bản sao lưu trên máy'); } catch (e) { } });
+            return [...out.values()];
+        }
+        let STR = { found: null };
+        async function strashOpen(scan) {
+            strashPrune(); if (scan) { STR.found = await strashScanBackups(); }
+            const T = db.saleTrash || [], admin = isAdminU(), el = document.getElementById('strash-modal'); if (el) el.remove();
+            const row = (h, extra, btns) => `<div class="p-3 rounded-xl border border-theme-border bg-theme-input/40 space-y-1"><div class="flex justify-between gap-2"><b class="text-sm truncate">${escHtml(h.storeName || '')}</b><b class="text-amber-500 shrink-0">${fmtVnd(saleNet(h))}</b></div><div class="text-[11px] opacity-70">${escHtml(h.time || '')} · @${escHtml(h.username || '')}</div><div class="text-[11px] opacity-80 break-words">${escHtml((h.items || []).map(it => it.name + ' x' + it.q).join(', ') || h.note || '')}</div><div class="text-[11px] opacity-60">${extra}</div><div class="flex gap-2 pt-1">${btns}</div></div>`;
+            const m = document.createElement('div'); m.id = 'strash-modal'; m.className = 'fixed inset-0 z-[65] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto hide-scrollbar bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+                <div class="flex justify-between items-center"><b class="text-base">🗑 Thùng rác đơn hàng (${T.length})</b><button onclick="document.getElementById('strash-modal').remove()" class="w-9 h-9 rounded-xl border border-theme-border"><i class="fa-solid fa-xmark"></i></button></div>
+                <div class="text-[11px] opacity-70">Giữ 30 ngày. Khôi phục: đơn quay lại như cũ${' '}(nếu lúc xóa đã trả kho thì trừ lại kho).</div>
+                ${T.length ? T.map((t, i) => row(t.rec, 'Xóa lúc ' + escHtml(t.deletedAt) + ' bởi @' + escHtml(t.deletedBy || '') + (t.back ? ' · <span class="text-emerald-500">đã trả kho</span>' : ' · không trả kho'), `<button onclick="strashRestore(${i})" class="flex-1 h-9 rounded-lg bg-emerald-600 text-white text-xs font-bold">Khôi phục</button>${admin ? `<button onclick="strashPurge(${i})" class="h-9 px-3 rounded-lg border border-rose-500/40 text-rose-400 text-xs font-bold">Xóa vĩnh viễn</button>` : ''}`)).join('') : '<div class="text-xs opacity-60 text-center py-4">Thùng rác trống.</div>'}
+                <div class="pt-2 border-t border-theme-border space-y-2"><button onclick="strashOpen(true)" class="w-full h-10 rounded-xl border border-dashed border-sky-500/60 text-sky-400 text-xs font-bold">🔍 Tìm đơn đã xóa còn trong bản sao của máy này</button>
+                ${STR.found ? (STR.found.length ? STR.found.map((f, i) => row(f.rec, 'Tìm thấy trong ' + escHtml(f.label) + ' · lúc xóa không trả kho', `<button onclick="strashRestoreFound(${i})" class="flex-1 h-9 rounded-lg bg-sky-600 text-white text-xs font-bold">Khôi phục đơn này</button>`)).join('') : '<div class="text-xs opacity-60 text-center">Máy này không còn bản sao nào chứa đơn đã xóa. Thử mở app trên máy khác (iPad, máy tính) rồi bấm lại nút này.</div>') : ''}</div></div>`;
+            document.body.appendChild(m);
+        }
+        function strashPut(h) { const x = JSON.parse(JSON.stringify(h)); if (isTodayTime(x.time)) db.salesHistory.unshift(x); else archiveOf().sales.unshift(x); }
+        function strashRestore(i) {
+            const t = (db.saleTrash || [])[i]; if (!t || !confirm('Khôi phục đơn ' + t.rec.storeName + ' – ' + fmtVnd(saleNet(t.rec)) + '?' + (t.back ? '\n(Lúc xóa đã trả kho → sẽ TRỪ LẠI kho)' : ''))) return;
+            if (recSig && allSales().some(h => recSig('sales', h) === recSig('sales', t.rec))) { alert('Đơn này đã có trong lịch sử.'); return; }
+            if (t.back) saleRestock(t.rec, -1, 'Khôi phục đơn ' + t.rec.time + ' – ' + (t.rec.storeName || ''));
+            strashPut(t.rec); db.saleTrash.splice(i, 1); saveData(); strashOpen(); render();
+        }
+        function strashRestoreFound(i) {
+            const f = (STR.found || [])[i]; if (!f || !confirm('Khôi phục đơn ' + f.rec.storeName + ' – ' + fmtVnd(saleNet(f.rec)) + '?\n(Lúc xóa chưa trả kho nên tồn kho giữ nguyên)')) return;
+            strashPut(f.rec); STR.found.splice(i, 1); saveData(); strashOpen(); render(); alert('Đã khôi phục đơn. Giờ có thể bấm 🔁 Đổi tiệm trên đơn này.');
+        }
+        function strashPurge(i) { const t = (db.saleTrash || [])[i]; if (!t || !isAdminU() || !confirm('Xóa VĨNH VIỄN đơn này khỏi thùng rác? Không khôi phục được nữa.')) return; db.saleTrash.splice(i, 1); saveData(); strashOpen(); }
+        // Đổi cửa hàng cho đơn bán nhầm tiệm
+        let SMV = { key: '', arch: false, q: '' };
+        function saleFindByKey(key) { const a = db.salesHistory || [], b = (db.historyArchive && db.historyArchive.sales) || []; let h = a.find(x => saleKeyOf(x) === key); if (h) return h; return b.find(x => saleKeyOf(x) === key) || null; }
+        function saleMoveOpen(key) { SMV = { key, q: '' }; saleMoveRender(); }
+        function saleMoveRender() {
+            const h = saleFindByKey(SMV.key); if (!h) return; const q = normTxt(SMV.q || '').trim(), L = (db.stores || []).filter(s => !q || stQ(s).includes(q)).slice(0, 30);
+            let m = document.getElementById('smv-modal'); const keepQ = !!m;
+            if (!m) { m = document.createElement('div'); m.id = 'smv-modal'; m.className = 'fixed inset-0 z-[66] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m);
+                m.innerHTML = `<div class="w-full sm:max-w-md max-h-[90vh] flex flex-col bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-4 space-y-3"><div class="flex justify-between items-center"><b class="text-sm">🔁 Đổi cửa hàng cho đơn</b><button onclick="document.getElementById('smv-modal').remove()" class="w-9 h-9 rounded-xl border border-theme-border"><i class="fa-solid fa-xmark"></i></button></div>
+                    <div class="text-[11px] opacity-75">Đơn ${escHtml(h.time)} · ${fmtVnd(saleNet(h))}<br>Đang là: <b>${escHtml(h.storeName || '')}</b> – giữ nguyên hàng, tiền, kho.</div>
+                    <input id="smv-q" oninput="SMV.q=this.value;saleMoveRender()" placeholder="Tìm tiệm đúng (tên, chủ, SĐT, #mã)…" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm"><div id="smv-list" class="overflow-y-auto space-y-1.5 min-h-0"></div></div>`; }
+            m.querySelector('#smv-list').innerHTML = L.map(s => `<button onclick="saleMoveDo('${escHtml(String(s.id))}')" class="w-full text-left p-2.5 rounded-xl border border-theme-border bg-theme-input/40 text-xs"><b>${escHtml(stName(s))}</b><div class="opacity-60 truncate">${escHtml([s.owner, s.phone, s.address].filter(Boolean).join(' · '))}</div></button>`).join('') || '<div class="text-xs opacity-60 text-center py-3">Không tìm thấy tiệm.</div>';
+            if (!keepQ) setTimeout(() => { const i = document.getElementById('smv-q'); if (i) i.focus(); }, 50);
+        }
+        function saleMoveDo(sid) {
+            const h = saleFindByKey(SMV.key), st = (db.stores || []).find(s => String(s.id) === String(sid)); if (!h || !st) return;
+            if (lockGuard && lockGuard(h.time)) return;
+            if (!confirm('Chuyển đơn ' + fmtVnd(saleNet(h)) + '\n từ: ' + h.storeName + '\n sang: ' + stName(st) + ' ?')) return;
+            const oldS = recSig('sales', h), oldK = saleKeyOf(h), from = h.storeName;
+            Object.assign(h, { storeName: st.name, storeId: st.id, storeNo: st.no, address: st.address || '', owner: st.owner || '', phone: st.phone || '', movedFrom: from, movedAt: vnNowStr() }); delete h.retail;
+            const newS = recSig('sales', h), newK = saleKeyOf(h);
+            ((db.settings && db.settings.payouts) || []).forEach(p => (p.sales || []).forEach(x => { if (x.s === oldS) x.s = newS; if (x.k === oldK) x.k = newK; }));   // giữ trạng thái đã nộp tiền
+            saveData(); const m = document.getElementById('smv-modal'); if (m) m.remove(); render(); alert('Đã chuyển đơn sang ' + stName(st) + '.');
+        }
+        // ↩️ Hoàn kho đơn đã xóa (cộng tồn, ghi lịch sử kho, KHÔNG tạo phiếu nhập)
+        let HK = { lines: [], q: '' };
+        function hkOpen() { HK = { lines: [], q: '' }; hkRender(); }
+        function hkRender() {
+            const q = normTxt(HK.q || '').trim(), P = q ? db.productsMaster.filter(p => normTxt(p.name + ' ' + prodCode(p)).includes(q)).slice(0, 12) : [];
+            let m = document.getElementById('hk-modal'); const fresh = !m;
+            if (!m) { m = document.createElement('div'); m.id = 'hk-modal'; m.className = 'fixed inset-0 z-[66] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m);
+                m.innerHTML = `<div class="w-full sm:max-w-md max-h-[92vh] flex flex-col bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-4 space-y-3"><div class="flex justify-between items-center"><b class="text-sm">↩️ Hoàn kho đơn đã xóa</b><button onclick="document.getElementById('hk-modal').remove()" class="w-9 h-9 rounded-xl border border-theme-border"><i class="fa-solid fa-xmark"></i></button></div>
+                    <div class="text-[11px] opacity-75">Cộng lại tồn kho cho hàng của đơn đã xóa nhầm. Ghi vào lịch sử kho, <b>không tạo phiếu nhập</b> (báo cáo nhập & so tồn kế toán không bị sai).</div>
+                    <input id="hk-q" oninput="HK.q=this.value;hkRender()" placeholder="Tìm sản phẩm (tên / mã)…" class="w-full h-11 px-3 rounded-xl bg-theme-input border border-theme-border text-sm">
+                    <div id="hk-res" class="space-y-1 overflow-y-auto max-h-48"></div><div id="hk-lines" class="space-y-1.5"></div>
+                    <input id="hk-note" placeholder="Ghi chú (vd: đơn Nguyên Hồng 1.480.000đ xóa nhầm)" class="w-full h-10 px-3 rounded-xl bg-theme-input border border-theme-border text-xs">
+                    <button onclick="hkSave()" class="w-full h-11 rounded-xl bg-emerald-600 text-white font-bold text-sm">Cộng lại vào kho</button></div>`; }
+            m.querySelector('#hk-res').innerHTML = P.map(p => { const w = db.warehouse.find(x => String(x.productId) === String(p.id)); return `<button onclick="hkAdd('${escHtml(String(p.id))}')" class="w-full text-left p-2 rounded-lg border border-theme-border text-xs flex justify-between gap-2"><span class="truncate">${escHtml(p.name)} <span class="opacity-50">${escHtml(prodCode(p))}</span></span><span class="shrink-0 opacity-70">tồn ${w ? w.qty : 0}</span></button>`; }).join('');
+            m.querySelector('#hk-lines').innerHTML = HK.lines.map((l, i) => { const p = db.productsMaster.find(x => String(x.id) === l.pid); return `<div class="flex items-center gap-2 text-xs"><span class="flex-1 truncate font-semibold">${escHtml(p ? p.name : l.pid)}</span><input type="number" inputmode="numeric" min="1" value="${l.q}" oninput="HK.lines[${i}].q=parseInt(this.value)||0" class="w-20 h-9 px-2 rounded-lg bg-theme-input border border-theme-border text-center"><button onclick="HK.lines.splice(${i},1);hkRender()" class="w-9 h-9 rounded-lg border border-rose-500/40 text-rose-400"><i class="fa-solid fa-xmark"></i></button></div>`; }).join('');
+            if (fresh) setTimeout(() => { const i = document.getElementById('hk-q'); if (i) i.focus(); }, 50);
+        }
+        function hkAdd(pid) { if (!HK.lines.some(l => l.pid === pid)) HK.lines.push({ pid, q: 1 }); HK.q = ''; const i = document.getElementById('hk-q'); if (i) i.value = ''; hkRender(); }
+        function hkSave() {
+            const L = HK.lines.filter(l => l.q > 0); if (!L.length) { alert('Chọn sản phẩm và số lượng.'); return; }
+            const note = (document.getElementById('hk-note').value || '').trim(), why = 'Hoàn kho – đơn xóa nhầm' + (note ? ': ' + note : '');
+            if (!confirm('Cộng lại vào kho:\n' + L.map(l => { const p = db.productsMaster.find(x => String(x.id) === l.pid); return '• ' + (p ? p.name : l.pid) + ' +' + l.q; }).join('\n'))) return;
+            L.forEach(l => { let w = db.warehouse.find(x => String(x.productId) === l.pid); if (!w) { w = { productId: isNaN(Number(l.pid)) ? l.pid : Number(l.pid), qty: 0 }; db.warehouse.push(w); } w.qty = (Number(w.qty) || 0) + l.q; stockLog('sale_undo', l.pid, l.q, why); });
+            saveData(); document.getElementById('hk-modal').remove(); render(); alert('Đã cộng lại vào kho.');
+        }
         function deleteSalesRecord(i) {
             const h = (db.salesHistory || [])[i]; if (!h) return; if (lockGuard(h.time)) return;   // v3.7
-            if (!confirm('Xóa đơn hàng này?\n\n' + h.time + ' - ' + h.storeName + '\n' + h.note + '\n\nLưu ý: xóa đơn KHÔNG hoàn lại số lượng vào kho.')) return;
+            if (!confirm('Xóa đơn hàng này?\n\n' + h.time + ' - ' + h.storeName + '\n' + h.note + '\n\n(Đơn vào 🗑 Thùng rác – khôi phục được trong 30 ngày)')) return;
+            const back = confirm('TRẢ HÀNG của đơn này VỀ KHO?\n\nOK = cộng lại số lượng vào tồn kho (bán nhầm / khách không lấy)\nHủy = giữ nguyên tồn kho, chỉ xóa đơn');
+            const R = back ? saleRestock(h, +1, 'Xóa đơn ' + h.time + ' – ' + (h.storeName || '')) : { done: [], miss: [] };
+            (db.saleTrash = db.saleTrash || []).unshift({ rec: JSON.parse(JSON.stringify(h)), deletedAt: vnNowStr(), ts: Date.now(), deletedBy: (getCurrentUser() || {}).username || '', back, restocked: R.done });
             db.salesHistory.splice(i, 1);
             saveData(); render();
+            if (back) alert('Đã xóa đơn và trả về kho:\n' + (R.done.map(x => '• ' + x.name + ' +' + x.q).join('\n') || '(không có)') + (R.miss.length ? '\n\n⚠️ Không tìm thấy trong kho (cộng tay bằng ↩️ Hoàn kho):\n' + R.miss.map(x => '• ' + x.name + ' x' + x.q).join('\n') : ''));
         }
 
         // ===== Bản 43: kho lưu trữ lịch sử (không mất khi dọn bộ nhớ đệm), lịch sử theo ngày Việt Nam =====
@@ -8642,7 +8742,7 @@
                         <td class="p-3.5 text-xs font-bold text-amber-500 whitespace-nowrap">${h.discountStr || '0 đ'}</td>
                         <td class="p-3.5"><div class="flex gap-1.5 flex-wrap">${ph}</div></td>
                         <td class="p-3.5 text-center"><button onclick="viewSavedBill(${hIdx}${arch ? ', true' : ''})" class="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-receipt mr-1"></i>Xem bill</button>${invCanEdit(h) ? `<button onclick="openInvEdit(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="mt-1.5 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-500 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-pen-to-square mr-1"></i>${isAdminU() ? 'Sửa hóa đơn' : 'Yêu cầu sửa'}</button>` : ''}</td>
-                        <td class="p-3.5 text-center">${arch ? '<span class="text-[10px] opacity-60">Đã lưu trữ</span>' : `<button onclick="deleteSalesRecord(${hIdx})" class="px-3 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-trash-can mr-1"></i>Xóa</button>`}</td>
+                        <td class="p-3.5 text-center whitespace-nowrap"><button onclick="saleMoveOpen(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="px-3 py-1 mr-1 bg-sky-500/10 border border-sky-500/20 text-sky-400 rounded text-xs font-semibold">🔁 Đổi tiệm</button>${arch ? '<span class="text-[10px] opacity-60">Đã lưu trữ</span>' : `<button onclick="deleteSalesRecord(${hIdx})" class="px-3 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-trash-can mr-1"></i>Xóa</button>`}</td>
                     </tr>`; };
                 const checkRow = r => { const h = r.h, idx = r.idx, arch = r.src === 'a';
                     const ph = arch ? photoCell(r) : (h.photo ? `<img src="${h.photo}" class="w-16 h-10 object-cover rounded border border-theme-border shadow-sm cursor-pointer hover:opacity-80 transition" onclick="openGlobalPhotoEdit('checkin_history_photo', ${idx})" title="Nhấn để đổi ảnh" />` : 'N/A');
@@ -8663,9 +8763,9 @@
                         ${isS ? `<div class="flex justify-between gap-2 text-xs"><span class="opacity-75">@${escHtml(h.username || '')}${h.discountStr && h.discountStr !== '0 đ' ? ' · giảm ' + escHtml(h.discountStr) : ''}</span><b class="text-amber-500">${rpFmt(saleNet(h))} đ</b></div>` : `<div class="text-xs opacity-75">@${escHtml(h.username || '')}</div>`}
                         <div class="text-xs opacity-80 break-words">${escHtml(h.note || '')}${isS ? invBadges(h) : ''}</div>
                         ${ph ? `<div class="flex gap-1.5 flex-wrap">${ph}</div>` : ''}
-                        ${isS ? `<div class="flex gap-2 pt-0.5"><button onclick="viewSavedBill(${r.idx}${arch ? ', true' : ''})" class="flex-1 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">Xem hóa đơn</button>${invCanEdit(h) ? `<button onclick="openInvEdit(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="flex-1 h-9 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-bold">${isAdminU() ? 'Sửa hóa đơn' : 'Yêu cầu sửa'}</button>` : ''}${arch ? '' : `<button onclick="deleteSalesRecord(${r.idx})" class="h-9 px-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold">Xóa</button>`}</div>` : ''}</div>`; };
+                        ${isS ? `<div class="flex gap-2 pt-0.5"><button onclick="viewSavedBill(${r.idx}${arch ? ', true' : ''})" class="flex-1 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">Xem hóa đơn</button>${invCanEdit(h) ? `<button onclick="openInvEdit(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="flex-1 h-9 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs font-bold">${isAdminU() ? 'Sửa hóa đơn' : 'Yêu cầu sửa'}</button>` : ''}<button onclick="saleMoveOpen(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="h-9 px-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-400 text-xs font-bold">🔁 Đổi tiệm</button>${arch ? '' : `<button onclick="deleteSalesRecord(${r.idx})" class="h-9 px-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold">Xóa</button>`}</div>` : ''}</div>`; };
                 const mDay = g => `<div class="px-3 py-2 bg-amber-500/10 text-xs font-bold text-amber-500">📅 ${histDayLabel(g.k)} · ${g.rows.length} ${kind === 'sales' ? 'đơn · ' + rpFmt(g.rows.reduce((t, r) => t + saleNet(r.h), 0)) + ' đ' : 'lượt'}</div>`;
-                bodyHtml = (kind === 'sales' ? invPanel() : '') + `
+                bodyHtml = (kind === 'sales' ? `<div class="flex gap-2 mb-2"><button onclick="strashOpen()" class="flex-1 h-10 rounded-xl border border-theme-border bg-theme-card text-xs font-bold">🗑 Thùng rác đơn hàng (${(db.saleTrash || []).length})</button><button onclick="hkOpen()" class="flex-1 h-10 rounded-xl border border-theme-border bg-theme-card text-xs font-bold">↩️ Hoàn kho đơn đã xóa</button></div>` + invPanel() : '') + `
                     <div class="sm:hidden bg-theme-card border border-theme-border rounded-2xl shadow-sm overflow-hidden">
                         <div class="p-3 bg-black/20 border-b border-theme-border font-bold text-xs uppercase">${isArch ? 'Kho lưu trữ' : kind === 'sales' ? 'Bán hàng hôm nay' : 'Check-in hôm nay'}</div>
                         ${recs.length ? shown.map(g => mDay(g) + g.rows.map(mCard).join('')).join('') : '<div class="p-8 text-center text-xs opacity-60">Chưa có dữ liệu.</div>'}
@@ -11892,7 +11992,7 @@
                 discountStr: discountStr,
                 gross: subTotal, net: grandTotal, discountAmount: discountAmount, pay: pay.value, vat: !!(document.getElementById('order-vat') || {}).checked || undefined,   // Bản 80
                 owner: store.owner || '', phone: store.phone || '', saleName: user.fullname || user.username,
-                items: Object.keys(orderCart).map(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)); return p ? { name: p.name, q: Math.min(parseInt(orderCart[pid]) || 0, 99999), price: orderUnit(p) } : null; }).filter(Boolean),
+                items: Object.keys(orderCart).map(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)); return p ? { pid: String(p.id), name: p.name, q: Math.min(parseInt(orderCart[pid]) || 0, 99999), price: orderUnit(p) } : null; }).filter(Boolean),
                 retail: rt || undefined,   // v5.3: bán lẻ {name, phone, address}
                 gps: rt ? { ok: false, why: 'retail', at: Date.now() } : saleGpsSnap(store),   // Bản 68: vị trí lúc bán (chỉ để tính đã ghé tiệm)
                 photos: [...orderPhotos],
