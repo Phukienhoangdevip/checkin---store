@@ -5866,8 +5866,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 181;
+        const APP_VER = 182;
         const APP_NOTES = {
+            182: ['Bản đồ & ✍ Vẽ tuyến: tiệm đã ghé trong vòng hiện tại hiện chấm xanh nhạt ✓ (hôm nay: xanh đậm) – chỉ khi Đặt lại vòng mới trở về vàng; thanh vẽ tuyến hiện "Vòng này đã ghé x/y tiệm"'],
             181: ['Điểm bán → Theo lộ trình: TẤT CẢ tiệm đã ghé xuống cuối (khối "✓ Đã ghé", theo giờ check-in); chặng đang đi lên đầu – không phải lướt tìm', 'Bản đồ nhỏ: bấm tên cửa hàng là mở thẳng thẻ cửa hàng đó (tô viền cam)'],
             180: ['Điểm bán → Theo lộ trình: nút ⏰ Ghé sau (15 phút / 30 phút / 1 tiếng / cuối ngày) khi chủ đi vắng – tiệm xuống dưới, không tính check-in; đến giờ tự lên đầu "Đến giờ quay lại"; Bỏ hẹn; bản đồ nhỏ hiện ⏰ vàng'],
             179: ['Lịch trình: tiệm đã check-in gạch tên và xuống cuối (trong từng chặng) ở Bản đồ, Điểm bán → Theo lộ trình, Hôm nay – thứ tự tuyến đã lưu giữ nguyên', 'Bản đồ nhỏ thành khung chữ nhật: bản đồ + cột tên cửa hàng (tiệm tiếp theo trên cùng, đã ghé gạch tên trôi xuống), bấm tên để xem tiệm trên bản đồ'],
@@ -13289,6 +13290,7 @@
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#f59e0b"></span> Đã chọn</span>
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#94a3b8"></span> Chưa chọn</span>
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#10b981"></span> Đã ghé hôm nay</span>
+                        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#6ee7b7"></span> Đã ghé trong vòng</span>
                         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></span> Vị trí của tôi</span>
                     </div>
                     <button type="button" onclick="homeGo()" class="w-full h-11 rounded-xl bg-theme-card border border-amber-500/50 text-amber-500 text-sm font-bold"><i class="fa-solid fa-house mr-2"></i>Trở về công ty</button>
@@ -13504,10 +13506,12 @@
             const ll = MD.seq.map(mapById).filter(Boolean).map(s => [Number(s.lat), Number(s.lng)]);
             if (mapMeOk() && ll.length) L.polyline([[currentLivePos.lat, currentLivePos.lng], ll[0]], { color: '#8b5cf6', weight: 3, opacity: .6, dashArray: '6 8' }).addTo(layer);
             if (ll.length > 1) L.polyline(ll, { color: '#8b5cf6', weight: 4, opacity: .95 }).addTo(layer);
-            mdStores().forEach(s => { const id = String(s.id), n = idx[id], v = visitedToday(s);
-                const icon = n ? mapIcon('#8b5cf6', 30, n, '#fff') : mapIcon(v ? '#10b981' : (mapState.sel.has(id) ? '#f59e0b' : '#94a3b8'), 22, v ? '✓' : '', '#fff');
+            const RVs = mapRoundVis();
+            mdStores().forEach(s => { const id = String(s.id), n = idx[id], v = visitedToday(s), vr = !v && RVs.has(id);   // v6.9: đã ghé trong vòng = xanh nhạt ✓
+                const icon = n ? mapIcon('#8b5cf6', 30, n, '#fff') : v ? mapIcon('#10b981', 22, '✓', '#fff') : vr ? mapIcon('#6ee7b7', 20, '✓', '#065f46') : mapIcon(mapState.sel.has(id) ? '#f59e0b' : '#94a3b8', 22, '', '#fff');
                 L.marker([Number(s.lat), Number(s.lng)], { icon, zIndexOffset: n ? 800 : 0, title: stName(s) }).on('click', () => mdTap(id)).addTo(layer); });
         }
+        function mapRoundVis() { try { const m = trkVisitedSince(trkUserSel()); return { has: id => m.has(String(id)), size: m.size || 0 }; } catch (e) { return { has: () => false, size: 0 }; } }
         function mdTap(id) { if (MD.swipe) return; MD.hist.push(MD.seq.slice()); const i = MD.seq.indexOf(id); if (i >= 0) MD.seq.splice(i, 1); else MD.seq.push(id); mapDrawAll(); mdBar(); }
         function mdUndo() { if (!MD.hist.length) return; MD.seq = MD.hist.pop(); mapDrawAll(); mdBar(); }
         function mdClear() { if (!MD.seq.length) return; MD.hist.push(MD.seq.slice()); MD.seq = []; mapDrawAll(); mdBar(); }
@@ -13534,7 +13538,7 @@
             if (!MD.on) { if (bar) bar.remove(); return; }
             if (!bar) { bar = document.createElement('div'); bar.id = 'md-bar'; box.appendChild(bar); L.DomEvent.disableClickPropagation(bar); L.DomEvent.disableScrollPropagation(bar); }
             const n = MD.seq.length;
-            bar.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><b>✍️ Tuyến tự vẽ: <span id="md-n">${n}</span> điểm</b><span style="opacity:.75;font-size:11px;text-align:right">${MD.swipe ? 'Lướt ngón tay qua các chấm' : 'Chạm chấm theo thứ tự · chạm lại để bỏ'}</span></div>
+            bar.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px"><b>✍️ Tuyến tự vẽ: <span id="md-n">${n}</span> điểm${(() => { const A = mdStores(), R = mapRoundVis(), k = A.filter(x => visitedToday(x) || R.has(x.id)).length; return `<span style="display:block;font-weight:500;font-size:11px;opacity:.8">Vòng này đã ghé ${k}/${A.length} tiệm · <span style="color:#6ee7b7">✓ xanh</span> = đã đi</span>`; })()}</b><span style="opacity:.75;font-size:11px;text-align:right">${MD.swipe ? 'Lướt ngón tay qua các chấm' : 'Chạm chấm theo thứ tự · chạm lại để bỏ'}</span></div>
                 <div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px"><button type="button" class="${MD.swipe ? 'on' : ''}" onclick="mdSwipe()">👆 Vuốt nối${MD.swipe ? ' ✓' : ''}</button><button type="button" onclick="mdUndo()" ${MD.hist.length ? '' : 'disabled'}>↶ Hoàn tác</button><button type="button" onclick="mdClear()" ${n ? '' : 'disabled'}>Xóa hết</button></div>
                 <div style="display:grid;grid-template-columns:2fr 1fr;gap:6px;margin-top:6px"><button type="button" class="pri" onclick="mdUse()" ${n ? '' : 'disabled'}>✓ Dùng tuyến này (<span id="md-n2">${n}</span> điểm)</button><button type="button" onclick="mdToggle()">✕ Thoát</button></div>`;
         }
@@ -13595,6 +13599,7 @@
             }
             if (MD.on) { mdDrawInto(mapLayer); mapMeMarker = null; mapUpdateMe(); return; }   // v3.3: chế độ tự vẽ tuyến
             cluDrawInto(mapLayer); trkDrawInto(mapLayer);
+            const RVs = mapRoundVis();
             if (road) L.polyline(road.coords, { color: '#0ea5e9', weight: 5, opacity: .85 }).addTo(mapLayer);
             else if (line.length > 1) L.polyline(line, { color: '#f59e0b', weight: 4, opacity: .9, dashArray: '8 8' }).addTo(mapLayer);
             mapStores().filter(mapHasCoord).forEach(s => {
@@ -13602,6 +13607,7 @@
                 let icon;
                 if (n) icon = mapIcon(v ? '#10b981' : mapKhuColor(mapKhu(s)), 28, n);
                 else if (v) icon = mapIcon('#10b981', 20, '✓', '#fff');
+                else if (RVs.has(id)) icon = mapIcon('#6ee7b7', 18, '✓', '#065f46');   // v6.9: đã ghé trong vòng
                 else if (sel) icon = mapIcon('#f59e0b', 20, '');
                 else icon = mapIcon('#94a3b8', 16, '');
                 L.marker([Number(s.lat), Number(s.lng)], { icon, zIndexOffset: n ? 500 : (sel ? 200 : 0) }).bindPopup(() => mapPopupHtml(s)).addTo(mapLayer);
