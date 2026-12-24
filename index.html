@@ -2884,48 +2884,76 @@
             allSales().forEach(h => { if (!(admin || h.username === u.username)) return; const t = dk(h.time); if (!t) return; const d = g(t), n = saleNet(h); d.net += n; d.ord.push({ name: h.storeName || 'Khách lẻ', n, who: nm(h.username), time: String(h.time || '') }); });
             allCheckins().forEach(h => { if (h.closed || !(admin || h.username === u.username)) return; const t = dk(h.time); if (!t) return; g(t).ck.push({ name: h.storeName || (mapById(String(h.storeId)) ? stName(mapById(String(h.storeId))) : 'Tiệm'), who: nm(h.username), time: String(h.time || '') }); });
             (db.stores || []).forEach(s => { const id = Number(s.id); if (!(id > 1.5e12) || !(admin || s.createdBy === u.username)) return; const t = parseDayKey(dKeyTs(id)); if (t) g(t).neu.push({ name: stName(s), who: nm(s.createdBy) }); });
+            const WM = (db.settings && db.settings.workMarks) || {};
+            Object.keys(WM).forEach(un => { if (!(admin || un === u.username)) return; Object.keys(WM[un] || {}).forEach(k => { const t = parseDayKey(k), x = WM[un][k]; if (t && x) { const d = g(t); d.mk = d.mk || []; d.mk.push({ user: un, who: nm(un), type: x.type, note: x.note || '', by: x.by || '' }); } }); });
             return { D, admin };
+        }
+        // v7.1: ghi công thủ công (kiểm xe, họp…) – vẫn tính ngày đi làm
+        const WD_TYPES = [['car', '🚗', 'Kiểm xe / bảo dưỡng xe'], ['meet', '👥', 'Họp'], ['office', '📦', 'Làm kho / văn phòng'], ['trip', '🧳', 'Đi công tác'], ['other', '✏️', 'Khác']];
+        const wdT = k => WD_TYPES.find(x => x[0] === k) || WD_TYPES[4];
+        const wdKey = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
+        function wdForm(un) { const me = getCurrentUser(); WD.form = { user: un || me.username, type: 'car', note: '' }; const x = (((db.settings || {}).workMarks || {})[WD.form.user] || {})[wdKey(WD.sel)]; if (x) { WD.form.type = x.type; WD.form.note = x.note || ''; } wdRender(); }
+        function wdFormSet(k, v) { WD.form[k] = v; if (k === 'user') { const x = (((db.settings || {}).workMarks || {})[v] || {})[wdKey(WD.sel)]; if (x) { WD.form.type = x.type; WD.form.note = x.note || ''; } } wdRender(); }
+        function wdMarkSave() {
+            const me = getCurrentUser(), f = WD.form; if (!f || !WD.sel) return; const note = (document.getElementById('wd-note') || {}).value || '';
+            if (f.type === 'other' && !note.trim()) { alert('Chọn "Khác" thì ghi rõ lý do vào ô ghi chú.'); return; }
+            if (me.role !== 'admin' && f.user !== me.username) { alert('Chỉ ghi công cho chính mình.'); return; }
+            db.settings = db.settings || {}; const W = db.settings.workMarks = db.settings.workMarks || {}; W[f.user] = W[f.user] || {};
+            W[f.user][wdKey(WD.sel)] = { type: f.type, note: note.trim(), by: me.username, at: vnNowStr() }; WD.form = null; saveData(); wdRender(); render();
+        }
+        function wdMarkDel(un) {
+            const me = getCurrentUser(); if (me.role !== 'admin' && un !== me.username) return; const W = (db.settings || {}).workMarks || {};
+            if (!W[un] || !W[un][wdKey(WD.sel)] || !confirm('Xóa ghi công ngày này?')) return; delete W[un][wdKey(WD.sel)]; saveData(); wdRender(); render();
         }
         const wdShort = n => n >= 1e6 ? (Math.round(n / 1e5) / 10).toString().replace('.', ',') + 'tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
         const wdHm = t => { const m = String(t).match(/(\d{1,2}:\d{2})/); return m ? m[1] : ''; };
         function wdOpen() { const R = revRange(), a = new Date(R ? R.a : Date.now()); WD.m = new Date(a.getFullYear(), a.getMonth(), 1).getTime(); WD.sel = null; wdRender(); }
         function wdShift(k) { const d = new Date(WD.m); WD.m = new Date(d.getFullYear(), d.getMonth() + k, 1).getTime(); WD.sel = null; wdRender(); }
-        function wdPick(t) { WD.sel = WD.sel === t ? null : t; wdRender(); }
+        function wdPick(t) { WD.sel = WD.sel === t ? null : t; WD.form = null; wdRender(); }
         function wdRender() {
             const { D, admin } = wdData(), m0 = new Date(WD.m), y = m0.getFullYear(), mo = m0.getMonth(), nd = new Date(y, mo + 1, 0).getDate(), lead = (m0.getDay() + 6) % 7, today = dOnly(Date.now());
-            let work = 0, sold = 0, ckOnly = 0, tot = 0, mx = 0;
-            for (let i = 1; i <= nd; i++) { const d = D.get(new Date(y, mo, i).getTime()); if (!d) continue; work++; tot += d.net; if (d.ord.length) { sold++; mx = Math.max(mx, d.net); } else ckOnly++; }
+            let work = 0, sold = 0, ckOnly = 0, mkOnly = 0, tot = 0, mx = 0; const act = d => d && (d.ord.length || d.ck.length || d.neu.length);
+            for (let i = 1; i <= nd; i++) { const d = D.get(new Date(y, mo, i).getTime()); if (!d) continue; work++; tot += d.net; if (d.ord.length) { sold++; mx = Math.max(mx, d.net); } else if (act(d)) ckOnly++; else mkOnly++; }
             const cells = []; for (let i = 0; i < lead; i++) cells.push('<div></div>');
             for (let i = 1; i <= nd; i++) { const t = new Date(y, mo, i).getTime(), d = D.get(t), on = WD.sel === t;
                 let bg = 'background:rgba(148,163,184,.08)', fg = 'opacity:.45';
                 if (d && d.ord.length) { const k = mx ? 0.35 + 0.65 * (d.net / mx) : 1; bg = `background:rgba(16,185,129,${k.toFixed(2)})`; fg = 'color:#fff'; }
-                else if (d) { bg = 'background:rgba(59,130,246,.55)'; fg = 'color:#fff'; }
-                cells.push(`<button type="button" onclick="wdPick(${t})" style="${bg};${t === today ? 'box-shadow:inset 0 0 0 2px #f59e0b;' : ''}${on ? 'outline:2px solid #fff;outline-offset:1px;' : ''}" class="h-12 rounded-xl flex flex-col items-center justify-center leading-tight"><span style="${fg}" class="text-sm font-bold">${i}</span><span style="${fg}" class="text-[9px] font-semibold">${d ? (d.ord.length ? wdShort(d.net) : (d.ck.length ? d.ck.length + ' CI' : 'mới')) : ''}</span></button>`); }
+                else if (act(d)) { bg = 'background:rgba(59,130,246,.55)'; fg = 'color:#fff'; }
+                else if (d && d.mk) { bg = 'background:rgba(139,92,246,.6)'; fg = 'color:#fff'; }
+                cells.push(`<button type="button" onclick="wdPick(${t})" style="${bg};${t === today ? 'box-shadow:inset 0 0 0 2px #f59e0b;' : ''}${on ? 'outline:2px solid #fff;outline-offset:1px;' : ''}" class="h-12 rounded-xl flex flex-col items-center justify-center leading-tight"><span style="${fg}" class="text-sm font-bold">${i}</span><span style="${fg}" class="text-[9px] font-semibold">${d ? (d.ord.length ? wdShort(d.net) : d.ck.length ? d.ck.length + ' CI' : d.neu.length ? 'mới' : d.mk ? d.mk.map(x => wdT(x.type)[1]).slice(0, 2).join('') : '') : ''}</span></button>`); }
             let det = '';
-            if (WD.sel) { const d = D.get(WD.sel) || { net: 0, ord: [], ck: [], neu: [] }, ds = new Date(WD.sel), who = x => admin && x.who ? ` <span class="opacity-60">· ${escHtml(x.who)}</span>` : '';
+            if (WD.sel) { const d = D.get(WD.sel) || { net: 0, ord: [], ck: [], neu: [] }, me = getCurrentUser(), mk = d.mk || [], f = WD.form, ds = new Date(WD.sel), who = x => admin && x.who ? ` <span class="opacity-60">· ${escHtml(x.who)}</span>` : '';
                 const sec = (ic, t, arr, row) => `<div><div class="text-xs font-bold mb-1">${ic} ${t} (${arr.length})</div>${arr.length ? `<div class="space-y-0.5 text-[12px]">${arr.map(row).join('')}</div>` : '<div class="text-[11px] opacity-50">Không có</div>'}</div>`;
                 det = `<div class="mt-3 p-3 rounded-2xl border border-theme-border bg-theme-input space-y-3">
-                    <div class="flex justify-between items-baseline"><b class="text-sm">Ngày ${ds.getDate()}/${ds.getMonth() + 1}/${ds.getFullYear()}</b><span class="text-xs ${d.ord.length || d.ck.length || d.neu.length ? 'text-emerald-500' : 'opacity-60'} font-bold">${d.ord.length || d.ck.length || d.neu.length ? '✓ Có đi làm' : 'Không có hoạt động'}</span></div>
+                    <div class="flex justify-between items-baseline"><b class="text-sm">Ngày ${ds.getDate()}/${ds.getMonth() + 1}/${ds.getFullYear()}</b><span class="text-xs ${d.ord.length || d.ck.length || d.neu.length || mk.length ? 'text-emerald-500' : 'opacity-60'} font-bold">${d.ord.length || d.ck.length || d.neu.length ? '✓ Có đi làm' : mk.length ? '✓ Ghi công' : 'Không có hoạt động'}</span></div>
                     <div class="grid grid-cols-3 gap-2 text-center"><div class="p-2 rounded-xl bg-theme-card"><div class="text-[10px] opacity-60">Doanh thu</div><div class="text-sm font-bold text-amber-500">${wdShort(d.net)}</div><div class="text-[10px] opacity-60">${d.ord.length} đơn</div></div><div class="p-2 rounded-xl bg-theme-card"><div class="text-[10px] opacity-60">Check-in</div><div class="text-sm font-bold">${d.ck.length}</div><div class="text-[10px] opacity-60">lượt</div></div><div class="p-2 rounded-xl bg-theme-card"><div class="text-[10px] opacity-60">Điểm mới</div><div class="text-sm font-bold">${d.neu.length}</div><div class="text-[10px] opacity-60">tiệm</div></div></div>
                     ${sec('🛍', 'Điểm bán được hàng', d.ord, x => `<div class="flex justify-between gap-2"><span class="truncate">${escHtml(x.name)}${who(x)}</span><span class="shrink-0 font-semibold">${fmtVnd(x.n)}</span></div>`)}
                     ${sec('📍', 'Check-in', d.ck.slice().sort((a, b) => wdHm(a.time).padStart(5, '0').localeCompare(wdHm(b.time).padStart(5, '0'))), x => `<div class="flex justify-between gap-2"><span class="truncate">${escHtml(x.name)}${who(x)}</span><span class="shrink-0 opacity-70">${wdHm(x.time)}</span></div>`)}
-                    ${sec('🆕', 'Điểm mở mới', d.neu, x => `<div class="truncate">${escHtml(x.name)}${who(x)}</div>`)}</div>`; }
-            const el = document.getElementById('wd-modal'); if (el) el.remove();
+                    ${sec('🆕', 'Điểm mở mới', d.neu, x => `<div class="truncate">${escHtml(x.name)}${who(x)}</div>`)}
+                    ${mk.length ? `<div><div class="text-xs font-bold mb-1">🗂 Ghi công (${mk.length})</div><div class="space-y-1 text-[12px]">${mk.map(x => `<div class="flex items-center justify-between gap-2"><span class="min-w-0 truncate">${wdT(x.type)[1]} ${escHtml(wdT(x.type)[2])}${x.note ? ' – ' + escHtml(x.note) : ''}${who(x)}</span>${admin || x.user === me.username ? `<span class="shrink-0 flex gap-1"><button onclick="wdForm('${escHtml(x.user)}')" class="px-2 h-7 rounded-lg border border-theme-border text-[11px]">Sửa</button><button onclick="wdMarkDel('${escHtml(x.user)}')" class="px-2 h-7 rounded-lg border border-rose-500/40 text-rose-400 text-[11px]">Xóa</button></span>` : ''}</div>`).join('')}</div></div>` : ''}
+                    ${f ? `<div class="p-3 rounded-xl border border-violet-500/50 space-y-2"><div class="text-xs font-bold">➕ Ghi công ngày này</div>
+                        ${admin ? `<select onchange="wdFormSet('user', this.value)" class="w-full h-10 px-3 rounded-xl bg-theme-card border border-theme-border text-sm">${(db.users || []).filter(z => z.role !== 'ketoan').map(z => `<option value="${escHtml(z.username)}" ${z.username === f.user ? 'selected' : ''}>${escHtml(z.fullname || z.username)}${z.username === me.username ? ' (tôi)' : ''}</option>`).join('')}</select>` : ''}
+                        <div class="grid grid-cols-2 gap-1.5">${WD_TYPES.map(([k, ic, l]) => `<button onclick="wdFormSet('type','${k}')" class="h-10 px-2 rounded-xl text-[12px] font-semibold text-left ${f.type === k ? 'bg-violet-600 text-white' : 'bg-theme-card border border-theme-border'}">${ic} ${l}</button>`).join('')}</div>
+                        <input id="wd-note" value="${escHtml(f.note || '')}" oninput="WD.form.note=this.value" placeholder="${f.type === 'other' ? 'Ghi rõ lý do (bắt buộc)' : 'Ghi chú (không bắt buộc)'}" class="w-full h-10 px-3 rounded-xl bg-theme-card border border-theme-border text-sm">
+                        <div class="flex gap-2"><button onclick="wdMarkSave()" class="flex-1 h-10 rounded-xl bg-violet-600 text-white font-bold text-sm">Lưu – tính ngày đi làm</button><button onclick="WD.form=null;wdRender()" class="px-4 h-10 rounded-xl border border-theme-border text-sm">Hủy</button></div></div>`
+                    : `<button onclick="wdForm()" class="w-full h-10 rounded-xl border border-dashed border-violet-500/60 text-violet-400 font-bold text-xs">➕ Ghi công ngày này (kiểm xe, họp…)</button>`}</div>`; }
+            const el = document.getElementById('wd-modal'), keep = el && el.firstElementChild ? el.firstElementChild.scrollTop : 0; if (el) el.remove();
             const m = document.createElement('div'); m.id = 'wd-modal'; m.className = 'fixed inset-0 z-[60] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
             m.innerHTML = `<div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto hide-scrollbar bg-theme-card text-theme-text border border-theme-border rounded-t-3xl sm:rounded-3xl p-4">
                 <div class="flex items-center justify-between mb-2"><button onclick="wdShift(-1)" class="w-9 h-9 rounded-xl border border-theme-border"><i class="fa-solid fa-chevron-left text-xs"></i></button><b class="text-base">📅 Tháng ${mo + 1}/${y}</b><div class="flex gap-1"><button onclick="wdShift(1)" class="w-9 h-9 rounded-xl border border-theme-border"><i class="fa-solid fa-chevron-right text-xs"></i></button><button onclick="document.getElementById('wd-modal').remove()" class="w-9 h-9 rounded-xl border border-theme-border"><i class="fa-solid fa-xmark"></i></button></div></div>
-                <div class="text-xs opacity-80 mb-2"><b class="text-emerald-500">${work} ngày đi làm</b> · ${sold} ngày có đơn · ${ckOnly} ngày chỉ check-in · ${fmtVnd(tot)}${admin ? ' · toàn đội' : ''}</div>
+                <div class="text-xs opacity-80 mb-2"><b class="text-emerald-500">${work} ngày đi làm</b> · ${sold} ngày có đơn · ${ckOnly} ngày chỉ check-in${mkOnly ? ' · ' + mkOnly + ' ngày ghi công' : ''} · ${fmtVnd(tot)}${admin ? ' · toàn đội' : ''}</div>
                 <div class="grid grid-cols-7 gap-1 text-center text-[10px] opacity-60 mb-1">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<div>${x}</div>`).join('')}</div>
                 <div class="grid grid-cols-7 gap-1">${cells.join('')}</div>
-                <div class="flex flex-wrap gap-3 mt-2 text-[10px] opacity-80"><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:#10b981"></span> Có bán hàng</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(59,130,246,.7)"></span> Chỉ check-in / điểm mới</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;box-shadow:inset 0 0 0 2px #f59e0b"></span> Hôm nay</span></div>
+                <div class="flex flex-wrap gap-3 mt-2 text-[10px] opacity-80"><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:#10b981"></span> Có bán hàng</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(59,130,246,.7)"></span> Chỉ check-in / điểm mới</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(139,92,246,.75)"></span> Ghi công</span><span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;box-shadow:inset 0 0 0 2px #f59e0b"></span> Hôm nay</span></div>
                 ${det || '<div class="mt-3 text-[11px] opacity-60 text-center">Bấm vào một ngày để xem chi tiết</div>'}</div>`;
-            document.body.appendChild(m);
+            document.body.appendChild(m); if (keep) m.firstElementChild.scrollTop = keep;
         }
         function revStatsHtml(mine, admin, u) {   // v6.4: 4 ô số liệu của kỳ đang chọn
             const R = revRange() || { a: 0, b: Infinity, label: 'Toàn bộ' }, inR = t => t >= R.a && t < R.b, dk = t => parseDayKey(dayKeyOf(t));
             let n = 0, c = 0; const sold = new Set(), days = new Set();
             mine.forEach(h => { const t = dk(h.time); if (!t || !inR(t)) return; n += saleNet(h); c++; sold.add(h.storeId != null ? 'i' + h.storeId : 'n' + String(h.storeName || '').trim().toLowerCase()); days.add(t); });
             allCheckins().forEach(h => { if (h.closed || !(admin || h.username === u.username)) return; const t = dk(h.time); if (t && inR(t)) days.add(t); });
+            { const WM = (db.settings && db.settings.workMarks) || {}; Object.keys(WM).forEach(un => { if (!(admin || un === u.username)) return; Object.keys(WM[un] || {}).forEach(k => { const t = parseDayKey(k); if (WM[un][k] && inR(t)) days.add(t); }); }); }   // v7.1: ghi công
             let neu = 0; (db.stores || []).forEach(s => { const id = Number(s.id); if (!(id > 1.5e12) || !(admin || s.createdBy === u.username)) return; const t = parseDayKey(dKeyTs(id)); if (inR(t)) { neu++; days.add(t); } });
             const box = (ic, l, v, sub) => `<div class="p-3 rounded-xl bg-theme-input border border-theme-border min-w-0"><div class="text-[11px] opacity-70 truncate">${ic} ${l}</div><div class="text-base font-bold truncate">${v}</div>${sub ? `<div class="text-[11px] opacity-60 truncate">${sub}</div>` : ''}</div>`;
             return `<div class="space-y-1.5"><div class="text-[11px] font-semibold opacity-70">${escHtml(R.label)}${admin ? ' · toàn đội' : ''}</div><div class="grid grid-cols-2 gap-2">
@@ -5911,8 +5939,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 183;
+        const APP_VER = 184;
         const APP_NOTES = {
+            184: ['Lịch Ngày đi làm: bấm ngày → ➕ Ghi công (🚗 kiểm xe, 👥 họp, 📦 kho/văn phòng, 🧳 công tác, ✏️ khác) – vẫn tính ngày đi làm, ô màu tím; sửa/xóa được; Admin chọn nhân viên'],
             183: ['Hôm nay → ô 📅 Ngày đi làm: bấm mở lịch tháng (xanh = có bán, xanh dương = chỉ check-in/điểm mới – vẫn tính đi làm); bấm từng ngày xem doanh thu, check-in, điểm bán được hàng, điểm mở mới'],
             182: ['Bản đồ & ✍ Vẽ tuyến: tiệm đã ghé trong vòng hiện tại hiện chấm xanh nhạt ✓ (hôm nay: xanh đậm) – chỉ khi Đặt lại vòng mới trở về vàng; thanh vẽ tuyến hiện "Vòng này đã ghé x/y tiệm"'],
             181: ['Điểm bán → Theo lộ trình: TẤT CẢ tiệm đã ghé xuống cuối (khối "✓ Đã ghé", theo giờ check-in); chặng đang đi lên đầu – không phải lướt tìm', 'Bản đồ nhỏ: bấm tên cửa hàng là mở thẳng thẻ cửa hàng đó (tô viền cam)'],
