@@ -135,6 +135,21 @@
         @keyframes iosSheetUp { from { transform: translateY(100%); } to { transform: none; } }
         @media (prefers-reduced-motion: reduce) { .fixed.inset-0 > div { animation: none !important; } button, a { transition: none; } }
         [data-scard].rounded-\[20px\] { border-color: transparent !important; border-radius: 16px !important; box-shadow: none !important; }
+        /* v7.8: khung VIP đại lý */
+        .vip-card { position: relative; }
+        .vip-card.vip1 { border: 2px solid #cbd5e1 !important; box-shadow: 0 0 0 1px rgba(203,213,225,.25), 0 4px 14px rgba(148,163,184,.25) !important; }
+        .vip-card.vip2 { border: 2px solid #f59e0b !important; box-shadow: 0 4px 18px rgba(245,158,11,.30) !important; }
+        .vip-card.vip3 { border: 2px solid #fbbf24 !important; box-shadow: 0 0 0 3px rgba(251,191,36,.18), 0 0 26px rgba(251,191,36,.45) !important; background-image: linear-gradient(160deg, rgba(251,191,36,.10), transparent 45%) !important; }
+        .vip-card.vip4 { border: 2px solid transparent !important; box-shadow: 0 0 26px rgba(167,139,250,.45), 0 0 10px rgba(56,189,248,.35) !important; background-image: linear-gradient(160deg, rgba(167,139,250,.12), rgba(56,189,248,.06) 40%, transparent 60%) !important; }
+        .vip-card.vip4::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2.5px; background: linear-gradient(120deg, #f472b6, #a78bfa, #38bdf8, #34d399, #fbbf24, #f472b6); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; z-index: 2; }
+        .vip-card.vipwait { border: 2px dashed rgba(245,158,11,.55) !important; }
+        .vip-badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+        .vipb1 { background: linear-gradient(135deg, #e2e8f0, #94a3b8); color: #0f172a; }
+        .vipb2 { background: linear-gradient(135deg, #fde68a, #f59e0b); color: #422006; }
+        .vipb3 { background: linear-gradient(135deg, #fef08a, #f59e0b, #b45309); color: #1c1003; box-shadow: 0 0 10px rgba(251,191,36,.6); }
+        .vipb4 { background: linear-gradient(120deg, #f472b6, #a78bfa, #38bdf8, #34d399); color: #fff; box-shadow: 0 0 12px rgba(167,139,250,.7); text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+        .vipbw { border: 1px dashed rgba(245,158,11,.7); color: #f59e0b; }
+        .vip-fill { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
     </style>
 </head>
 <body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
@@ -828,6 +843,7 @@
                 </div>
                 <label class="flex items-center gap-2 mt-3 text-sm font-semibold cursor-pointer"><input type="checkbox" id="order-vat" class="w-4 h-4 accent-amber-500"> Xuất VAT <span class="text-xs font-normal opacity-60">(giá giữ nguyên, hóa đơn ghi "Xuất VAT")</span></label>
             </div>
+            <div id="order-ck-box" class="hidden mb-3 p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs space-y-1"></div>
             <div class="border-t border-theme-border pt-3 flex items-center justify-between">
                 <div>
                     <span class="text-xs opacity-75">Tổng tiền thanh toán (Sau chiết khấu):</span>
@@ -2401,10 +2417,11 @@
                 row('fa-solid fa-box', '#8b5cf6', 'Xem & trả hàng', '', open.length + ' đơn' + (due.length ? ' · ' + due.length + ' đến hạn' : ''), 'retOpen()')) : '';
             return `<div class="text-theme-text max-w-3xl mx-auto">
                 <div class="px-1 pt-1 pb-4"><div class="ios-lt">Hôm nay</div><div class="text-[15px] opacity-60 mt-1">${wd}, ${todayVN()} · Xin chào ${escHtml(u.fullname || u.username)}</div></div>
+                ${admin && ckUnsureList().length ? `<button type="button" onclick="ckPickOpen()" class="w-full mb-4 p-3 rounded-xl bg-amber-500/15 text-amber-500 text-[13px] font-semibold text-left"><i class="fa-solid fa-tags mr-1"></i>${ckUnsureList().length} sản phẩm chưa rõ nhóm hàng (PICOM / WEKOME / xưởng) – bấm để chọn ›</button>` : ''}
                 ${sec('Lộ trình hôm nay')}${grp(rows)}
                 <div class="h-5"></div>${ret}${ret ? '<div class="h-5"></div>' : ''}
                 ${revenuePanelHtml()}
-                <div class="h-5"></div>${sec('Khác')}${grp(row('fa-solid fa-chart-column', '#f59e0b', 'Báo cáo ngày', '', '', "openReportModal('day')") + row('fa-solid fa-house', '#64748b', 'Về công ty', '', '', 'homeGo()'))}
+                <div class="h-5"></div>${sec('Khác')}${grp(row('fa-solid fa-star', '#f59e0b', 'Đại lý & chiết khấu', (() => { try { const n = (db.stores || []).filter(x => x.agent && ['picom', 'wekome'].some(g => x.agent[g] && !x.agent[g].ended)).length; return n ? n + ' đại lý đang chạy' : 'Đăng ký ở thẻ cửa hàng → ⭐ Đại lý'; } catch (e) { return ''; } })(), '', 'agentListOpen()') + (admin ? row('fa-solid fa-tags', '#0ea5e9', 'Nhóm hàng chiết khấu', ckUnsureList().length ? '<span class=\"text-amber-500\">' + ckUnsureList().length + ' sản phẩm cần anh chọn nhóm</span>' : 'PICOM · Đồng hồ · WEKOME · Hàng xưởng', '', 'ckPickOpen()') : '') + row('fa-solid fa-chart-column', '#f59e0b', 'Báo cáo ngày', '', '', "openReportModal('day')") + row('fa-solid fa-house', '#64748b', 'Về công ty', '', '', 'homeGo()'))}
                 <div class="h-2"></div>
             </div>`;
         }
@@ -2429,6 +2446,7 @@
             // Bản 115: 3 cách xem
             const RV = storeView === 'route' ? svRouteData() : null;
             if (storeView === 'az') filteredStores.sort((a, b) => String(a.name || '').replace(/^#\d+\s*/, '').localeCompare(String(b.name || '').replace(/^#\d+\s*/, ''), 'vi'));
+            if (!(RV && RV.ok)) { const vt = s => { const v = vipOf(s); return v && v.lv >= 3 ? v.lv : 0; }; filteredStores = filteredStores.map((s, i) => [s, i]).sort((a, b) => vt(b[0]) - vt(a[0]) || a[1] - b[1]).map(x => x[0]); }   // v7.8: VIP 3–4 ghim đầu
             if (RV && RV.ok) { filteredStores = svRouteOrder(RV); filteredStores.forEach(s => { s.calculatedDistance = calculateDistance(currentLivePos.lat, currentLivePos.lng, s.lat, s.lng); }); }
 
             const requiredMins = reqMinsOf();
@@ -2496,7 +2514,7 @@
                             const canCheckout = remainingSeconds === 0;
 
                             return svWrap(RV, s, index, filteredStores.length, `
-                                <div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="${storeVis(s, RV && RV.ok) ? '' : 'hidden'} bg-theme-card border border-theme-border rounded-[20px] shadow-sm hover:border-amber-500/50 transition overflow-hidden ${isTodayVisited ? 'opacity-90' : ''}">
+                                <div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="${storeVis(s, RV && RV.ok) ? '' : 'hidden'} bg-theme-card border border-theme-border rounded-[20px] shadow-sm hover:border-amber-500/50 transition overflow-hidden ${isTodayVisited ? 'opacity-90' : ''}${vipCls(s)}">
                                     <!-- Bản 114: thẻ điểm bán kiểu mới -->
                                     <div class="flex gap-3 p-3.5 pb-2">
                                         <div class="relative w-[76px] h-[76px] shrink-0 mt-1 ml-1">
@@ -2513,7 +2531,7 @@
                                                     ${isTodayVisited && (s.visitTimeStr || isNewToday) ? `<span class="text-[10px] opacity-60 mt-1">${isNewToday ? new Date(Number(s.id)).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : s.visitTimeStr}</span>` : ''}
                                                 </div>
                                             </div>
-                                            <div class="flex flex-wrap gap-1 mt-1.5">${s.scale ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/35 font-bold">${escHtml(s.scale)}</span>` : ''}${s.industry ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/35 font-bold">${escHtml(s.industry)}</span>` : ''}${s.relation ? `<span class="text-[10px] px-2 py-0.5 rounded-full ${/mới/i.test(s.relation) ? 'bg-violet-500/10 text-violet-400 border-violet-500/35' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/35'} border font-bold">${escHtml(relLabel(s.relation) || s.relation)}</span>` : ''}${s.push ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 border border-amber-500 font-bold">⭐ Đẩy mạnh</span>' : ''}${closedToday(s) ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40 font-bold"><i class="fa-solid fa-lock mr-1"></i>Đóng cửa hôm nay</span>' : ''}</div>
+                                            <div class="flex flex-wrap gap-1 mt-1.5">${vipOf(s) ? `<button type="button" onclick="agentOpen('${s.id}')">${vipBadge(s)}</button>` : `<button type="button" onclick="agentOpen('${s.id}')" class="text-[10px] px-2 py-0.5 rounded-full border border-dashed border-amber-500/50 text-amber-500 font-bold">⭐ Đại lý</button>`}${s.scale ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/35 font-bold">${escHtml(s.scale)}</span>` : ''}${s.industry ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/35 font-bold">${escHtml(s.industry)}</span>` : ''}${s.relation ? `<span class="text-[10px] px-2 py-0.5 rounded-full ${/mới/i.test(s.relation) ? 'bg-violet-500/10 text-violet-400 border-violet-500/35' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/35'} border font-bold">${escHtml(relLabel(s.relation) || s.relation)}</span>` : ''}${s.push ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 border border-amber-500 font-bold">⭐ Đẩy mạnh</span>' : ''}${closedToday(s) ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/40 font-bold"><i class="fa-solid fa-lock mr-1"></i>Đóng cửa hôm nay</span>' : ''}</div>
                                         </div>
                                     </div>
                                     <div class="px-3.5 space-y-1.5 text-[12.5px]">
@@ -2522,6 +2540,7 @@
                                         ${(s.interests && s.interests.length) ? `<div class="flex gap-2 text-sky-400"><i class="fa-solid fa-heart w-3.5 text-center text-[11px] mt-[3px]"></i><span class="min-w-0 break-words">Quan tâm: ${s.interests.map(escHtml).join(', ')}</span></div>` : ''}
                                     </div>
                                     ${storeExtraHtml(s)}
+                                    ${vipBar(s)}
 
                                     ${isCheckedIn && !isTodayVisited ? `
                                         <div class="mx-3.5 mt-2.5 bg-blue-950/60 border border-blue-800/60 p-3 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-blue-200">
@@ -3014,6 +3033,196 @@
                 ${det || '<div class="mt-3 text-[11px] opacity-60 text-center">Bấm vào một ngày để xem chi tiết</div>'}</div>`;
             document.body.appendChild(m); if (keep) m.firstElementChild.scrollTop = keep;
         }
+        // ===== v7.7: Nhóm hàng chiết khấu – PICOM / Đồng hồ PICOM / WEKOME / Hàng xưởng =====
+        const CK_G = { picom: { n: 'PICOM', ic: '🔵', c: '#3b82f6' }, watch: { n: 'Đồng hồ PICOM', ic: '⌚', c: '#a855f7' }, wekome: { n: 'WEKOME', ic: '🟢', c: '#10b981' }, xuong: { n: 'Hàng xưởng', ic: '⚪', c: '#94a3b8' } };
+        const CK_ORDER = ['picom', 'watch', 'wekome', 'xuong'];
+        function ckAuto(name, code) {   // [nhóm, chắc chắn?]
+            const n = normTxt(name || ''), c = normTxt(code || ''), t = ' ' + n + ' ' + c + ' ';
+            const wk = /\bwekome\b|\bwk\b|\bwk[\s\-]?[a-z]*\d/.test(t), pc = /\bpicom\b|\bpc[\s\-]?\d/.test(t) || /^pc\d/.test(c);
+            const dh = /\bdong ho\b|\bsmart ?watch\b/.test(t), wm = /\bp(60|68|88|90|93)\b/.test(t);
+            if (wk && pc) return ['xuong', false];
+            if (wk) return ['wekome', true];
+            if (pc) return [dh || wm ? 'watch' : 'picom', true];
+            if (dh && wm) return ['watch', true];
+            if (dh) return ['xuong', false];
+            if (/^\d{3,}$/.test(String(code || '').trim())) return ['xuong', false];   // mã toàn số (vd 0089) – không rõ hãng
+            return ['xuong', true];
+        }
+        function prodGroup(p) { if (!p) return 'xuong'; return CK_G[p.ckGroup] ? p.ckGroup : ckAuto(p.name, prodCode(p))[0]; }
+        function itemGroup(it) { const pid = saleItemPid(it), p = pid && db.productsMaster.find(x => String(x.id) === pid); return p ? prodGroup(p) : ckAuto(it.name, '')[0]; }
+        function ckUnsureList() { return (db.productsMaster || []).filter(p => !CK_G[p.ckGroup] && !ckAuto(p.name, prodCode(p))[1]); }
+        function salesByGroup(list) { const o = { picom: 0, watch: 0, wekome: 0, xuong: 0, none: 0 }; list.forEach(h => { const it = h.items || []; if (!it.length) { o.none += Number(h.gross) || saleNet(h); return; } it.forEach(x => { o[itemGroup(x)] += (Number(x.q) || 0) * (Number(x.price) || 0); }); }); return o; }
+        let CKP = { q: '', all: false };
+        function ckPickOpen() {
+            if (!isAdminU()) { alert('Chỉ Admin chọn nhóm hàng.'); return; }
+            const U = ckUnsureList(), q = normTxt(CKP.q || '').trim(), A = (CKP.all || q) ? (db.productsMaster || []).filter(p => !q || normTxt(p.name + ' ' + prodCode(p)).includes(q)).slice(0, 80) : [];
+            const row = p => { const g = prodGroup(p), set = !!CK_G[p.ckGroup]; return `<div class="ios-row ios-flat" style="display:block"><div class="flex justify-between gap-2"><span class="ios-tt text-[15px] truncate">${escHtml(p.name)}</span><span class="ios-ds shrink-0">${escHtml(prodCode(p))}</span></div>
+                <div class="flex gap-1 mt-2 p-0.5 rounded-[9px] bg-slate-500/15">${CK_ORDER.map(k => `<button type="button" onclick="ckSetGroup('${escHtml(String(p.id))}','${k}')" class="flex-1 h-8 rounded-[7px] text-[11px] font-semibold whitespace-nowrap ${g === k && (set || ckAuto(p.name, prodCode(p))[1]) ? 'text-white shadow' : 'opacity-75'}" style="${g === k && (set || ckAuto(p.name, prodCode(p))[1]) ? 'background:' + CK_G[k].c : ''}">${CK_G[k].n}</button>`).join('')}</div></div>`; };
+            const el = document.getElementById('ckp-modal'), keep = el && el.firstElementChild ? el.firstElementChild.scrollTop : 0; if (el) el.remove();
+            const m = document.createElement('div'); m.id = 'ckp-modal'; m.className = 'fixed inset-0 z-[66] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto bg-theme-card text-theme-text rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+                <div class="flex justify-between items-center"><b class="text-[17px]">🏷 Nhóm hàng chiết khấu</b><button onclick="document.getElementById('ckp-modal').remove()" class="w-9 h-9 rounded-full bg-slate-500/15"><i class="fa-solid fa-xmark"></i></button></div>
+                <div class="text-[13px] opacity-70">Có chữ PICOM / PC → PICOM (kèm "đồng hồ" → Đồng hồ PICOM). WEKOME / WK → WEKOME. Còn lại → Hàng xưởng (không chiết khấu). Chọn 1 lần là app nhớ.</div>
+                <div class="ios-sec !px-1 mt-2">Cần anh chọn (${U.length})</div>
+                <div class="ios-grp bg-theme-input/40">${U.length ? U.map(row).join('') : '<div class="ios-row ios-flat text-[13px] opacity-60">Không còn sản phẩm nào cần chọn ✓</div>'}</div>
+                <div class="ios-sec !px-1 mt-2">Xem / sửa sản phẩm khác</div>
+                <input id="ckp-q" value="${escHtml(CKP.q || '')}" oninput="CKP.q=this.value;clearTimeout(window.__ckpT);window.__ckpT=setTimeout(ckPickOpen,300)" placeholder="Tìm sản phẩm (tên / mã)" class="w-full h-10 px-3 rounded-[10px] bg-slate-500/15 text-sm">
+                ${!q && !CKP.all ? `<button onclick="CKP.all=true;ckPickOpen()" class="w-full h-10 rounded-xl bg-slate-500/15 text-[13px] font-semibold">Hiện tất cả sản phẩm</button>` : `<div class="ios-grp bg-theme-input/40">${A.map(row).join('') || '<div class="ios-row ios-flat text-[13px] opacity-60">Không tìm thấy</div>'}</div>`}
+            </div>`;
+            document.body.appendChild(m); if (keep) m.firstElementChild.scrollTop = keep;
+            if (q) setTimeout(() => { const i = document.getElementById('ckp-q'); if (i && document.activeElement !== i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 30);
+        }
+        function ckSetGroup(id, g) { const p = (db.productsMaster || []).find(x => String(x.id) === String(id)); if (!p || !CK_G[g]) return; p.ckGroup = g; saveData(); ckPickOpen(); }
+        // ===== v7.8: ĐẠI LÝ & CHIẾT KHẤU TỰ ĐỘNG (PICOM / WEKOME đăng ký riêng; Đồng hồ PICOM theo tháng dương lịch) =====
+        const CK_TIERS = { picom: [[5e6, 8], [10e6, 10], [50e6, 14], [100e6, 17]], wekome: [[10e6, 3], [20e6, 7], [30e6, 8], [50e6, 9], [100e6, 10]], watch: [[20e6, 3.5], [50e6, 5], [100e6, 7], [500e6, 9]] };
+        const CK_ACT = 2e6;   // đơn đầu kích hoạt mỗi hãng từ 2 triệu
+        const ckIsCL = n => /cuong luc|kinh cuong/.test(normTxt(n)), ckIsSDP = n => /sac du phong|pin du phong/.test(normTxt(n));
+        function ckTier(g, base) { const T = CK_TIERS[g] || []; let k = -1; T.forEach((t, i) => { if (base >= t[0]) k = i; }); return { idx: k, pct: k >= 0 ? T[k][1] : 0, next: T[k + 1] || null }; }
+        function ckLineBase(g, it) { if (g === 'wekome' && ckIsCL(it.name)) return 0; return (Number(it.q) || 0) * (Number(it.price) || 0); }
+        function ckLineAmt(g, it, pct) { const b = ckLineBase(g, it); const p = g === 'wekome' && ckIsSDP(it.name) ? Math.min(pct, 7) : pct; return b * p / 100; }
+        function ckAddMonth(t) { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + 1, d.getDate()).getTime(); }
+        function ckCycle(st, g, at) {   // {start,end,expired,reg}
+            if (!st) return null;
+            if (g === 'watch') { const d = new Date(at); return { start: new Date(d.getFullYear(), d.getMonth(), 1).getTime(), end: new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(), expired: false, reg: null }; }
+            const reg = st.agent && st.agent[g]; if (!reg || !reg.start || reg.ended) return null;
+            const start = parseDayKey(reg.start); if (!start) return null; const end = ckAddMonth(start);
+            return { start, end, expired: at >= end, reg };
+        }
+        const ckFmtD = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear(); };
+        function ckStoreSales(st, a, b, skip) { return allSales().filter(h => String(h.storeId) === String(st.id) && h !== skip && (() => { const t = recTs(h); return t >= a && t < b; })()); }
+        function ckGroupLines(list, g) { const L = []; list.forEach(h => (h.items || []).forEach(it => { if (itemGroup(it) === g) L.push(it); })); return L; }
+        function ckStat(st, g, at, extraLines, skip) {   // trạng thái 1 hãng trong chu kỳ (kèm đơn đang bán nếu có)
+            const cy = ckCycle(st, g, at); if (!cy) return null;
+            const S = ckStoreSales(st, cy.start, cy.end, skip).filter(h => !extraLines || recTs(h) <= at);
+            const prevL = ckGroupLines(S, g), cur = extraLines || [], all = prevL.concat(cur);
+            const base = all.reduce((x, it) => x + ckLineBase(g, it), 0), curBase = cur.reduce((x, it) => x + ckLineBase(g, it), 0);
+            const act = g === 'watch' || S.some(h => ckGroupLines([h], g).reduce((x, it) => x + ckLineBase(g, it), 0) >= CK_ACT) || curBase >= CK_ACT;
+            const T = ckTier(g, base), pct = act ? T.pct : 0, ent = act ? all.reduce((x, it) => x + ckLineAmt(g, it, pct), 0) : 0;
+            const paid = cy.reg && cy.reg.paid ? Number(cy.reg.paid[ckFmtD(cy.start)] || 0) : 0;
+            const given = S.reduce((x, h) => x + (Number(h.ck && h.ck[g] && h.ck[g].amt) || 0), 0) + paid;
+            return { cy, sales: S, base, curBase, act, tier: act ? T.idx : -1, pct, next: T.next, ent, given, owe: Math.max(0, Math.round(ent - given)), curPart: cur.reduce((x, it) => x + ckLineAmt(g, it, pct), 0) };
+        }
+        function ckCompute(st, lines, at) {   // chiết khấu tự động cho 1 đơn đang bán
+            const out = { groups: {}, total: 0 }; if (!st || st.id === 'LE') return out;
+            ['picom', 'wekome', 'watch'].forEach(g => {
+                const L = lines.filter(it => itemGroup(it) === g); if (!L.length) return;
+                const S = ckStat(st, g, at, L); if (!S || S.cy.expired) { if (S || (st.agent && st.agent[g])) out.groups[g] = { base: L.reduce((x, it) => x + ckLineBase(g, it), 0), pct: 0, amt: 0, why: S && S.cy.expired ? 'hết chu kỳ' : '' }; return; }
+                const amt = Math.round(S.ent - S.given); const a = Math.max(0, amt);
+                out.groups[g] = { base: S.curBase, pct: S.pct, amt: a, catch: Math.max(0, Math.round(a - S.curPart)), cyc: ckFmtD(S.cy.start), why: !S.act ? 'chưa kích hoạt (đơn đầu ≥2tr)' : S.pct ? '' : 'chưa đạt bậc 1' };
+                out.total += a;
+            });
+            return out;
+        }
+        function ckDescr(C) { return Object.keys(C.groups).filter(g => C.groups[g].amt > 0).map(g => { const x = C.groups[g]; return CK_G[g].n + ' ' + String(x.pct).replace('.', ',') + '%' + (x.catch > 0 ? ' (gồm bù ' + x.catch.toLocaleString('vi-VN') + 'đ)' : ''); }).join(', '); }
+        function ckCartLines() { return Object.keys(orderCart || {}).map(pid => { const p = db.productsMaster.find(x => String(x.id) === String(pid)), q = Math.min(parseInt(orderCart[pid]) || 0, orderStockOf(pid)); return p && q > 0 ? { pid: String(p.id), name: p.name, q, price: orderUnit(p) } : null; }).filter(Boolean); }
+        function ckSaleBadge(h) {   // nhãn trên hóa đơn: đã CK / chờ CK / không đạt
+            if (!h || !h.ck) return '';
+            const gs = Object.keys(h.ck); if (!gs.length) return '';
+            if (gs.some(g => h.ck[g].amt > 0)) return '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-[11px] font-semibold">✅ Đã chiết khấu</span>';
+            const st = (db.stores || []).find(s => String(s.id) === String(h.storeId));
+            const w = gs.filter(g => h.ck[g].base > 0).map(g => { const S = ckStat(st, g, Date.now()); return !S ? 'x' : S.cy.start > recTs(h) ? 'x' : S.cy.expired ? (S.pct ? 'ok' : 'x') : (S.pct ? 'ok' : 'wait'); });
+            if (w.includes('wait')) return '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[11px] font-semibold">⏳ Chờ chiết khấu</span>';
+            if (w.length && w.every(x => x === 'ok')) return '<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-[11px] font-semibold">✅ Đã CK (bù ở đơn sau)</span>';
+            return w.length ? '<span class="px-2 py-0.5 rounded-full bg-slate-500/15 text-[11px] font-semibold opacity-70">✖ Không đạt CK</span>' : '';
+        }
+        // ---- cấp VIP ----
+        let VIPC = { k: '', m: new Map() };
+        function vipOf(st) {
+            if (!st || !st.agent) return null;
+            const key = allSales().length + '|' + Math.floor(Date.now() / 60000) + '|' + JSON.stringify(st.agent);
+            const c = VIPC.m.get(String(st.id)); if (c && c.key === key) return c.v;
+            let lv = 0, reg = false, wait = false, brands = [];
+            ['picom', 'wekome'].forEach(g => { const S = ckStat(st, g, Date.now()); if (!S) return; reg = true; if (S.cy.expired) { brands.push({ g, S }); return; } brands.push({ g, S });
+                let l = S.tier + 1; if (!l && S.cy.reg.prevTier && Date.now() < S.cy.start + 7 * 864e5) l = S.cy.reg.prevTier; if (!l) wait = true; lv = Math.max(lv, Math.min(4, l)); });
+            const W = ckStat(st, 'watch', Date.now()); if (W && W.tier >= 0) { lv = Math.max(lv, Math.min(4, W.tier + 1)); brands.push({ g: 'watch', S: W }); }
+            const v = reg || lv ? { lv, wait: wait && !lv, brands } : null; VIPC.m.set(String(st.id), { key, v }); return v;
+        }
+        function vipCls(st) { const v = vipOf(st); return v ? (v.lv ? ' vip-card vip' + v.lv : (v.wait ? ' vip-card vipwait' : '')) : ''; }
+        function vipBadge(st) { const v = vipOf(st); if (!v) return ''; return v.lv ? `<span class="vip-badge vipb${v.lv}">${['', '<i class="fa-solid fa-medal"></i>', '<i class="fa-solid fa-star"></i>', '<i class="fa-solid fa-crown"></i>', '<i class="fa-solid fa-gem"></i>'][v.lv]} VIP ${v.lv}</span>` : (v.wait ? '<span class="vip-badge vipbw">Đại lý chờ</span>' : ''); }
+        function vipBar(st) {
+            const v = vipOf(st); if (!v) return '';
+            return `<button type="button" onclick="agentOpen('${st.id}')" class="mx-3.5 mt-2.5 w-[calc(100%-1.75rem)] text-left space-y-1.5">` + v.brands.map(({ g, S }) => { const nx = S.next, pc = nx ? Math.min(100, Math.round(S.base / nx[0] * 100)) : 100;
+                return `<div><div class="flex justify-between text-[11.5px] font-semibold"><span>${CK_G[g].ic} ${CK_G[g].n} ${fmtM(S.base)}${S.pct ? ' · ' + String(S.pct).replace('.', ',') + '%' : ''}</span><span class="opacity-70">${S.cy.expired ? '⚠️ hết chu kỳ' : !S.act ? 'chờ kích hoạt (đơn ≥2tr)' : nx ? 'còn ' + fmtM(nx[0] - S.base) + ' lên ' + String(nx[1]).replace('.', ',') + '%' : 'bậc cao nhất ✨'}${g !== 'watch' && !S.cy.expired ? ' · hết ' + ckFmtD(S.cy.end - 864e5) : ''}</span></div><div class="h-1.5 rounded-full bg-theme-input overflow-hidden mt-1"><div class="h-full rounded-full vip-fill" style="width:${pc}%"></div></div></div>`; }).join('') + `</button>`;
+        }
+        const fmtM = n => { n = Math.round(Number(n) || 0); return n >= 1e6 ? (Math.round(n / 1e5) / 10).toString().replace('.', ',') + 'tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : n + 'đ'; };
+        // ---- đăng ký / quản lý đại lý của 1 cửa hàng ----
+        function agentOpen(id) {
+            const st = (db.stores || []).find(s => String(s.id) === String(id)); if (!st) return; const admin = isAdminU();
+            const sec = (g) => { const reg = st.agent && st.agent[g], S = ckStat(st, g, Date.now());
+                if (!reg || reg.ended) return `<div class="ios-grp bg-theme-input/40 p-3 space-y-2"><div class="flex justify-between items-center"><b>${CK_G[g].ic} ${CK_G[g].n}</b><span class="text-[12px] opacity-60">${reg && reg.ended ? 'đã kết thúc' : 'chưa đăng ký'}</span></div>
+                    <div class="flex gap-2"><input type="date" id="ag-d-${g}" value="${invTodayIso()}" class="flex-1 h-10 px-3 rounded-[10px] bg-slate-500/15 text-sm"><button onclick="agentReg('${st.id}','${g}')" class="px-4 h-10 rounded-[10px] bg-amber-500 text-slate-950 text-sm font-semibold">⭐ Đăng ký</button></div>
+                    <div class="text-[11px] opacity-60">Chu kỳ 1 tháng từ ngày đăng ký. Đơn đầu ${CK_G[g].n} từ 2tr để kích hoạt.</div></div>`;
+                const T = CK_TIERS[g];
+                return `<div class="ios-grp bg-theme-input/40 p-3 space-y-2"><div class="flex justify-between items-center"><b>${CK_G[g].ic} ${CK_G[g].n}</b><span class="text-[12px] ${S.cy.expired ? 'text-rose-400' : 'opacity-60'}">${ckFmtD(S.cy.start)} → ${ckFmtD(S.cy.end - 864e5)}${S.cy.expired ? ' · hết hạn' : ''}</span></div>
+                    <div class="grid grid-cols-3 gap-2 text-center"><div class="p-2 rounded-xl bg-theme-card"><div class="text-[10px] opacity-60">Doanh số</div><div class="text-sm font-bold">${fmtM(S.base)}</div></div><div class="p-2 rounded-xl bg-theme-card"><div class="text-[10px] opacity-60">Đang hưởng</div><div class="text-sm font-bold text-amber-500">${S.pct ? String(S.pct).replace('.', ',') + '%' : '—'}</div></div><div class="p-2 rounded-xl bg-theme-card"><div class="text-[10px] opacity-60">Đã CK</div><div class="text-sm font-bold">${fmtM(S.given)}</div></div></div>
+                    <div class="text-[12px] opacity-80">${!S.act ? '⏳ Chưa kích hoạt – cần 1 đơn ' + CK_G[g].n + ' từ 2tr' : S.next ? 'Còn ' + fmtM(S.next[0] - S.base) + ' để lên ' + String(S.next[1]).replace('.', ',') + '%' : 'Đã đạt bậc cao nhất'}${S.owe > 0 ? ` · <b class="text-rose-400">Còn nợ khách CK ${S.owe.toLocaleString('vi-VN')}đ</b>` : ''}</div>
+                    <div class="text-[11px] opacity-60">Bậc: ${T.map(t => fmtM(t[0]) + '→' + String(t[1]).replace('.', ',') + '%').join(' · ')}</div>
+                    <div class="flex flex-wrap gap-2">${S.owe > 0 ? `<button onclick="agentPaid('${st.id}','${g}')" class="h-9 px-3 rounded-[10px] bg-emerald-600 text-white text-[12px] font-semibold">✓ Đã trả CK bù</button>` : ''}${S.cy.expired ? `<button onclick="agentRenew('${st.id}','${g}')" class="h-9 px-3 rounded-[10px] bg-amber-500 text-slate-950 text-[12px] font-semibold">↻ Gia hạn chu kỳ mới</button>` : ''}${admin ? `<button onclick="agentEnd('${st.id}','${g}')" class="h-9 px-3 rounded-[10px] bg-slate-500/15 text-[12px] font-semibold">Kết thúc</button>` : ''}</div></div>`; };
+            const W = ckStat(st, 'watch', Date.now());
+            const el = document.getElementById('ag-modal'); if (el) el.remove();
+            const m = document.createElement('div'); m.id = 'ag-modal'; m.className = 'fixed inset-0 z-[66] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-theme-card text-theme-text rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+                <div class="flex justify-between items-center"><div><b class="text-[17px]">⭐ Đại lý · ${escHtml(stName(st))}</b><div class="mt-1">${vipBadge(st)}</div></div><button onclick="document.getElementById('ag-modal').remove()" class="w-9 h-9 rounded-full bg-slate-500/15"><i class="fa-solid fa-xmark"></i></button></div>
+                ${sec('picom')}${sec('wekome')}
+                <div class="ios-grp bg-theme-input/40 p-3 text-[12px]"><b class="text-[14px]">⌚ Đồng hồ PICOM</b> <span class="opacity-60">· không cần đăng ký · tháng ${new Date().getMonth() + 1}</span><div class="mt-1">Doanh số ${fmtM(W.base)}${W.pct ? ' · đang hưởng ' + String(W.pct).replace('.', ',') + '%' : ''} · ${W.next ? 'còn ' + fmtM(W.next[0] - W.base) + ' lên ' + String(W.next[1]).replace('.', ',') + '%' : 'bậc cao nhất'}</div></div>
+                <button onclick="agentReport('${st.id}')" class="w-full h-11 rounded-xl bg-blue-600 text-white text-[15px] font-semibold"><i class="fa-solid fa-file-invoice mr-1.5"></i>Báo cáo đại lý (gửi khách)</button></div>`;
+            document.body.appendChild(m);
+        }
+        function agentReg(id, g) {
+            const st = (db.stores || []).find(s => String(s.id) === String(id)), v = (document.getElementById('ag-d-' + g) || {}).value; if (!st || !v) return;
+            const [y, mo, d] = v.split('-').map(Number), key = d + '/' + mo + '/' + y;
+            if (!confirm('Đăng ký đại lý ' + CK_G[g].n + ' cho ' + stName(st) + '\nTừ ngày ' + key + ' (chu kỳ 1 tháng)?')) return;
+            st.agent = st.agent || {}; const old = st.agent[g]; st.agent[g] = { start: key, at: vnNowStr(), by: (getCurrentUser() || {}).username || '', paid: {}, hist: old && old.hist ? old.hist : [] };
+            saveData(); VIPC.m.clear(); agentOpen(id); render();
+        }
+        function agentRenew(id, g) {
+            const st = (db.stores || []).find(s => String(s.id) === String(id)); const S = ckStat(st, g, Date.now()); if (!S) return;
+            if (!S.cy.expired) { alert('Chu kỳ ' + CK_G[g].n + ' còn đến hết ' + ckFmtD(S.cy.end - 864e5) + '. Hết chu kỳ mới gia hạn được.'); return; }
+            const ns = S.cy.end;
+            if (!confirm('Gia hạn ' + CK_G[g].n + ' – chu kỳ mới từ ' + ckFmtD(ns) + ' (doanh số tính lại từ 0)?')) return;
+            const r = st.agent[g]; (r.hist = r.hist || []).push({ start: r.start, end: ckFmtD(S.cy.end - 864e5), base: Math.round(S.base), pct: S.pct, given: Math.round(S.given), owe: S.owe });
+            r.prevTier = S.tier + 1; r.start = ckFmtD(ns); saveData(); VIPC.m.clear(); agentOpen(id); render();
+        }
+        function agentEnd(id, g) { const st = (db.stores || []).find(s => String(s.id) === String(id)); if (!st || !isAdminU() || !confirm('Kết thúc đại lý ' + CK_G[g].n + ' của ' + stName(st) + '?')) return; st.agent[g].ended = vnNowStr(); saveData(); VIPC.m.clear(); agentOpen(id); render(); }
+        function agentPaid(id, g) {
+            const st = (db.stores || []).find(s => String(s.id) === String(id)), S = ckStat(st, g, Date.now()); if (!S || !S.owe) return;
+            if (!confirm('Xác nhận đã trả khách ' + S.owe.toLocaleString('vi-VN') + 'đ chiết khấu bù ' + CK_G[g].n + '?')) return;
+            const r = st.agent[g], k = ckFmtD(S.cy.start); r.paid = r.paid || {}; r.paid[k] = (Number(r.paid[k]) || 0) + S.owe; saveData(); agentOpen(id); render();
+        }
+        function agentReport(id) {
+            const st = (db.stores || []).find(s => String(s.id) === String(id)); if (!st) return; const v = vipOf(st) || { lv: 0, brands: [] };
+            const B = ['picom', 'wekome', 'watch'].map(g => ({ g, S: ckStat(st, g, Date.now()) })).filter(x => x.S && (x.g !== 'watch' || x.S.base > 0));
+            const money = n => Math.round(Number(n) || 0).toLocaleString('vi-VN');
+            const rows = B.map(({ g, S }) => `<tr><td style="padding:6px 5px;font-weight:700">${CK_G[g].n}</td><td style="padding:6px 5px">${ckFmtD(S.cy.start).replace(/\/\d{4}$/, '')}–${ckFmtD(S.cy.end - 864e5).replace(/\/\d{4}$/, '')}</td><td style="padding:6px 5px;text-align:right;font-weight:700">${money(S.base)}</td><td style="padding:6px 5px;text-align:center;color:#b45309;font-weight:800">${S.pct ? String(S.pct).replace('.', ',') + '%' : '—'}</td><td style="padding:6px 5px;text-align:right">${money(S.given)}</td><td style="padding:6px 5px;font-size:11px;color:#475569">${!S.act ? 'Chờ kích hoạt' : S.next ? 'Còn ' + fmtM(S.next[0] - S.base) + ' lên ' + String(S.next[1]).replace('.', ',') + '%' : 'Bậc cao nhất'}${S.owe ? '<br><b style="color:#be123c">Còn nợ CK ' + money(S.owe) + 'đ</b>' : ''}</td></tr>`).join('');
+            const all = []; B.forEach(({ g, S }) => S.sales.forEach(h => { if (!all.includes(h)) all.push(h); }));
+            const orders = all.sort((a, b) => recTs(a) - recTs(b)).map(h => { const G = salesByGroup([h]); return `<tr style="border-top:1px solid #f1f5f9"><td style="padding:5px 5px">${escHtml(dayKeyOf(h.time).replace(/\/\d{4}$/, ''))}</td><td style="padding:5px 5px;text-align:right">${money(G.picom)}</td><td style="padding:5px 5px;text-align:right">${money(G.wekome)}</td><td style="padding:5px 5px;text-align:right">${money(G.watch)}</td><td style="padding:5px 5px;text-align:right;color:#047857">${(() => { const a = h.ck ? Object.values(h.ck).reduce((x, c) => x + (Number(c.amt) || 0), 0) : 0; return a ? '−' + money(a) : ''; })()}</td></tr>`; }).join('');
+            const el = document.getElementById('agr-modal'); if (el) el.remove();
+            const m = document.createElement('div'); m.id = 'agr-modal'; m.className = 'fixed inset-0 z-[67] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto bg-theme-card text-theme-text rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+                <div class="flex justify-between items-center"><b class="text-[17px]">Báo cáo đại lý</b><button onclick="document.getElementById('agr-modal').remove()" class="w-9 h-9 rounded-full bg-slate-500/15"><i class="fa-solid fa-xmark"></i></button></div>
+                <div id="agr-card" style="background:#fff;color:#0f172a;border-radius:14px;overflow:hidden;font-family:-apple-system,system-ui,sans-serif;font-size:11.5px">
+                    <div style="background:#0f172a;color:#fff;padding:12px 14px"><div style="color:#f59e0b;font-weight:900;letter-spacing:1px">PHỤ KIỆN HOÀNG ĐẾ</div><div style="font-weight:700;margin-top:2px">BÁO CÁO DOANH SỐ ĐẠI LÝ ${v.lv ? '· VIP ' + v.lv : ''}</div><div style="opacity:.8;margin-top:2px">${escHtml(stName(st))} · ${todayVN()}</div></div>
+                    <table style="width:100%;border-collapse:collapse"><tr style="background:#f8fafc;color:#64748b;font-size:11px"><td style="padding:6px 5px">Hãng</td><td style="padding:6px 5px">Chu kỳ</td><td style="padding:6px 5px;text-align:right">Doanh số</td><td style="padding:6px 5px;text-align:center">CK</td><td style="padding:6px 5px;text-align:right">Đã CK</td><td style="padding:6px 5px">Ghi chú</td></tr>${rows || '<tr><td style="padding:8px" colspan="6">Chưa có dữ liệu</td></tr>'}</table>
+                    <div style="padding:8px 14px 4px;font-weight:700">Các đơn trong chu kỳ</div>
+                    <table style="width:100%;border-collapse:collapse"><tr style="color:#64748b;font-size:11px"><td style="padding:4px 5px">Ngày</td><td style="padding:4px 5px;text-align:right">PICOM</td><td style="padding:4px 5px;text-align:right">WEKOME</td><td style="padding:4px 5px;text-align:right">Đồng hồ</td><td style="padding:4px 5px;text-align:right">Đã CK</td></tr>${orders || '<tr><td style="padding:6px 5px" colspan="5">Chưa có đơn</td></tr>'}</table>
+                    <div style="padding:10px 14px;color:#64748b;font-size:11px">Doanh số tính trước chiết khấu · WEKOME không tính cường lực, sạc dự phòng tối đa 7%.</div></div>
+                <div class="grid grid-cols-2 gap-2"><button onclick="shareImageFromCache('agr','Báo cáo đại lý','')" class="h-11 rounded-xl bg-blue-600 text-white text-[14px] font-semibold"><i class="fa-solid fa-share-nodes mr-1"></i>Gửi Zalo</button><button onclick="saveImageFromCache('agr','Bao-cao-dai-ly.jpg')" class="h-11 rounded-xl bg-slate-500/15 text-[14px] font-semibold"><i class="fa-solid fa-download mr-1"></i>Tải ảnh</button></div></div>`;
+            document.body.appendChild(m); setTimeout(() => prepareShare('agr', 'agr-card', '#ffffff', 'Bao-cao-dai-ly-' + Date.now() + '.jpg'), 300);
+        }
+        function agentBellItems() {   // cảnh báo sắp hết / hết chu kỳ
+            const out = []; (db.stores || []).forEach(st => ['picom', 'wekome'].forEach(g => { const cy = ckCycle(st, g, Date.now()); if (!cy) return; const left = Math.ceil((cy.end - Date.now()) / 864e5);
+                if (left <= 7) out.push({ tab: 'store', lv: left <= 0 ? 'red' : 'amber', icon: 'fa-star', title: (left <= 0 ? 'Hết chu kỳ đại lý ' : 'Còn ' + left + ' ngày hết chu kỳ ') + CK_G[g].n + ': ' + stName(st), text: 'Bấm để xem báo cáo gửi khách / gia hạn', act: `bellClose();agentReport('${st.id}');agentOpen('${st.id}')` }); }));
+            return out;
+        }
+        function agentListOpen() {   // Admin: danh sách đại lý
+            const L = (db.stores || []).filter(s => s.agent && ['picom', 'wekome'].some(g => s.agent[g] && !s.agent[g].ended)).map(s => ({ s, v: vipOf(s) })).sort((a, b) => ((b.v && b.v.lv) || 0) - ((a.v && a.v.lv) || 0));
+            const el = document.getElementById('agl-modal'); if (el) el.remove();
+            const m = document.createElement('div'); m.id = 'agl-modal'; m.className = 'fixed inset-0 z-[65] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto bg-theme-card text-theme-text rounded-t-3xl sm:rounded-3xl p-4 space-y-3"><div class="flex justify-between items-center"><b class="text-[17px]">⭐ Đại lý & chiết khấu (${L.length})</b><button onclick="document.getElementById('agl-modal').remove()" class="w-9 h-9 rounded-full bg-slate-500/15"><i class="fa-solid fa-xmark"></i></button></div>
+                ${L.length ? `<div class="ios-grp bg-theme-input/40">${L.map(({ s, v }) => { const owe = ['picom', 'wekome'].reduce((x, g) => { const S = ckStat(s, g, Date.now()); return x + (S ? S.owe : 0); }, 0);
+                    return `<button onclick="agentOpen('${s.id}')" class="ios-row ios-flat"><span class="flex-1 min-w-0"><span class="ios-tt block truncate">${escHtml(stName(s))}</span><span class="ios-ds block truncate">${(v ? v.brands : []).map(({ g, S }) => CK_G[g].n + ' ' + fmtM(S.base) + (S.pct ? ' ' + String(S.pct).replace('.', ',') + '%' : '')).join(' · ')}${owe ? ' · nợ CK ' + fmtM(owe) : ''}</span></span>${vipBadge(s)}<i class="fa-solid fa-chevron-right ios-chev"></i></button>`; }).join('')}</div>` : '<div class="text-sm opacity-60 text-center py-6">Chưa có đại lý. Mở thẻ cửa hàng → ⭐ Đại lý để đăng ký.</div>'}</div>`;
+            document.body.appendChild(m);
+        }
         function revStatsHtml(mine, admin, u) {   // v6.4: 4 ô số liệu của kỳ đang chọn
             const R = revRange() || { a: 0, b: Infinity, label: 'Toàn bộ' }, inR = t => t >= R.a && t < R.b, dk = t => parseDayKey(dayKeyOf(t));
             let n = 0, c = 0; const sold = new Set(), days = new Set();
@@ -3022,8 +3231,11 @@
             { const WM = (db.settings && db.settings.workMarks) || {}; Object.keys(WM).forEach(un => { if (!(admin || un === u.username)) return; Object.keys(WM[un] || {}).forEach(k => { const t = parseDayKey(k); if (WM[un][k] && inR(t)) days.add(t); }); }); }   // v7.1: ghi công
             let neu = 0; (db.stores || []).forEach(s => { const id = Number(s.id); if (!(id > 1.5e12) || !(admin || s.createdBy === u.username)) return; const t = parseDayKey(dKeyTs(id)); if (inR(t)) { neu++; days.add(t); } });
             const box = (ic, l, v, sub) => `<div class="p-3 rounded-xl bg-theme-input border border-theme-border min-w-0"><div class="text-[11px] opacity-70 truncate">${ic} ${l}</div><div class="text-base font-bold truncate">${v}</div>${sub ? `<div class="text-[11px] opacity-60 truncate">${sub}</div>` : ''}</div>`;
+            const G = salesByGroup(mine.filter(h => { const t = dk(h.time); return t && inR(t); }));   // v7.7: doanh thu theo nhóm hàng (trước chiết khấu)
+            const gtile = k => `<div class="p-3 rounded-xl bg-theme-input min-w-0" style="box-shadow:inset 3px 0 0 ${CK_G[k].c}"><div class="text-[11px] opacity-70 truncate">${CK_G[k].ic} ${CK_G[k].n}</div><div class="text-base font-bold truncate">${fmtVnd(Math.round(G[k]))}</div></div>`;
+            const gHtml = `<div class="text-[11px] font-semibold opacity-70 pt-1">Doanh thu theo nhóm hàng (trước chiết khấu)</div><div class="grid grid-cols-2 gap-2">${CK_ORDER.map(gtile).join('')}</div>${G.none ? `<div class="text-[11px] opacity-60">+ ${fmtVnd(Math.round(G.none))} ở đơn cũ không có chi tiết sản phẩm</div>` : ''}`;
             return `<div class="space-y-1.5"><div class="text-[11px] font-semibold opacity-70">${escHtml(R.label)}${admin ? ' · toàn đội' : ''}</div><div class="grid grid-cols-2 gap-2">
-                ${box('💰', 'Doanh thu', fmtVnd(n), c + ' đơn')}${box('🆕', 'Điểm đã mở', neu, 'điểm mới tạo')}${box('🛍', 'Điểm bán được hàng', sold.size, 'tiệm có đơn')}<div onclick="wdOpen()" class="cursor-pointer active:scale-[.98] transition">${box('📅', 'Ngày đi làm', days.size, 'bấm xem lịch ›')}</div></div></div>`;
+                ${box('💰', 'Doanh thu', fmtVnd(n), c + ' đơn')}${box('🆕', 'Điểm đã mở', neu, 'điểm mới tạo')}${box('🛍', 'Điểm bán được hàng', sold.size, 'tiệm có đơn')}<div onclick="wdOpen()" class="cursor-pointer active:scale-[.98] transition">${box('📅', 'Ngày đi làm', days.size, 'bấm xem lịch ›')}</div></div>${gHtml}</div>`;
         }
         function revSet(k) { REV.mode = k; if (k === 'custom' && !REV.from) { const d = new Date(), z = n => String(n).padStart(2, '0'), iso = x => x.getFullYear() + '-' + z(x.getMonth() + 1) + '-' + z(x.getDate()); REV.to = iso(d); d.setDate(1); REV.from = iso(d); } revRefresh(); }
         function revRefresh() { const el = document.getElementById('rev-panel'); if (el) el.outerHTML = revenuePanelHtml(); }
@@ -3150,7 +3362,7 @@
             const h = f.h; if (lockGuard(h.time)) return;   // v3.7
             if (!invCanEdit(h)) { alert('Chỉ sửa được đơn trong vòng ' + INV_DAYS + ' ngày (nhân viên chỉ sửa đơn của mình).'); return; }
             if ((db.pendingSales || []).some(p => p.status === 'pending' && p.key === key)) { alert('Đơn này đang có yêu cầu sửa chờ Admin duyệt.'); return; }
-            const pct = /^(\d+)%/.exec(h.discountStr || '');
+            const pct = !h.ckAmt && /^(\d+)%/.exec(h.discountStr || '');   // v7.8: đơn có CK đại lý giữ nguyên số tiền giảm
             invState = { mode: 'edit', key, storeName: h.storeName, time: h.time, items: (h.items || []).map(i => ({ name: i.name, q: Number(i.q) || 0, price: Number(i.price) || 0 })), discType: pct ? 'percent' : 'vnd', discVal: pct ? Number(pct[1]) : (Number(h.discountAmount) || 0), pay: h.pay || (/(Chuyển khoản)/.test(h.note || '') ? 'Chuyển khoản' : 'Tiền mặt'), vat: !!h.vat, reason: '', legacy: !Array.isArray(h.items), noStock: !!h.noStock };
             if (!invState.items.length) invState.items.push({ name: '', q: 1, price: 0 });
             invState.items.forEach(it => { const p = invProdLoose(it.name); if (p) { it.pid = String(p.id); it.name = p.name; } });   // v3.5: tên cũ khớp được thì đổi về tên chuẩn trong danh mục
@@ -3314,6 +3526,7 @@
         }
         function invBadges(h) {
             let s = '';
+            try { const b = ckSaleBadge(h); if (b) s += `<div class="mt-1">${b}</div>`; } catch (e) { }   // v7.8
             if (h.supplement) s += `<div class="mt-1"><span class="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 text-[10px] font-bold">ĐƠN BỔ SUNG${h.noStock ? ' • không trừ kho' : ''}</span></div>`;
             if (h.edited) { const l = (h.editLog || [])[h.editLog.length - 1] || {}; s += `<div class="mt-1"><span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[10px] font-bold">ĐÃ SỬA</span> <span class="text-[10px] opacity-70">${escHtml(l.time || '')}${l.reason ? ' – ' + escHtml(l.reason) : ''}${l.before ? ' (trước: ' + Number(l.before.net || 0).toLocaleString() + 'đ' + (l.before.pay ? ', ' + escHtml(l.before.pay) : '') + ')' : ''}</span></div>`; }
             return s;
@@ -5980,8 +6193,10 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 189;
+        const APP_VER = 191;
         const APP_NOTES = {
+            191: ['⭐ Đại lý & chiết khấu tự động: thẻ cửa hàng → ⭐ Đại lý để đăng ký PICOM / WEKOME riêng từng hãng, mỗi hãng chu kỳ 1 tháng từ ngày đăng ký. Đồng hồ PICOM không cần đăng ký, tính theo tháng', 'Đơn đầu mỗi hãng từ 2tr để kích hoạt. Khi bán hàng app tự tính chiết khấu theo bậc doanh số (trước chiết khấu), tự bù phần chênh cho các đơn trước khi lên bậc. WEKOME không tính cường lực, sạc dự phòng tối đa 7%', 'Hóa đơn có nhãn ✅ Đã chiết khấu / ⏳ Chờ chiết khấu / ✖ Không đạt. Thẻ đại lý có khung VIP 1–4 (bạc, vàng, vàng sáng 👑, kim cương 💎), VIP 3–4 ghim đầu danh sách', 'Sắp hết chu kỳ (7 ngày) có thông báo ở chuông → bấm mở báo cáo đại lý để gửi Zalo cho khách, gia hạn chu kỳ mới. Hôm nay → Khác → Đại lý & chiết khấu xem tất cả'],
+            190: ['Hôm nay & báo cáo kỳ: thêm 4 ô doanh thu PICOM · Đồng hồ PICOM · WEKOME · Hàng xưởng (trước chiết khấu)', 'Tên có PICOM/PC → PICOM (kèm "đồng hồ" → Đồng hồ PICOM), WEKOME/WK → WEKOME, còn lại là hàng xưởng. Sản phẩm không chắc: Admin chọn 1 lần ở Hôm nay → Khác → Nhóm hàng chiết khấu'],
             189: ['Điểm bán kiểu iPhone (chỉ giao diện, giữ màu cũ): tiêu đề lớn + nút Bán lẻ / ＋, thanh chọn phân đoạn, ô tìm kiếm xám, thẻ Tiếp theo có đủ Dẫn đường / Check-in / Bán hàng / Ghé sau, danh sách tiệm còn lại dạng nhóm iPhone, đã ghé gom cuối'],
             188: ['Giao diện kiểu iPhone (giữ nguyên màu cũ, không đổi dữ liệu): font San Francisco, thanh đầu trang & menu dưới kính mờ, cửa sổ trượt từ dưới lên có thanh kéo (kéo xuống để đóng), nút gạt kiểu iPhone, chạm nút lún nhẹ, ô nhập không tự phóng to', 'Màn Hôm nay làm lại kiểu danh sách iPhone: tiêu đề lớn, nhóm Lộ trình hôm nay (tiếp theo, dẫn đường, danh sách tiệm, lịch ghé thăm, ghi chú, bản đồ nhỏ), Trả hàng hẹn, Khác'],
             187: ['Điểm bán làm lại: 2 chế độ 🧭 Đi theo lộ trình / 📋 Tất cả điểm bán. Lộ trình: thẻ TIẾP THEO theo đúng thứ tự tuyến (Dẫn đường, Ghé sau → nhảy tiệm kế), tiệm còn lại 1 dòng gọn, đã ghé thu gọn cuối', 'Không đi tuyến: thẻ 📍 Gần bạn nhất', 'Bản đồ nhỏ: đường đi thật tới tiệm tiếp theo (km, phút), nhãn tên tiệm, nút 🧭 Dẫn đường / ⏰ Ghé sau, ⤢ phóng to kéo-zoom được'],
@@ -6388,6 +6603,7 @@
             if (admin) { const bad = verStatusList().filter(x => !x.ok); if (bad.length) out.push({ tab: 'update', lv: 'amber', icon: 'fa-triangle-exclamation', title: bad.length + ' tài khoản chưa lên ' + verLabel(APP_VER), text: bad.map(x => '• ' + (x.u.fullname || x.u.username) + ': ' + x.v).join('\n') + '\nBấm để xem ở Quản trị', act: "bellClose();currentTab='admin';render()" }); }
             { const aud = admin ? 'admin' : 'sale', V = notesVers(aud).slice(0, admin ? 7 : 1);   // v4.5: Sale chỉ xem cập nhật hiện tại, Admin xem lịch sử   // v3.8: Sales không thấy cập nhật dành riêng cho Kế toán
               V.forEach((v, i) => out.push({ tab: 'update', lv: i === 0 && bellSeenVer() < v ? 'new' : 'info', icon: i === 0 ? 'fa-rocket' : 'fa-clock-rotate-left', title: 'Phiên bản ' + verLabel(v), text: notesFor(v, aud).map(x => '• ' + x).join('\n'), act: '' })); }
+            try { agentBellItems().forEach(x => out.push(x)); } catch (e) { console.warn('agent bell', e); }   // v7.8: chu kỳ đại lý sắp hết
             return out;
         }
         // ===== v4.4 (Bản 157): bấm vào thông báo → mở đúng chỗ =====
@@ -8680,6 +8896,7 @@
             blocks.push(`<div style="text-align:center;border-bottom:1px solid rgba(245,158,11,.4);padding-bottom:8px;margin-bottom:8px"><div style="font-weight:900;color:#fbbf24;font-size:14px;letter-spacing:1px">PHỤ KIỆN HOÀNG ĐẾ</div><div style="font-size:11px;color:#e2e8f0;margin-top:2px">BÁO CÁO TỔNG LỊCH SỬ • ${histRangeTitle(R)}</div></div>`);
             blocks.push(`<div style="display:flex;gap:6px;margin-bottom:6px">${box('Doanh thu Gross', rpFmt(R.g) + ' đ', '#fff')}${box('Doanh thu Net', rpFmt(R.n) + ' đ', '#fbbf24')}</div>`);
             blocks.push(`<div style="display:flex;gap:6px;margin-bottom:6px">${box('Số đơn', R.sales.length, '#fff')}${box('Cửa hàng mua', R.stores.length, '#34d399')}${box('Check-in', R.checks.length, '#60a5fa')}</div>`);
+            { const G = salesByGroup(R.sales); blocks.push(`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">${CK_ORDER.map(k => box(CK_G[k].ic + ' ' + CK_G[k].n, rpFmt(Math.round(G[k])) + ' đ', '#fff')).join('')}</div>`); }   // v7.7: theo nhóm hàng
             rpSection('📅 Doanh thu theo ngày', R.days.map(k => rpLine(`🔹 <b>${k}</b>: ${R.byDay[k].c} đơn • <b style="color:#fbbf24">Net ${rpFmt(R.byDay[k].n)}</b>`)), 'Chưa có đơn hàng nào.').forEach(b => blocks.push(b));
             rpSection('🏪 Tổng hợp theo cửa hàng', R.stores.map((b, i) => rpLine(`${i + 1}. <b style="color:#6ee7b7">${escHtml(b.name)}</b>: ${b.c} đơn • <b style="color:#fbbf24">${rpFmt(b.n)} đ</b>`)), 'Chưa có cửa hàng nào mua hàng.').forEach(b => blocks.push(b));
             rpBillBlocks(R.sales.slice().sort((a, b) => recTs(a) - recTs(b)), `🧾 Danh sách mua hàng từng cửa hàng (${R.sales.length} đơn)`).forEach(b => blocks.push(b));
@@ -8725,7 +8942,7 @@
                         <td class="p-3.5 font-semibold text-amber-500">@${h.username}</td>
                         <td class="p-3.5 font-bold">${h.storeName}</td>
                         <td class="p-3.5 text-xs opacity-90">${escHtml(h.note || '')}${invBadges(h)}</td>
-                        <td class="p-3.5 text-xs font-bold text-amber-500 whitespace-nowrap">${h.discountStr || '0 đ'}</td>
+                        <td class="p-3.5 text-xs font-bold text-amber-500 whitespace-nowrap">${h.discountStr || '0 đ'}${(() => { try { return ckSaleBadge(h) ? '<div class="mt-1">' + ckSaleBadge(h) + '</div>' : ''; } catch (e) { return ''; } })()}</td>
                         <td class="p-3.5"><div class="flex gap-1.5 flex-wrap">${ph}</div></td>
                         <td class="p-3.5 text-center"><button onclick="viewSavedBill(${hIdx}${arch ? ', true' : ''})" class="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-receipt mr-1"></i>Xem bill</button>${invCanEdit(h) ? `<button onclick="openInvEdit(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="mt-1.5 px-3 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-500 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-pen-to-square mr-1"></i>${isAdminU() ? 'Sửa hóa đơn' : 'Yêu cầu sửa'}</button>` : ''}</td>
                         <td class="p-3.5 text-center whitespace-nowrap"><button onclick="saleMoveOpen(decodeURIComponent('${encodeURIComponent(saleKeyOf(h)).replace(/'/g, '%27')}'))" class="px-3 py-1 mr-1 bg-sky-500/10 border border-sky-500/20 text-sky-400 rounded text-xs font-semibold">🔁 Đổi tiệm</button>${arch ? '<span class="text-[10px] opacity-60">Đã lưu trữ</span>' : `<button onclick="deleteSalesRecord(${hIdx})" class="px-3 py-1 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded text-xs font-semibold whitespace-nowrap"><i class="fa-solid fa-trash-can mr-1"></i>Xóa</button>`}</td>
@@ -11288,7 +11505,7 @@
             const pos = RV.stores.indexOf(s) + 1, v = RV.V(s), lt = laterState(s), t = v ? ckTimeToday(s.id) : '', d = s.calculatedDistance, hm = lt ? new Date(laterMap()[String(s.id)]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
             return `<div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="ios-row ios-flat" style="padding:0"><button type="button" onclick="svToggle('${s.id}')" class="w-full flex items-center gap-3 px-4 py-2.5 text-left" style="min-height:52px">
                 <span class="w-6 shrink-0 text-[15px] text-center ${v ? 'text-emerald-500' : lt ? 'text-amber-500' : 'opacity-50'}">${v ? '<i class="fa-solid fa-check"></i>' : lt ? '<i class="fa-regular fa-clock"></i>' : pos}</span>
-                <span class="flex-1 min-w-0"><span class="ios-tt block truncate ${v ? 'opacity-50' : ''}">${escHtml(stName(s))}</span><span class="ios-ds block truncate ${lt && !v ? '!opacity-100 text-amber-500' : ''}">${v ? 'Đã ghé ' + (t || '') : lt ? (lt === 2 ? 'Đến giờ quay lại' : 'Hẹn quay lại ' + hm) : escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}</span></span>
+                <span class="flex-1 min-w-0"><span class="ios-tt flex items-center gap-1.5 min-w-0 ${v ? 'opacity-50' : ''}"><span class="truncate">${escHtml(stName(s))}</span>${vipBadge(s)}</span><span class="ios-ds block truncate ${lt && !v ? '!opacity-100 text-amber-500' : ''}">${v ? 'Đã ghé ' + (t || '') : lt ? (lt === 2 ? 'Đến giờ quay lại' : 'Hẹn quay lại ' + hm) : escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}</span></span>
                 <span class="ios-vv shrink-0 text-[15px]">${v ? '' : svKm(d)}</span><i class="fa-solid fa-chevron-right ios-chev"></i></button></div>`;
         }
         function svWrap(RV, s, idx, total, html) {   // v7.6: lộ trình – thẻ tiếp theo + danh sách nhóm kiểu iPhone; đã ghé gom cuối (thu gọn)
@@ -11815,6 +12032,12 @@
             if(discountAmount > subTotal) discountAmount = subTotal;
 
             let grandTotal = subTotal - discountAmount;
+            try {   // v7.8: chiết khấu đại lý tự động (xem trước)
+                const box = document.getElementById('order-ck-box'), st = orderRetail ? null : db.stores.find(x => String(x.id) === String(activeOrderStoreId));
+                const C = st ? ckCompute(st, ckCartLines(), Date.now()) : { groups: {}, total: 0 }, ks = Object.keys(C.groups);
+                if (box) { box.classList.toggle('hidden', !ks.length); box.innerHTML = ks.length ? '<div class="font-bold text-amber-500">⭐ Chiết khấu đại lý (tự động)</div>' + ks.map(g => { const x = C.groups[g]; return `<div class="flex justify-between gap-2"><span>${CK_G[g].ic} ${CK_G[g].n} ${fmtM(x.base)}${x.pct ? ' · ' + String(x.pct).replace('.', ',') + '%' : ''}${x.why ? ' <span class="opacity-60">(' + x.why + ')</span>' : ''}${x.catch > 0 ? ' <span class="opacity-70">gồm bù ' + x.catch.toLocaleString('vi-VN') + 'đ</span>' : ''}</span><b>${x.amt ? '−' + x.amt.toLocaleString('vi-VN') + 'đ' : '0đ'}</b></div>`; }).join('') : ''; }
+                grandTotal -= Math.min(C.total, grandTotal);
+            } catch (e) { console.warn('ck', e); }
             document.getElementById('order-total-price').innerText = grandTotal.toLocaleString() + ' đ';
         }
 
@@ -11896,6 +12119,7 @@
             if (!store) { alert('Không tìm thấy cửa hàng.'); return; }
             const pay = document.querySelector('input[name="pay_method"]:checked'); 
             if(!pay){alert('Chọn hình thức thanh toán!');return;}
+            let CK = { groups: {}, total: 0 }; try { if (!rt) CK = ckCompute(store, ckCartLines(), Date.now()); } catch (e) { console.warn('ck', e); }   // v7.8: tính trước khi trừ kho
             let summary=[], billHtml='', subTotal=0;
             Object.keys(orderCart).forEach(pid=>{
                 const q=Math.min(parseInt(orderCart[pid])||0, orderStockOf(pid)); if(q>0){
@@ -11920,6 +12144,9 @@
                 }
             }
             if(discountAmount > subTotal) discountAmount = subTotal;
+            const ckAmt = Math.round(Math.min(CK.total, subTotal - discountAmount)), ckD = ckDescr(CK);   // v7.8
+            if (ckAmt > 0 && ckAmt < CK.total) Object.values(CK.groups).forEach(x => { x.amt = Math.round(x.amt * ckAmt / CK.total); });
+            if (ckAmt > 0) { discountStr = (discountAmount > 0 ? discountStr + ' + ' : '') + 'CK đại lý ' + ckAmt.toLocaleString('vi-VN') + 'đ (' + ckD + ')'; discountAmount += ckAmt; }
             let grandTotal = subTotal - discountAmount;
 
             const time = vnNowStr();
@@ -11938,8 +12165,10 @@
                 retail: rt || undefined,   // v5.3: bán lẻ {name, phone, address}
                 gps: rt ? { ok: false, why: 'retail', at: Date.now() } : saleGpsSnap(store),   // Bản 68: vị trí lúc bán (chỉ để tính đã ghé tiệm)
                 photos: [...orderPhotos],
-                photo: orderPhotos.length > 0 ? orderPhotos[0] : (store.storePhoto||'')
+                photo: orderPhotos.length > 0 ? orderPhotos[0] : (store.storePhoto||''),
+                ck: Object.keys(CK.groups).length ? CK.groups : undefined, ckAmt: ckAmt > 0 ? ckAmt : undefined   // v7.8: chi tiết chiết khấu đại lý
             });
+            VIPC.m.clear();
             if (rt) orderRetail = false;
             if (window.PRE_ACTIVE) { const o = (db.preorders || []).find(x => x.id === window.PRE_ACTIVE); if (o && String(o.storeId) === String(store.id)) { o.status = 'done'; o.doneAt = time; o.doneBy = user.username; } window.PRE_ACTIVE = null; }   // Bản 109: trả hàng đơn đặt
             saveData();
