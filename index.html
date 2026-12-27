@@ -104,6 +104,36 @@
         #md-bar button.on { background: #8b5cf6; border-color: #8b5cf6; color: #fff; }
         #md-bar button:disabled { opacity: .4; }
         .mm-tip { background: #ff9f0a; color: #1c1c1e; border: none; border-radius: 8px; padding: 2px 6px; font: 600 11px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.35); } .mm-tip::before { border-top-color: #ff9f0a !important; }
+
+        /* ===== v7.5: chất iPhone (chỉ giao diện) ===== */
+        body, button, input, select, textarea { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", 'Be Vietnam Pro', system-ui, sans-serif !important; -webkit-font-smoothing: antialiased; }
+        body { letter-spacing: -0.01em; overscroll-behavior-y: none; }
+        button, a, [onclick] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        button, a { transition: transform .12s ease, opacity .12s ease, background-color .15s ease; }
+        button:active:not(:disabled), a:active { transform: scale(.97); opacity: .82; }
+        @media (max-width: 639px) { input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px !important; } }
+        .tabular-nums, .font-mono { font-variant-numeric: tabular-nums; }
+        header.sticky { background-color: rgba(17,24,39,.78) !important; -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom-width: .5px !important; padding-top: max(10px, env(safe-area-inset-top)) !important; }
+        nav.fixed.bottom-0 { background-color: rgba(17,24,39,.82) !important; -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top-width: .5px !important; }
+        .ios-lt { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; }
+        .ios-sec { font-size: 13px; text-transform: uppercase; letter-spacing: .02em; opacity: .6; padding: 0 16px 6px; }
+        .ios-grp { border-radius: 12px; overflow: hidden; }
+        .ios-row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 48px; width: 100%; text-align: left; position: relative; }
+        .ios-row + .ios-row::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: .5px; background: currentColor; opacity: .12; }
+        .ios-row.ios-flat + .ios-row::before, .ios-row + .ios-row.ios-flat::before { left: 16px; }
+        .ios-row:active { transform: none !important; background: rgba(127,127,127,.12); }
+        .ios-ic { width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; flex: none; }
+        .ios-tt { font-size: 17px; line-height: 1.25; } .ios-ds { font-size: 13px; opacity: .6; margin-top: 1px; } .ios-vv { font-size: 17px; opacity: .6; } .ios-chev { opacity: .35; font-size: 13px; }
+        input[type=checkbox].ios-sw { -webkit-appearance: none; appearance: none; width: 51px !important; height: 31px !important; border-radius: 16px; background: rgba(120,120,128,.36); position: relative; flex: none; cursor: pointer; transition: background .2s; margin: 0; }
+        input[type=checkbox].ios-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16); transition: transform .2s; }
+        input[type=checkbox].ios-sw:checked { background: #34c759; } input[type=checkbox].ios-sw:checked::after { transform: translateX(20px); }
+        @media (max-width: 639px) {
+            .fixed.inset-0.flex[class*="bg-black"]:not([class*="items-start"]), .fixed.inset-0.flex[class*="bg-slate-950"]:not([class*="items-start"]) { align-items: flex-end !important; padding: 0 !important; }
+            .fixed.inset-0.flex[class*="bg-black"]:not([class*="items-start"]) > div[class*="rounded"]:first-child, .fixed.inset-0.flex[class*="bg-slate-950"]:not([class*="items-start"]) > div[class*="rounded"]:first-child { width: 100% !important; max-width: 100% !important; max-height: 92vh; overflow-y: auto; border-radius: 14px 14px 0 0 !important; padding-top: 22px !important; padding-bottom: max(16px, env(safe-area-inset-bottom)) !important; position: relative; animation: iosSheetUp .32s cubic-bezier(.2,.8,.2,1); }
+            .fixed.inset-0.flex[class*="bg-black"]:not([class*="items-start"]) > div[class*="rounded"]:first-child::before, .fixed.inset-0.flex[class*="bg-slate-950"]:not([class*="items-start"]) > div[class*="rounded"]:first-child::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgba(148,163,184,.45); }
+        }
+        @keyframes iosSheetUp { from { transform: translateY(100%); } to { transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .fixed.inset-0 > div { animation: none !important; } button, a { transition: none; } }
     </style>
 </head>
 <body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
@@ -263,7 +293,7 @@
                     <input type="file" id="store-file-input" accept="image/*" class="hidden" onchange="handleStoreFile(this)">
                     <button type="button" onclick="document.getElementById('store-file-input').click()" class="w-full py-3 bg-theme-input hover:opacity-80 font-bold rounded-xl text-xs transition border border-theme-border"><i class="fa-solid fa-images mr-1 text-blue-400"></i> Tải ảnh từ thư viện</button>
                 </div>
-                <label class="flex items-center gap-3 p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 cursor-pointer select-none"><input type="checkbox" id="s-visited" checked class="w-5 h-5 accent-emerald-500 shrink-0"><span class="text-sm font-bold text-emerald-500">✅ Đã ghé thăm<span class="block text-[11px] font-normal opacity-80 text-theme-text">Bỏ tích = chỉ tạo điểm, tiệm vẫn tính là chưa ghé</span></span></label>
+                <label class="flex items-center gap-3 p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 cursor-pointer select-none"><input type="checkbox" id="s-visited" checked class="ios-sw"><span class="text-sm font-bold text-emerald-500">✅ Đã ghé thăm<span class="block text-[11px] font-normal opacity-80 text-theme-text">Bỏ tích = chỉ tạo điểm, tiệm vẫn tính là chưa ghé</span></span></label>
                 <button type="button" onclick="handleSaleAddStore()" class="w-full py-4 mt-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition shadow-lg">Lưu Khách Hàng Mới</button>
             </div>
         </div>
@@ -2271,6 +2301,18 @@
                 .then(j => { const r = j && j.routes && j.routes[0]; if (r) { mmRoad = { id, from: [me.lat, me.lng], coords: r.geometry.coordinates.map(c => [c[1], c[0]]), m: r.distance, s: r.duration }; mmUpdate(true); } })
                 .catch(() => { }).finally(() => { mmRoadBusy = false; });
         }
+        // v7.5: kéo cửa sổ (sheet) xuống để đóng – kiểu iPhone (chỉ giao diện)
+        (function () {
+            let st = null;
+            const sheetOf = el => { const c = el && el.closest && el.closest('.fixed.inset-0.flex'); if (!c || !/bg-black|bg-slate-950/.test(c.className) || /items-start/.test(c.className) || window.innerWidth >= 640) return null; const k = c.firstElementChild; return k && /rounded/.test(k.className) ? { c, k } : null; };
+            document.addEventListener('touchstart', e => { const S = sheetOf(e.target); if (!S) return; const r = S.k.getBoundingClientRect(), y = e.touches[0].clientY; if (y - r.top > 44 || S.k.scrollTop > 0) return; st = { ...S, y0: y, dy: 0 }; S.k.style.transition = 'none'; }, { passive: true });
+            document.addEventListener('touchmove', e => { if (!st) return; st.dy = Math.max(0, e.touches[0].clientY - st.y0); st.k.style.transform = 'translateY(' + st.dy + 'px)'; }, { passive: true });
+            document.addEventListener('touchend', () => { if (!st) return; const { c, k, dy } = st; st = null; k.style.transition = 'transform .22s ease'; 
+                if (dy > 110) { const x = [...k.querySelectorAll('button')].find(b => b.querySelector('.fa-xmark, .fa-times') || /^(đóng|hủy|×|✕)$/i.test(b.textContent.trim()));
+                    if (x) { x.click(); } else { c.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+                    setTimeout(() => { if (document.body.contains(k)) k.style.transform = ''; }, 250); }
+                else k.style.transform = ''; });
+        })();
         function mmOpenMap() { currentTab = 'map'; render(); window.scrollTo({ top: 0 }); }
         function mmUpdate(full) {
             const c = mmCfg(), u = getCurrentUser();
@@ -2324,42 +2366,45 @@
             try { if (pts.length > 1) mmMap.fitBounds(pts, { padding: [18, 18], maxZoom: 16, animate: !full }); else if (pts.length) mmMap.setView(pts[0], Math.max(mmMap.getZoom(), 15), { animate: !full }); } catch (e) { }
         }
         // ===== Bản 122: màn HÔM NAY =====
-        function renderTodayView() {
+        function renderTodayView() {   // v7.5: giao diện kiểu iPhone – CHỈ đổi hiển thị, các nút gọi đúng hàm cũ
             const u = getCurrentUser(), admin = isAdminU(), t0 = parseDayKey(todayVN()), wd = RP_WD[new Date(t0).getDay()];
-            const card = (h, cls) => `<div class="bg-theme-card border border-theme-border rounded-2xl p-4 space-y-3 ${cls || ''}">${h}</div>`;
-            const head = (ic, t, r) => `<div class="flex items-center justify-between gap-2"><b class="text-sm sm:text-base"><i class="${ic} text-amber-500 mr-1.5"></i>${t}</b>${r || ''}</div>`;
+            const km = d => d == null ? '' : d < 1000 ? Math.round(d) + ' m' : kmText(d);
+            const row = (ic, bg, tt, ds, vv, act, extra) => `<${act ? 'button type="button" onclick="' + act + '"' : 'div'} class="ios-row">${ic ? `<span class="ios-ic" style="background:${bg}"><i class="${ic}"></i></span>` : ''}<span class="flex-1 min-w-0"><span class="ios-tt block truncate">${tt}</span>${ds ? `<span class="ios-ds block truncate">${ds}</span>` : ''}</span>${vv ? `<span class="ios-vv shrink-0">${vv}</span>` : ''}${extra || (act ? '<i class="fa-solid fa-chevron-right ios-chev"></i>' : '')}</${act ? 'button' : 'div'}>`;
+            const grp = h => `<div class="ios-grp bg-theme-card">${h}</div>`, sec = t => `<div class="ios-sec">${t}</div>`;
             // 1) lộ trình
             let RV = null; try { RV = svRouteData(); } catch (e) { RV = null; }
-            const S = (() => { try { return vpStat(); } catch (e) { return null; } })(), km = d => d == null ? '' : d < 1000 ? Math.round(d) + ' m' : kmText(d);
-            let route = '';
+            const S = (() => { try { return vpStat(); } catch (e) { return null; } })();
+            const a = vpActive(), note = a ? vpNoteOf(a.kind, a.key) : '';
+            let rows = '';
             if (RV && RV.ok) {
-                const b = RV.cur, tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0;
-                route = head('fa-solid fa-route', 'Lộ trình hôm nay', `<span class="text-xs opacity-70">${RV.done}/${tot} tiệm</span>`) +
-                    `<div class="h-2 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div></div>` + rtTodayListHtml(RV) +
-                    (b ? `<div class="p-3 rounded-xl bg-theme-input border border-theme-border text-xs space-y-1"><div class="font-bold text-[13px]">Chặng ${b.no} · ${escHtml(mapChNameOf(b))} <span class="opacity-60 font-normal">· còn ${b.left.length}/${b.ids.length}</span></div>${RV.next ? `<div>👉 Tiếp theo: <b>${escHtml(stName(RV.next))}</b> · ${km(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(RV.next.lat), Number(RV.next.lng)))}</div>` : ''}</div>
-                    <div class="grid grid-cols-2 gap-2">${RV.next ? `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(RV.next.lat)},${Number(RV.next.lng)}" target="_blank" rel="noopener" class="h-11 rounded-xl bg-blue-600 text-white text-sm font-bold flex items-center justify-center"><i class="fa-solid fa-diamond-turn-right mr-1.5"></i>Đến tiệm tiếp</a>` : '<span></span>'}<button type="button" onclick="svSet('route'); currentTab='stores'; render(); window.scrollTo(0,0)" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold"><i class="fa-solid fa-list-ol mr-1.5"></i>Danh sách tiệm</button></div>`
-                    : '<div class="text-sm font-bold text-emerald-500"><i class="fa-solid fa-flag-checkered mr-1"></i>Đã đi hết lộ trình hôm nay!</div>');
+                const b = RV.cur, tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0, nx = RV.next;
+                rows += `<div class="ios-row ios-flat" style="display:block"><div class="flex justify-between text-[15px] mb-2"><b class="font-semibold">Đã ghé ${RV.done}/${tot} tiệm</b><span class="opacity-60">${RV.next ? 'còn ' + (tot - RV.done) : 'xong'}</span></div><div class="h-1.5 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full bg-amber-500" style="width:${pc}%"></div></div></div>`;
+                if (nx) {
+                    const d = storeHasCoords(nx) ? calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(nx.lat), Number(nx.lng)) : null;
+                    rows += row('fa-solid fa-location-arrow', '#f59e0b', escHtml(stName(nx)), 'Tiếp theo' + (d != null ? ' · ' + km(d) : '') + (b ? ' · Chặng ' + b.no : ''), '', `svSet('route'); currentTab='stores'; render(); window.scrollTo(0,0)`);
+                    if (storeHasCoords(nx)) rows += `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(nx.lat)},${Number(nx.lng)}" target="_blank" rel="noopener" class="ios-row"><span class="ios-ic" style="background:#2563eb"><i class="fa-solid fa-diamond-turn-right"></i></span><span class="flex-1 ios-tt">Dẫn đường tới tiệm tiếp</span><i class="fa-solid fa-chevron-right ios-chev"></i></a>`;
+                } else rows += row('fa-solid fa-flag-checkered', '#10b981', 'Đã đi hết lộ trình hôm nay!', '', '', '');
+                rows += row('fa-solid fa-list-check', '#10b981', 'Danh sách tiệm', '', String(tot), `svSet('route'); currentTab='stores'; render(); window.scrollTo(0,0)`);
             } else {
-                route = head('fa-solid fa-route', 'Lộ trình hôm nay') + `<div class="text-xs opacity-75">Chưa có lộ trình cho hôm nay.</div>` +
-                    (S && S.next ? `<button type="button" onclick="vpGo(${S.next.no})" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold"><i class="fa-solid fa-play mr-1.5"></i>Tiếp tục lịch ghé thăm · Ngày ${S.next.no}/${S.days.length} · ${S.next.left.length} tiệm</button>` : '') +
-                    `<div class="grid grid-cols-2 gap-2"><button type="button" onclick="vpOpen()" class="h-11 rounded-xl border border-theme-border text-xs font-bold"><i class="fa-solid fa-calendar-days mr-1"></i>${S ? 'Lịch ghé thăm' : 'Tạo lịch ghé thăm'}</button><button type="button" onclick="currentTab='map'; render(); window.scrollTo(0,0)" class="h-11 rounded-xl border border-theme-border text-xs font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Sắp tuyến trên Bản đồ</button></div>`;
+                rows += row('fa-solid fa-route', '#64748b', 'Chưa có lộ trình cho hôm nay', '', '', '');
+                if (S && S.next) rows += row('fa-solid fa-play', '#f59e0b', 'Tiếp tục lịch ghé thăm', 'Ngày ' + S.next.no + '/' + S.days.length + ' · ' + S.next.left.length + ' tiệm', '', `vpGo(${S.next.no})`);
+                rows += row('fa-solid fa-map-location-dot', '#2563eb', 'Sắp tuyến trên Bản đồ', '', '', `currentTab='map'; render(); window.scrollTo(0,0)`);
             }
-            route += `<button type="button" onclick="mmToggle()" class="w-full h-10 rounded-xl border border-theme-border text-xs font-bold"><i class="fa-solid fa-map-location-dot mr-1 text-amber-500"></i>${mmCfg().mode === 'off' ? 'Bật bản đồ nhỏ (nổi trên app)' : 'Tắt bản đồ nhỏ'}</button>`;
-            if (S) route += `<div class="text-[11px] opacity-70">Vòng ghé thăm: đã đi <b>${S.done}/${S.tot}</b> tiệm${S.next ? ' · đang ở Ngày ' + S.next.no + '/' + S.days.length : ''}</div>`;
+            rows += row('fa-solid fa-calendar-days', '#8b5cf6', S ? 'Lịch ghé thăm' : 'Tạo lịch ghé thăm', S ? 'Vòng: đã đi ' + S.done + '/' + S.tot + ' tiệm' + (S.next ? ' · Ngày ' + S.next.no + '/' + S.days.length : '') : '', '', 'vpOpen()');
+            if (a) rows += row('fa-regular fa-note-sticky', '#eab308', note ? escHtml(note) : 'Thêm ghi chú lịch trình', note ? 'Ghi chú lịch trình' : '', '', `vpNoteEdit('${a.kind}','${a.key}')`);
+            rows += `<label class="ios-row cursor-pointer"><span class="ios-ic" style="background:#0ea5e9"><i class="fa-solid fa-map"></i></span><span class="flex-1 ios-tt">Bản đồ nhỏ nổi trên app</span><input type="checkbox" class="ios-sw" ${mmCfg().mode === 'off' ? '' : 'checked'} onchange="mmToggle()"></label>`;
             // 2) trả hàng đến hạn
             const due = preDueList(), open = preOpenList();
-            const ret = open.length ? card(head('fa-solid fa-box', 'Trả hàng hẹn', `<span class="text-xs">${due.length ? `<b class="px-2 rounded-full bg-rose-500 text-white">${due.length} đến hạn</b> ` : ''}<span class="opacity-70">${open.length} đơn</span></span>`) +
-                (due.length ? `<div class="text-xs space-y-1">${due.slice(0, 3).map(o => `<div class="flex justify-between gap-2"><span class="truncate">• ${escHtml(o.storeName || '')}</span><span class="opacity-70 whitespace-nowrap">${escHtml((o.items || []).map(i => i.name).join(', ').slice(0, 28))}</span></div>`).join('')}</div>` : '') +
-                `<button type="button" onclick="retOpen()" class="w-full h-10 rounded-xl border border-violet-500/50 text-violet-400 text-xs font-bold">Xem & trả hàng</button>`) : '';
-            return `<div class="space-y-4 text-theme-text max-w-3xl mx-auto">
-                <div class="flex items-end justify-between gap-2 px-1"><div><div class="text-[11px] font-black tracking-[2px] text-amber-500">HÔM NAY</div><div class="text-lg font-extrabold">${wd} · ${todayVN()}</div></div><div class="text-xs opacity-70 text-right">Xin chào<br><b>${escHtml(u.fullname || u.username)}</b></div></div>
-                ${card(route, 'border-amber-500/50')}
-                ${ret}
+            const ret = open.length ? sec('Trả hàng hẹn') + grp(
+                due.slice(0, 3).map(o => row('', '', escHtml(o.storeName || ''), escHtml((o.items || []).map(i => i.name).join(', ').slice(0, 40)), '', '', '<span class="text-[11px] font-bold text-rose-400 shrink-0">đến hạn</span>')).join('') +
+                row('fa-solid fa-box', '#8b5cf6', 'Xem & trả hàng', '', open.length + ' đơn' + (due.length ? ' · ' + due.length + ' đến hạn' : ''), 'retOpen()')) : '';
+            return `<div class="text-theme-text max-w-3xl mx-auto">
+                <div class="px-1 pt-1 pb-4"><div class="ios-lt">Hôm nay</div><div class="text-[15px] opacity-60 mt-1">${wd}, ${todayVN()} · Xin chào ${escHtml(u.fullname || u.username)}</div></div>
+                ${sec('Lộ trình hôm nay')}${grp(rows)}
+                <div class="h-5"></div>${ret}${ret ? '<div class="h-5"></div>' : ''}
                 ${revenuePanelHtml()}
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="openReportModal('day')" class="h-12 rounded-2xl bg-theme-card border border-theme-border text-sm font-bold"><i class="fa-solid fa-chart-column text-amber-500 mr-1.5"></i>Báo cáo ngày</button>
-                    <button type="button" onclick="homeGo()" class="h-12 rounded-2xl bg-theme-card border border-theme-border text-sm font-bold"><i class="fa-solid fa-house text-amber-500 mr-1.5"></i>Về công ty</button>
-                </div>
+                <div class="h-5"></div>${sec('Khác')}${grp(row('fa-solid fa-chart-column', '#f59e0b', 'Báo cáo ngày', '', '', "openReportModal('day')") + row('fa-solid fa-house', '#64748b', 'Về công ty', '', '', 'homeGo()'))}
+                <div class="h-2"></div>
             </div>`;
         }
         function renderStoresView() {
@@ -2421,8 +2466,8 @@
                                 <div class="text-sm font-bold truncate">${selectedWard === 'all' ? 'Tất cả' : escHtml(areaLabel(selectedWard, 'ward'))} <i class="fa-solid fa-chevron-down text-[10px] opacity-60 ml-1"></i></div>
                             </button>
                         </div>
-                        <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${onlyPush ? 'checked' : ''} onchange="onlyPush=this.checked; storeSearchInput(storeQ)" class="w-4 h-4 accent-amber-500"> ⭐ Chỉ cửa hàng đẩy mạnh sale (${(db.stores || []).filter(x => x.push).length})</label>
-                        <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${selOnlySold ? 'checked' : ''} onchange="areaSet('sel','only',this.checked)" class="w-4 h-4 accent-emerald-500"> Chỉ cửa hàng đã bán hàng <span class="opacity-60 font-normal">(bỏ tích = hiện toàn bộ)</span></label>
+                        <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${onlyPush ? 'checked' : ''} onchange="onlyPush=this.checked; storeSearchInput(storeQ)" class="ios-sw"> ⭐ Chỉ cửa hàng đẩy mạnh sale (${(db.stores || []).filter(x => x.push).length})</label>
+                        <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${selOnlySold ? 'checked' : ''} onchange="areaSet('sel','only',this.checked)" class="ios-sw"> Chỉ cửa hàng đã bán hàng <span class="opacity-60 font-normal">(bỏ tích = hiện toàn bộ)</span></label>
                             </div>
                         </details>
                         ${storeView === 'route' ? '' : svButtonsHtml()}
@@ -5935,8 +5980,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 187;
+        const APP_VER = 188;
         const APP_NOTES = {
+            188: ['Giao diện kiểu iPhone (giữ nguyên màu cũ, không đổi dữ liệu): font San Francisco, thanh đầu trang & menu dưới kính mờ, cửa sổ trượt từ dưới lên có thanh kéo (kéo xuống để đóng), nút gạt kiểu iPhone, chạm nút lún nhẹ, ô nhập không tự phóng to', 'Màn Hôm nay làm lại kiểu danh sách iPhone: tiêu đề lớn, nhóm Lộ trình hôm nay (tiếp theo, dẫn đường, danh sách tiệm, lịch ghé thăm, ghi chú, bản đồ nhỏ), Trả hàng hẹn, Khác'],
             187: ['Điểm bán làm lại: 2 chế độ 🧭 Đi theo lộ trình / 📋 Tất cả điểm bán. Lộ trình: thẻ TIẾP THEO theo đúng thứ tự tuyến (Dẫn đường, Ghé sau → nhảy tiệm kế), tiệm còn lại 1 dòng gọn, đã ghé thu gọn cuối', 'Không đi tuyến: thẻ 📍 Gần bạn nhất', 'Bản đồ nhỏ: đường đi thật tới tiệm tiếp theo (km, phút), nhãn tên tiệm, nút 🧭 Dẫn đường / ⏰ Ghé sau, ⤢ phóng to kéo-zoom được'],
             186: ['Bảo mật: sửa lỗi đăng nhập được bằng chuỗi mật khẩu đã mã hóa; mật khẩu Admin tối thiểu 6 ký tự', 'Bản đồ nhỏ: chưa có lộ trình hôm nay thì tự thu thành nút tròn; nhắc sao lưu Excel chỉ hiện ở màn Hôm nay', 'Dọn ~60 KB code & dữ liệu cũ không còn dùng (không ảnh hưởng dữ liệu, tính năng)', 'Bản đồ → Báo cáo di chuyển: nút 📤 Gửi báo cáo bằng tin nhắn'],
             185: ['Lịch sử bán hàng: 🗑 Thùng rác đơn hàng (Khôi phục, giữ 30 ngày) + 🔍 tìm đơn đã xóa còn trong bản sao của máy', 'Xóa đơn hỏi TRẢ HÀNG VỀ KHO; 🔁 Đổi tiệm cho đơn bán nhầm (giữ hàng, tiền, kho, trạng thái nộp tiền)', '↩️ Hoàn kho đơn đã xóa (Kho / Lịch sử bán): cộng lại tồn, không tạo phiếu nhập; đơn mới lưu kèm mã sản phẩm'],
