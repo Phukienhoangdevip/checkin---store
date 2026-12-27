@@ -103,6 +103,7 @@
         #md-bar button.pri { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
         #md-bar button.on { background: #8b5cf6; border-color: #8b5cf6; color: #fff; }
         #md-bar button:disabled { opacity: .4; }
+        .mm-tip { background: #ff9f0a; color: #1c1c1e; border: none; border-radius: 8px; padding: 2px 6px; font: 600 11px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.35); } .mm-tip::before { border-top-color: #ff9f0a !important; }
     </style>
 </head>
 <body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
@@ -2237,10 +2238,11 @@
             b = document.createElement('div'); b.id = 'mm-box'; b.style.cssText = 'position:fixed;z-index:45;font-family:' + MM_FONT + ';-webkit-user-select:none;user-select:none';
             b.innerHTML = `<div id="mm-card" style="width:min(304px,calc(100vw - 24px));border-radius:22px;overflow:hidden;background:rgba(28,28,30,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:0 8px 28px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);color:#fff">
                 <div id="mm-bar" style="display:flex;align-items:center;justify-content:space-between;padding:7px 8px 6px 12px;cursor:grab;touch-action:none"><span style="font-size:12px;font-weight:600;letter-spacing:-.01em">Hôm nay</span>
-                    <span style="display:flex;gap:4px"><button type="button" onclick="event.stopPropagation();window.MM_FORCE=0;mmSet('mode','min')" aria-label="Thu nhỏ" style="width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.14);font-size:13px;line-height:24px">–</button><button type="button" onclick="event.stopPropagation();mmSet('mode','off');render()" aria-label="Tắt bản đồ nhỏ" style="width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.14);font-size:11px;line-height:24px">✕</button></span></div>
+                    <span style="display:flex;gap:4px"><button type="button" id="mm-big" onclick="event.stopPropagation();mmSet('big', !mmCfg().big)" aria-label="Phóng to" style="width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.14);font-size:12px;line-height:24px">⤢</button><button type="button" onclick="event.stopPropagation();window.MM_FORCE=0;mmSet('mode','min')" aria-label="Thu nhỏ" style="width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.14);font-size:13px;line-height:24px">–</button><button type="button" onclick="event.stopPropagation();mmSet('mode','off');render()" aria-label="Tắt bản đồ nhỏ" style="width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.14);font-size:11px;line-height:24px">✕</button></span></div>
                 <div style="display:flex;height:150px"><div id="mm-map" style="width:150px;height:150px;flex:none;background:#2c2c2e" onclick="mmOpenMap()"></div>
                 <div id="mm-list" style="flex:1;min-width:0;height:150px;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;border-left:1px solid rgba(255,255,255,.1);padding:4px 0"></div></div>
-                <div id="mm-foot" style="padding:6px 12px 8px;font-size:11px;line-height:1.3;color:rgba(235,235,245,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" onclick="mmOpenMap()"></div></div>
+                <div id="mm-foot" style="padding:6px 12px 4px;font-size:11px;line-height:1.3;color:rgba(235,235,245,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+                <div id="mm-acts" style="display:flex;gap:6px;padding:0 8px 8px"></div></div>
                 <button type="button" id="mm-pill" onclick="window.MM_FORCE=1;mmSet('mode','on')" aria-label="Hiện bản đồ nhỏ" style="display:none;width:48px;height:48px;border-radius:24px;background:rgba(28,28,30,.92);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.15);box-shadow:0 6px 20px rgba(0,0,0,.45);color:#fff;font-size:18px;position:relative"><i class="fa-solid fa-map-location-dot"></i><span id="mm-pill-n" style="position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ff9f0a;color:#1c1c1e;font-size:11px;font-weight:700;line-height:20px;font-family:${MM_FONT}"></span></button>`;
             document.body.appendChild(b);
             const bar = b.querySelector('#mm-bar'); let st = null;
@@ -2259,6 +2261,16 @@
         }
         function mmFocus(id) { const x = mapById(String(id)); if (!x || !mmMap || !storeHasCoords(x)) return; mmLast = Date.now() + 15000; try { mmMap.setView([Number(x.lat), Number(x.lng)], 16); } catch (e) { } }   // giữ 15 s rồi mới tự đi theo lại
         document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { try { if (mmMap) mmMap.invalidateSize(false); mmLast = 0; mmUpdate(true); } catch (e) { } }, 300); });
+        let mmRoad = null, mmRoadAt = 0, mmRoadBusy = false;
+        function mmRoadFetch(nx) {   // đường bộ thật từ vị trí tôi -> tiệm tiếp theo (OSRM), làm mới khi đổi tiệm hoặc đi xa > 150 m, tối đa 30 s/lần
+            const id = String(nx.id), me = currentLivePos;
+            if (mmRoadBusy || navigator.onLine === false) return;
+            if (mmRoad && mmRoad.id === id && (Date.now() - mmRoadAt < 30000 || calculateDistance(me.lat, me.lng, mmRoad.from[0], mmRoad.from[1]) < 150)) return;
+            mmRoadBusy = true; mmRoadAt = Date.now();
+            osrmGet('https://router.project-osrm.org/route/v1/driving/' + me.lng.toFixed(6) + ',' + me.lat.toFixed(6) + ';' + Number(nx.lng).toFixed(6) + ',' + Number(nx.lat).toFixed(6) + '?overview=full&geometries=geojson')
+                .then(j => { const r = j && j.routes && j.routes[0]; if (r) { mmRoad = { id, from: [me.lat, me.lng], coords: r.geometry.coordinates.map(c => [c[1], c[0]]), m: r.distance, s: r.duration }; mmUpdate(true); } })
+                .catch(() => { }).finally(() => { mmRoadBusy = false; });
+        }
         function mmOpenMap() { currentTab = 'map'; render(); window.scrollTo({ top: 0 }); }
         function mmUpdate(full) {
             const c = mmCfg(), u = getCurrentUser();
@@ -2267,18 +2279,26 @@
             if (!full && Date.now() - mmLast < 4000) return; mmLast = Date.now();
             const b = mmEl(), card = b.querySelector('#mm-card'), pill = b.querySelector('#mm-pill'); b.style.display = '';
             let RV = null; try { RV = svRouteData(); } catch (e) { RV = null; }
-            const st = RV && RV.ok ? RV.stores : [], V = RV && RV.ok ? RV.V : (() => false), done = st.filter(V).length, nx = st.find(x => !V(x) && laterState(x) === 2) || st.find(x => !V(x) && !laterState(x)) || st.find(x => !V(x));
+            const onR = !!(RV && RV.ok), V = onR ? RV.V : (x => visitedToday(x));
+            let st = onR ? RV.stores : []; const nx = onR ? RV.next : nearestNext();   // v7.4: đi tuyến -> theo thứ tự tuyến; không đi tuyến -> tiệm gần nhất
+            if (!onR && window.MM_FORCE) { const me = currentLivePos; st = (db.stores || []).filter(x => storeHasCoords(x) && !visitedToday(x)).map(x => [x, calculateDistance(me.lat, me.lng, Number(x.lat), Number(x.lng))]).sort((a, b) => a[1] - b[1]).slice(0, 8).map(a => a[0]); }
+            const done = st.filter(V).length;
             b.querySelector('#mm-pill-n').textContent = st.length ? (st.length - done) : '';
             b.querySelector('#mm-pill-n').style.display = st.length && st.length > done ? '' : 'none';
             mmPos(b, c.corner || 'br');
             if (c.mode === 'min' || (!st.length && !window.MM_FORCE)) { card.style.display = 'none'; pill.style.display = ''; return; }   // v7.3: chưa có lộ trình -> tự thu thành nút tròn
             card.style.display = ''; pill.style.display = 'none';
-            const rk = x => V(x) ? 3 : [1, 2, 0][laterState(x)], ixs = new Map(st.map((x, i) => [x, i]));
-            const LS = rtVisitedLast(st, V).sort((a, c2) => (rk(a) - rk(c2)) || (rk(a) === 3 ? 0 : ixs.get(a) - ixs.get(c2)));
+            const big = !!c.big, W = big ? 'calc(100vw - 24px)' : 'min(304px,calc(100vw - 24px))', H = big ? Math.round(window.innerHeight * 0.46) + 'px' : '150px';
+            if (card.style.width !== W) card.style.width = W; const box0 = b.querySelector('#mm-map'), lst = b.querySelector('#mm-list');
+            box0.style.width = big ? '62%' : '150px'; box0.style.height = H; box0.parentElement.style.height = H; lst.style.height = H; b.querySelector('#mm-big').textContent = big ? '⤡' : '⤢';
+            const rk = x => V(x) ? 3 : x === nx ? -1 : [1, 2, 0][laterState(x)], ixs = new Map(st.map((x, i) => [x, i]));
+            const LS = st.slice().sort((a, c2) => (rk(a) - rk(c2)) || (ixs.get(a) - ixs.get(c2)));
             b.querySelector('#mm-list').innerHTML = LS.length ? LS.map(x => { const v = V(x), isN = x === nx, t = v ? ckTimeToday(x.id) : '';
                 const lt = laterState(x);
                 return `<div onclick="mmGoStore('${x.id}')" style="padding:5px 10px;font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${v ? 'text-decoration:line-through;color:rgba(235,235,245,.4)' : isN ? 'color:#ff9f0a;font-weight:600' : lt === 1 ? 'color:#ffd60a' : 'color:#fff'}">${v ? '✓ ' : isN ? (lt === 2 ? '⏰ ' : '➜ ') : lt === 1 ? '⏰ ' : ''}${escHtml(String(stName(x)).replace(/^#\d+\s*/, ''))}${t ? ' <span style="font-size:10px">' + t + '</span>' : ''}</div>`; }).join('') : '<div style="padding:10px;font-size:11px;color:rgba(235,235,245,.6)">Chưa có lộ trình. Lưu tuyến trên Bản đồ → Đi hôm nay.</div>';
-            b.querySelector('#mm-foot').innerHTML = st.length ? `<b style="color:#fff;font-weight:600">Đã ghé ${done}/${st.length}</b>${nx ? ' · tiếp: ' + escHtml(stName(nx)) : ' · xong 🎉'}` : 'Chưa có lộ trình hôm nay';
+            const dNx = nx && storeHasCoords(nx) ? calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(nx.lat), Number(nx.lng)) : null, R0 = mmRoad && nx && mmRoad.id === String(nx.id) ? mmRoad : null;
+            b.querySelector('#mm-acts').innerHTML = nx ? `${storeHasCoords(nx) ? `<a href="${gDir(nx)}" target="_blank" style="flex:1;height:34px;border-radius:10px;background:#0a84ff;color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center">🧭 Dẫn đường</a>` : ''}<button type="button" onclick="laterPick('${nx.id}')" style="flex:1;height:34px;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:12px;font-weight:600">⏰ Ghé sau</button><button type="button" onclick="mmGoStore('${nx.id}')" style="width:44px;height:34px;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:12px">Thẻ</button>` : '';
+            b.querySelector('#mm-foot').innerHTML = nx ? `<b style="color:#ff9f0a;font-weight:600">${onR ? 'Tiếp' : 'Gần nhất'}: ${escHtml(stName(nx))}</b>${dNx != null ? ' · ' + svKm(R0 ? R0.m : dNx) + (R0 ? ' · ~' + Math.max(1, Math.round(R0.s / 60)) + ' phút' : '') : ''}${onR ? ' · đã ghé ' + done + '/' + st.length : ''}` : st.length ? `<b style="color:#fff;font-weight:600">Đã ghé ${done}/${st.length}</b>${nx ? ' · tiếp: ' + escHtml(stName(nx)) : ' · xong 🎉'}` : 'Chưa có lộ trình hôm nay';
             const box = b.querySelector('#mm-map');
             if (!mmMap) {
                 mmMap = L.map(box, { zoomControl: false, attributionControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, tap: false });
@@ -2291,8 +2311,12 @@
                 try { if (mmMap.zoomControl) mmMap.zoomControl.remove(); } catch (e) { } mmLayer = L.layerGroup().addTo(mmMap); mmMap.setView([currentLivePos.lat, currentLivePos.lng], 14);
             }
             setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 50); setTimeout(() => { try { mmMap.invalidateSize(false); } catch (e) { } }, 600);
+            if (mmMap.dragging) try { big ? (mmMap.dragging.enable(), mmMap.touchZoom.enable(), mmMap.doubleClickZoom.enable()) : (mmMap.dragging.disable(), mmMap.touchZoom.disable(), mmMap.doubleClickZoom.disable()); } catch (e) { }
             mmLayer.clearLayers();
-            st.forEach(x => { if (!storeHasCoords(x)) return; const v = V(x), isN = nx && x === nx; L.marker([Number(x.lat), Number(x.lng)], { interactive: false, icon: mapIcon(v ? '#30d158' : isN ? '#ff9f0a' : laterState(x) === 1 ? '#ffd60a' : '#8e8e93', isN ? 18 : 13, v ? '✓' : '', '#fff') }).addTo(mmLayer); });
+            if (onR) { const rest = st.filter(x => !V(x) && storeHasCoords(x)).map(x => [Number(x.lat), Number(x.lng)]); if (rest.length > 1) try { L.polyline(rest, { color: '#ff9f0a', weight: 2, opacity: .55, dashArray: '4 6', interactive: false }).addTo(mmLayer); } catch (e) { } }
+            if (nx && storeHasCoords(nx) && hasRealGPS) { if (R0 && R0.coords) try { L.polyline(R0.coords, { color: '#0a84ff', weight: 5, opacity: .9, interactive: false }).addTo(mmLayer); } catch (e) { } else try { L.polyline([[currentLivePos.lat, currentLivePos.lng], [Number(nx.lat), Number(nx.lng)]], { color: '#0a84ff', weight: 3, opacity: .6, dashArray: '2 6', interactive: false }).addTo(mmLayer); } catch (e) { } mmRoadFetch(nx); }
+            if (nx && storeHasCoords(nx) && !st.includes(nx)) st = st.concat([nx]);
+            st.forEach(x => { if (!storeHasCoords(x)) return; const v = V(x), isN = nx && x === nx; const mk = L.marker([Number(x.lat), Number(x.lng)], { interactive: false, icon: mapIcon(v ? '#30d158' : isN ? '#ff9f0a' : laterState(x) === 1 ? '#ffd60a' : '#8e8e93', isN ? 20 : 13, v ? '✓' : '', '#fff'), zIndexOffset: isN ? 900 : 0 }).addTo(mmLayer); if (isN) try { mk.bindTooltip(escHtml(String(stName(x)).replace(/^#\d+\s*/, '')), { permanent: true, direction: 'top', offset: [0, -10], className: 'mm-tip' }).openTooltip(); } catch (e) { } });
             const me = [currentLivePos.lat, currentLivePos.lng];
             if (hasRealGPS) L.marker(me, { interactive: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: '<div style="width:16px;height:16px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,132,255,.25)"></div>' }) }).addTo(mmLayer);
             const pts = [hasRealGPS ? me : null, nx && storeHasCoords(nx) ? [Number(nx.lat), Number(nx.lng)] : null].filter(Boolean);
@@ -2312,8 +2336,8 @@
                 const b = RV.cur, tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0;
                 route = head('fa-solid fa-route', 'Lộ trình hôm nay', `<span class="text-xs opacity-70">${RV.done}/${tot} tiệm</span>`) +
                     `<div class="h-2 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div></div>` + rtTodayListHtml(RV) +
-                    (b ? `<div class="p-3 rounded-xl bg-theme-input border border-theme-border text-xs space-y-1"><div class="font-bold text-[13px]">Chặng ${b.no} · ${escHtml(mapChNameOf(b))} <span class="opacity-60 font-normal">· còn ${b.left.length}/${b.ids.length}</span></div>${RV.next ? `<div>👉 Tiếp theo: <b>${escHtml(stName(RV.next.s))}</b> · ${km(RV.next.d)}</div>` : ''}</div>
-                    <div class="grid grid-cols-2 gap-2">${RV.next ? `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(RV.next.s.lat)},${Number(RV.next.s.lng)}" target="_blank" rel="noopener" class="h-11 rounded-xl bg-blue-600 text-white text-sm font-bold flex items-center justify-center"><i class="fa-solid fa-diamond-turn-right mr-1.5"></i>Đến tiệm tiếp</a>` : '<span></span>'}<button type="button" onclick="svSet('route'); currentTab='stores'; render(); window.scrollTo(0,0)" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold"><i class="fa-solid fa-list-ol mr-1.5"></i>Danh sách tiệm</button></div>`
+                    (b ? `<div class="p-3 rounded-xl bg-theme-input border border-theme-border text-xs space-y-1"><div class="font-bold text-[13px]">Chặng ${b.no} · ${escHtml(mapChNameOf(b))} <span class="opacity-60 font-normal">· còn ${b.left.length}/${b.ids.length}</span></div>${RV.next ? `<div>👉 Tiếp theo: <b>${escHtml(stName(RV.next))}</b> · ${km(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(RV.next.lat), Number(RV.next.lng)))}</div>` : ''}</div>
+                    <div class="grid grid-cols-2 gap-2">${RV.next ? `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(RV.next.lat)},${Number(RV.next.lng)}" target="_blank" rel="noopener" class="h-11 rounded-xl bg-blue-600 text-white text-sm font-bold flex items-center justify-center"><i class="fa-solid fa-diamond-turn-right mr-1.5"></i>Đến tiệm tiếp</a>` : '<span></span>'}<button type="button" onclick="svSet('route'); currentTab='stores'; render(); window.scrollTo(0,0)" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-sm font-bold"><i class="fa-solid fa-list-ol mr-1.5"></i>Danh sách tiệm</button></div>`
                     : '<div class="text-sm font-bold text-emerald-500"><i class="fa-solid fa-flag-checkered mr-1"></i>Đã đi hết lộ trình hôm nay!</div>');
             } else {
                 route = head('fa-solid fa-route', 'Lộ trình hôm nay') + `<div class="text-xs opacity-75">Chưa có lộ trình cho hôm nay.</div>` +
@@ -2374,12 +2398,13 @@
                         </button>
                     </div>
 
-                    <div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl shadow-sm space-y-3">
+                    ${svModeBarHtml(RV)}
+                    <div class="bg-theme-card border border-theme-border ${storeView === 'route' ? 'p-2' : 'p-4 sm:p-5'} rounded-2xl shadow-sm space-y-3">
                         <div class="relative">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs opacity-60"></i>
                             <input type="text" id="store-search" value="${escHtml(storeQ)}" oninput="storeSearchInput(this.value)" placeholder="Tìm cửa hàng theo tên, chủ shop, SĐT, địa chỉ..." class="w-full pl-9 pr-3 py-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm outline-none">
                         </div>
-                        <details class="rounded-xl border border-theme-border bg-theme-input/40" ${(selectedCity !== 'all' || selectedDistrict !== 'all' || selectedWard !== 'all' || selOnlySold || onlyPush) ? 'open' : ''}>   <!-- Bản 121: bộ lọc thu gọn -->
+                        <details class="rounded-xl border border-theme-border bg-theme-input/40 ${storeView === 'route' ? 'hidden' : ''}" ${(selectedCity !== 'all' || selectedDistrict !== 'all' || selectedWard !== 'all' || selOnlySold || onlyPush) ? 'open' : ''}>   <!-- Bản 121: bộ lọc thu gọn -->
                             <summary class="cursor-pointer list-none px-3 py-2.5 flex items-center justify-between gap-2 text-xs font-bold"><span class="min-w-0 truncate"><i class="fa-solid fa-sliders text-amber-500 mr-1.5"></i>Lọc: ${escHtml([selectedCity !== 'all' ? areaLabel(selectedCity, 'city') : '', selectedDistrict !== 'all' ? areaLabel(selectedDistrict, 'district') : '', selectedWard !== 'all' ? areaLabel(selectedWard, 'ward') : ''].filter(Boolean).join(' › ') || 'Tất cả khu vực')}${onlyPush ? ' · ⭐ Đẩy mạnh' : ''}${selOnlySold ? ' · Đã bán' : ''}</span><i class="fa-solid fa-chevron-down text-[10px] opacity-60"></i></summary>
                             <div class="px-3 pb-3 space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2400,15 +2425,14 @@
                         <label class="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" ${selOnlySold ? 'checked' : ''} onchange="areaSet('sel','only',this.checked)" class="w-4 h-4 accent-emerald-500"> Chỉ cửa hàng đã bán hàng <span class="opacity-60 font-normal">(bỏ tích = hiện toàn bộ)</span></label>
                             </div>
                         </details>
-                        ${svButtonsHtml()}
-                        <div class="flex items-center justify-between text-[11px] opacity-70">
+                        ${storeView === 'route' ? '' : svButtonsHtml()}
+                        <div class="flex items-center justify-between text-[11px] opacity-70 ${storeView === 'route' ? 'hidden' : ''}">
                             <span>Hiển thị <b id="store-count">${filteredStores.filter(storeMatch).length}</b> / ${db.stores.length} điểm bán</span>
                             ${(selectedCity !== 'all' || selectedDistrict !== 'all' || selectedWard !== 'all' || selOnlySold || storeQ) ? `<button type="button" onclick="resetStoreFilters()" class="text-amber-500 font-bold"><i class="fa-solid fa-xmark mr-1"></i>Xóa lọc</button>` : ''}
                         </div>
                     </div>
 
-                    ${svModeBarHtml(RV)}
-                    <div class="space-y-4">
+                    <div class="space-y-2">
                         ${filteredStores.length === 0 && !(RV && !RV.ok) ? `<div class="bg-theme-card border border-theme-border p-10 text-center rounded-2xl opacity-75 text-sm">Không tìm thấy điểm bán nào trên hệ thống.</div>` : ''}
                         ${(STV.n = 0, '')}${filteredStores.map((s, index) => {
                             const distance = s.calculatedDistance;
@@ -2426,7 +2450,7 @@
                             const remainingSeconds = Math.max(0, requiredSeconds - rawElapsedSec);
                             const canCheckout = remainingSeconds === 0;
 
-                            return (RV && RV.ok ? svChHead(RV, s, index) : '') + `
+                            return svWrap(RV, s, index, filteredStores.length, `
                                 <div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="${storeVis(s, RV && RV.ok) ? '' : 'hidden'} bg-theme-card border border-theme-border rounded-[20px] shadow-sm hover:border-amber-500/50 transition overflow-hidden ${isTodayVisited ? 'opacity-90' : ''}">
                                     <!-- Bản 114: thẻ điểm bán kiểu mới -->
                                     <div class="flex gap-3 p-3.5 pb-2">
@@ -2491,7 +2515,7 @@
                                         </div>
                                     </div>
                                 </div>
-                            `;
+                            `);
                         }).join('')}
                         ${RV && RV.ok ? svHomeLine(RV) : ''}
                         <button type="button" id="store-more" onclick="storeMore()" class="${!(RV && RV.ok) && STV.n > storeLimit ? '' : 'hidden'} w-full h-12 rounded-2xl bg-theme-card border border-amber-500/50 text-amber-500 text-sm font-bold"><i class="fa-solid fa-chevron-down mr-1"></i>Xem thêm 20 tiệm (còn <span id="store-more-n">${Math.max(0, STV.n - storeLimit)}</span>)</button>
@@ -5911,8 +5935,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 186;
+        const APP_VER = 187;
         const APP_NOTES = {
+            187: ['Điểm bán làm lại: 2 chế độ 🧭 Đi theo lộ trình / 📋 Tất cả điểm bán. Lộ trình: thẻ TIẾP THEO theo đúng thứ tự tuyến (Dẫn đường, Ghé sau → nhảy tiệm kế), tiệm còn lại 1 dòng gọn, đã ghé thu gọn cuối', 'Không đi tuyến: thẻ 📍 Gần bạn nhất', 'Bản đồ nhỏ: đường đi thật tới tiệm tiếp theo (km, phút), nhãn tên tiệm, nút 🧭 Dẫn đường / ⏰ Ghé sau, ⤢ phóng to kéo-zoom được'],
             186: ['Bảo mật: sửa lỗi đăng nhập được bằng chuỗi mật khẩu đã mã hóa; mật khẩu Admin tối thiểu 6 ký tự', 'Bản đồ nhỏ: chưa có lộ trình hôm nay thì tự thu thành nút tròn; nhắc sao lưu Excel chỉ hiện ở màn Hôm nay', 'Dọn ~60 KB code & dữ liệu cũ không còn dùng (không ảnh hưởng dữ liệu, tính năng)', 'Bản đồ → Báo cáo di chuyển: nút 📤 Gửi báo cáo bằng tin nhắn'],
             185: ['Lịch sử bán hàng: 🗑 Thùng rác đơn hàng (Khôi phục, giữ 30 ngày) + 🔍 tìm đơn đã xóa còn trong bản sao của máy', 'Xóa đơn hỏi TRẢ HÀNG VỀ KHO; 🔁 Đổi tiệm cho đơn bán nhầm (giữ hàng, tiền, kho, trạng thái nộp tiền)', '↩️ Hoàn kho đơn đã xóa (Kho / Lịch sử bán): cộng lại tồn, không tạo phiếu nhập; đơn mới lưu kèm mã sản phẩm'],
             184: ['Lịch Ngày đi làm: bấm ngày → ➕ Ghi công (🚗 kiểm xe, 👥 họp, 📦 kho/văn phòng, 🧳 công tác, ✏️ khác) – vẫn tính ngày đi làm, ô màu tím; sửa/xóa được; Admin chọn nhân viên'],
@@ -11187,41 +11212,80 @@
             navigator.geolocation.getCurrentPosition(p => save(p.coords.latitude, p.coords.longitude, p.coords.accuracy), () => { if (t) t.innerHTML = homeBaseText(); if (mapMeOk()) save(currentLivePos.lat, currentLivePos.lng, currentGpsAccuracy); else alert('Không lấy được GPS. Hãy bật định vị rồi thử lại.'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
         }
         function svSet(v) { storeView = v; try { localStorage.setItem('hoangde_store_view', v); } catch (e) { } render(); }
+        function rtNextOf(list, V) { return list.find(s => !V(s) && laterState(s) === 2) || list.find(s => !V(s) && laterState(s) !== 1) || list.find(s => !V(s)) || null; }
+        function nearestNext() {   // không đi theo lộ trình: tiệm chưa ghé hôm nay gần nhất (bỏ tiệm đang hẹn ghé sau)
+            const me = currentLivePos; let best = null, bd = Infinity;
+            (db.stores || []).forEach(s => { if (!storeHasCoords(s) || visitedToday(s) || laterState(s) === 1 || closedToday(s)) return; const d = calculateDistance(me.lat, me.lng, Number(s.lat), Number(s.lng)); if (d < bd) { bd = d; best = s; } });
+            return best;
+        }
+        const svKm = d => d == null || !isFinite(d) ? '' : d < 1000 ? Math.round(d) + ' m' : kmText(d);
+        const gDir = s => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(s.lat)},${Number(s.lng)}`;
+        let SVX = { open: new Set(), done: false };
+        function svToggle(id) { id = String(id); SVX.open.has(id) ? SVX.open.delete(id) : SVX.open.add(id); render(); setTimeout(() => { const c = document.querySelector('[data-scard][data-sid="' + id + '"]'); if (c && SVX.open.has(id)) window.scrollTo({ top: Math.max(0, c.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' }); }, 60); }
+        function svGoCard(id) { const c = document.querySelector('[data-scard][data-sid="' + id + '"]'); if (!c) return; c.classList.remove('hidden'); window.scrollTo({ top: Math.max(0, c.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' }); c.style.boxShadow = '0 0 0 3px #f59e0b'; setTimeout(() => { c.style.boxShadow = ''; }, 2200); }
+        function svNextBanner(RV, s) {
+            const pos = RV.stores.indexOf(s) + 1, b = RV.cur, d = storeHasCoords(s) ? calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(s.lat), Number(s.lng)) : null, lt = laterState(s);
+            return `<div id="sv-next" class="rounded-2xl p-3.5 space-y-2" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#1c1917">
+                <div class="flex justify-between items-center text-[11px] font-black tracking-wide"><span>👉 TIẾP THEO · tiệm ${pos}/${RV.stores.length}${b ? ' · Chặng ' + b.no : ''}</span><span>${lt === 2 ? '⏰ Đến giờ quay lại' : ''}</span></div>
+                <div class="text-base font-black leading-tight">${escHtml(stName(s))}</div>
+                <div class="text-xs font-semibold opacity-80 truncate">${escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}${d != null ? ' · cách ' + svKm(d) : ''}</div>
+                <div class="grid grid-cols-2 gap-2 pt-1">${storeHasCoords(s) ? `<a href="${gDir(s)}" target="_blank" class="h-11 rounded-xl bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-1.5">🧭 Dẫn đường</a>` : '<span></span>'}<button type="button" onclick="laterPick('${s.id}')" class="h-11 rounded-xl bg-white/70 font-bold text-sm">⏰ Ghé sau</button></div>
+                <div class="text-[10px] font-semibold opacity-70 text-center">Check-in / Bán hàng ở thẻ ngay dưới ↓</div></div>`;
+        }
+        function svCompactRow(RV, s) {
+            const pos = RV.stores.indexOf(s) + 1, v = RV.V(s), lt = laterState(s), t = v ? ckTimeToday(s.id) : '', d = s.calculatedDistance, hm = lt ? new Date(laterMap()[String(s.id)]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+            return `<div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}"><button type="button" onclick="svToggle('${s.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-theme-card border border-theme-border text-left ${v ? 'opacity-55' : ''}">
+                <span class="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[11px] font-black ${v ? 'bg-emerald-500 text-white' : lt ? 'bg-yellow-400 text-slate-900' : 'bg-theme-input'}">${v ? '✓' : pos}</span>
+                <span class="flex-1 min-w-0"><span class="block text-sm font-bold truncate ${v ? 'line-through' : ''}">${escHtml(stName(s))}</span><span class="block text-[11px] opacity-60 truncate">${escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}</span></span>
+                <span class="shrink-0 text-right text-[11px] leading-tight">${v ? `<span class="text-emerald-500 font-bold">${t || 'đã ghé'}</span>` : lt ? `<span class="text-amber-500 font-bold">${lt === 2 ? '⏰ đến giờ' : '⏰ ' + hm}</span>` : `<span class="opacity-70">${svKm(d)}</span>`}<br><i class="fa-solid fa-chevron-down opacity-40 text-[10px]"></i></span></button></div>`;
+        }
+        function svWrap(RV, s, idx, total, html) {   // v7.4: lộ trình – tiệm tiếp theo thẻ đầy đủ, còn lại 1 dòng gọn, đã ghé gom cuối (thu gọn)
+            if (!(RV && RV.ok)) return html;
+            const id = String(s.id), v = RV.V(s), isN = RV.next && s === RV.next, open = SVX.open.has(id) || (!!s.checkinTime && !visitedToday(s));
+            let pre = '', post = '';
+            if (v && !RV.first.__done) { RV.first.__done = 1; pre = `<details class="rounded-2xl" ${SVX.done ? 'open' : ''} ontoggle="SVX.done=this.open"><summary class="cursor-pointer list-none flex items-center gap-2 py-2 text-xs font-bold text-emerald-500"><span class="w-1 h-4 rounded-full bg-emerald-500"></span>✓ Đã ghé (${RV.done} tiệm) <span class="font-normal opacity-70">· bấm để xem</span></summary><div class="space-y-2 mt-1">`; }
+            if (RV.first.__done && idx === total - 1) post = '</div></details>';
+            if (!v && !RV.first.__todo) { RV.first.__todo = 1; if (!isN) pre = `<div class="text-xs font-bold opacity-70 pt-1">Các tiệm còn lại</div>` + pre; }
+            const body = isN ? svNextBanner(RV, s) + html + `<div class="text-xs font-bold opacity-70 pt-2">Các tiệm còn lại theo tuyến</div>` : open ? `<div class="space-y-1"><button type="button" onclick="svToggle('${id}')" class="w-full text-right text-[11px] font-bold opacity-70">▲ Thu gọn</button>${html}</div>` : svCompactRow(RV, s);
+            return pre + body + post;
+        }
         function svRouteData() {
             let ok = false; try { ok = mapEnsurePlan(); } catch (e) { ok = false; }
             if (!ok) return { ok: false };
             const V = mapRouteVisited(), B = mapChBlocks(), from = mapFromPt(null);
             const stores = mapState.order.map(mapById).filter(Boolean);
-            const cur = B.find(b => b.left.length && !b.skip) || B.find(b => b.left.length) || null;
-            const next = cur ? mapChNear(cur, from) : null;
+            const next = rtNextOf(stores.filter(s => !closedToday(s)), V);   // v7.4: tiếp theo = THEO THỨ TỰ TUYẾN (bỏ tiệm đã ghé / đang hẹn ghé sau)
+            const cur = (next && B.find(b => b.ids.includes(String(next.id)))) || B.find(b => b.left.length && !b.skip) || B.find(b => b.left.length) || null;
             const done = stores.filter(V).length;
             return { ok: true, B, cur, next, from, stores, done, V, first: {} };
         }
-        function svModeBarHtml(RV) {
-            const chip = (v, l) => `<button type="button" onclick="svSet('${v}')" class="px-3 h-9 shrink-0 whitespace-nowrap rounded-xl text-xs font-bold border ${storeView === v ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-theme-card border-theme-border opacity-80'}">${l}</button>`;
+        function svModeBarHtml(RV) {   // v7.4: 2 chế độ rõ ràng – Đi theo lộ trình / Tất cả điểm bán
+            const isR = storeView === 'route', seg = (on, act, ic, l) => `<button type="button" onclick="${act}" class="flex-1 h-12 rounded-xl text-sm font-extrabold flex items-center justify-center gap-1.5 ${on ? 'bg-amber-500 text-slate-950 shadow' : 'opacity-75'}">${ic} ${l}</button>`;
+            const chip = (v, l) => `<button type="button" onclick="svSet('${v}')" class="px-3 h-8 shrink-0 rounded-lg text-xs font-bold border ${storeView === v ? 'bg-theme-input border-amber-500 text-amber-500' : 'border-theme-border opacity-70'}">${l}</button>`;
             let card = '';
-            if (storeView === 'route') {
-                if (!RV || !RV.ok) card = `<div class="mt-2 p-4 rounded-2xl bg-theme-card border border-dashed border-amber-500/50 text-center space-y-2"><div class="text-sm font-bold">Chưa có lộ trình hôm nay</div><div class="text-xs opacity-70">Sang Bản đồ → chọn tiệm → Sắp xếp tuyến đường hợp lý. Lộ trình sẽ hiện ở đây theo đúng thứ tự đi.</div><button type="button" onclick="currentTab='map'; render();" class="px-4 h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold"><i class="fa-solid fa-map-location-dot mr-1"></i>Mở Bản đồ sắp xếp tuyến</button></div>`;
-                else {
-                    const b = RV.cur, tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0;
-                    const km = d => d == null ? '' : d < 1000 ? Math.round(d) + ' m' : kmText(d);
-                    card = `<div class="mt-2 p-3.5 rounded-2xl bg-theme-card border border-amber-500/60 space-y-2">
-                        <div class="flex justify-between items-center gap-2 text-xs"><b class="text-sm">Lộ trình hôm nay</b><span class="opacity-70">Đã ghé ${RV.done}/${tot} tiệm · ${RV.B.length} chặng</span></div>
+            if (isR) {
+                if (!RV || !RV.ok) card = `<div class="mt-2 p-4 rounded-2xl bg-theme-card border border-dashed border-amber-500/50 text-center space-y-2"><div class="text-sm font-bold">Chưa có lộ trình hôm nay</div><div class="text-xs opacity-70">Vào Bản đồ → chọn tiệm → Sắp xếp tuyến → Lưu, hoặc mở Lịch ghé thăm.</div><div class="grid grid-cols-2 gap-2"><button type="button" onclick="currentTab='map'; render();" class="h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">🗺️ Lên tuyến</button><button type="button" onclick="vpOpen()" class="h-10 rounded-xl border border-theme-border text-xs font-bold">📅 Lịch ghé thăm</button></div></div>`;
+                else { const tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0, a = vpActive(), note = a ? vpNoteOf(a.kind, a.key) : '';
+                    card = `<div class="mt-2 p-3 rounded-2xl bg-theme-card border border-theme-border space-y-2">
+                        <div class="flex justify-between items-center text-xs"><b class="text-sm">Lộ trình hôm nay</b><span class="opacity-75">Đã ghé <b>${RV.done}/${tot}</b> · còn ${tot - RV.done}</span></div>
                         <div class="h-2 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div></div>
-                        ${rtTodayListHtml(RV)}
-                        ${b ? `<div class="flex justify-between items-center gap-2 text-xs"><div class="min-w-0"><div class="font-bold">Chặng ${b.no} · ${escHtml(mapChNameOf(b))} <span class="opacity-60 font-normal">· còn ${b.left.length}/${b.ids.length}</span></div>${RV.next ? `<div class="opacity-80 mt-0.5 truncate">👉 Tiếp theo: <b>${escHtml(stName(RV.next.s))}</b> · ${km(RV.next.d)}</div>` : ''}</div>
-                            <div class="flex gap-1.5 shrink-0">${RV.next ? `<a href="https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${Number(RV.next.s.lat)},${Number(RV.next.s.lng)}" target="_blank" rel="noopener" class="px-2.5 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center"><i class="fa-solid fa-diamond-turn-right mr-1"></i>Tiệm</a>` : ''}<a href="${mapChUrl(b, RV.from)}" target="_blank" rel="noopener" class="px-2.5 h-9 rounded-xl bg-theme-input border border-theme-border font-bold flex items-center"><i class="fa-brands fa-google mr-1"></i>Chặng</a></div></div>
-                            <div class="grid grid-cols-2 gap-2"><button type="button" onclick="chNextModal(null, 'Các chặng còn lại')" class="h-9 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Đổi chặng gần hơn</button><button type="button" onclick="currentTab='map'; render();" class="h-9 rounded-xl bg-theme-input border border-theme-border text-xs font-bold">Xem trên Bản đồ</button></div>` : '<div class="text-xs font-bold text-emerald-500"><i class="fa-solid fa-flag-checkered mr-1"></i>Đã đi hết lộ trình hôm nay!</div>'}
-                    </div>`;
-                }
+                        ${note ? `<div class="text-[11px] text-amber-500">📝 ${escHtml(note)}</div>` : ''}
+                        <div class="grid grid-cols-3 gap-2"><button type="button" onclick="currentTab='map'; render();" class="h-9 rounded-xl border border-theme-border text-[11px] font-bold">🗺️ Bản đồ</button><button type="button" onclick="vpOpen()" class="h-9 rounded-xl border border-theme-border text-[11px] font-bold">📅 Lịch ghé</button><button type="button" onclick="retOpen()" class="h-9 rounded-xl border border-violet-500/40 text-violet-400 text-[11px] font-bold">📦 Đặt hàng${preDueList().length ? ' (' + preDueList().length + ')' : ''}</button></div>
+                        ${RV.next ? '' : `<div class="text-center text-sm font-bold text-emerald-500 py-1">🎉 Đã đi hết lộ trình hôm nay</div>`}</div>`; }
+            } else {
+                const n = nearestNext();
+                card = `<div class="mt-2 flex gap-2 items-center"><span class="text-[11px] opacity-60">Sắp xếp:</span>${chip('near', '📍 Gần tôi')}${chip('az', 'Tên A–Z')}</div>` + (n ? `<div class="mt-2 p-3.5 rounded-2xl border border-sky-500/50 bg-sky-500/10 space-y-2">
+                    <div class="text-[11px] font-black text-sky-400">📍 GẦN BẠN NHẤT (chưa ghé hôm nay)</div><div class="text-base font-black leading-tight">${escHtml(stName(n))}</div>
+                    <div class="text-xs opacity-75 truncate">${escHtml([n.address, n.ward].filter(Boolean).join(', ') || '')} · cách ${svKm(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(n.lat), Number(n.lng)))}</div>
+                    <div class="grid grid-cols-3 gap-2"><a href="${gDir(n)}" target="_blank" class="h-10 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center justify-center">🧭 Dẫn đường</a><button type="button" onclick="svGoCard('${n.id}')" class="h-10 rounded-xl border border-theme-border text-xs font-bold">Mở thẻ</button><button type="button" onclick="laterPick('${n.id}')" class="h-10 rounded-xl border border-theme-border text-xs font-bold">⏰ Ghé sau</button></div></div>` : '');
             }
-            return `<div><div class="flex gap-2 items-center"><div class="flex gap-2 overflow-x-auto hide-scrollbar min-w-0 flex-1">${chip('route', '<i class="fa-solid fa-route mr-1"></i>Theo lộ trình hôm nay')}${chip('near', 'Gần tôi')}${chip('az', 'Tên A–Z')}</div><button type="button" onclick="openRetailSale()" class="px-3 h-9 shrink-0 rounded-xl border whitespace-nowrap text-xs font-extrabold bg-emerald-500/15 border-emerald-500/50 text-emerald-400"><i class="fa-solid fa-bag-shopping mr-1"></i>Bán lẻ</button></div>${card}</div>`;
+            return `<div><div class="flex gap-2 items-stretch"><div class="flex-1 flex gap-1 p-1 rounded-2xl bg-theme-card border border-theme-border">${seg(isR, "svSet('route')", '🧭', 'Đi theo lộ trình')}${seg(!isR, "svSet(storeView === 'az' ? 'az' : 'near')", '📋', 'Tất cả điểm bán')}</div><button type="button" onclick="openRetailSale()" class="px-3 shrink-0 rounded-2xl border text-xs font-extrabold bg-emerald-500/15 border-emerald-500/50 text-emerald-400"><i class="fa-solid fa-bag-shopping"></i><br>Bán lẻ</button></div>${card}</div>`;
         }
         function svRouteOrder(RV) {   // v6.8: tiệm chưa ghé lên trên (chặng đang đi trước, ⏰ đến giờ trước nhất), TẤT CẢ tiệm đã ghé xuống cuối theo giờ check-in
             const ch = s => (mapState.chOf || {})[String(s.id)] || 0, ix = new Map(RV.stores.map((s, i) => [s, i])), cur = RV.cur ? RV.cur.no : null, chO = {};
             RV.stores.forEach((s, i) => { const c = ch(s); if (!(c in chO)) chO[c] = i; });
             const gk = s => (ch(s) === cur ? -1 : chO[ch(s)]), tk = s => { const t = ckTimeToday(s.id); return t ? t.padStart(5, '0') : '99:99'; };
-            const todo = RV.stores.filter(s => !RV.V(s)).sort((a, b) => (gk(a) - gk(b)) || ([1, 2, 0][laterState(a)] - [1, 2, 0][laterState(b)]) || (ix.get(a) - ix.get(b)));
+            const todo = RV.stores.filter(s => !RV.V(s)).sort((a, b) => ((a === RV.next ? -1 : 0) - (b === RV.next ? -1 : 0)) || ([1, 2, 0][laterState(a)] - [1, 2, 0][laterState(b)]) || (ix.get(a) - ix.get(b)));   // v7.4: tiệm tiếp theo đầu tiên, còn lại theo thứ tự tuyến
             const done = RV.stores.filter(s => RV.V(s)).sort((a, b) => tk(a).localeCompare(tk(b)) || (ix.get(a) - ix.get(b)));
             return todo.concat(done);
         }
