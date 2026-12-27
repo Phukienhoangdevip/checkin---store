@@ -134,6 +134,7 @@
         }
         @keyframes iosSheetUp { from { transform: translateY(100%); } to { transform: none; } }
         @media (prefers-reduced-motion: reduce) { .fixed.inset-0 > div { animation: none !important; } button, a { transition: none; } }
+        [data-scard].rounded-\[20px\] { border-color: transparent !important; border-radius: 16px !important; box-shadow: none !important; }
     </style>
 </head>
 <body id="app-body" class="bg-[#0B1120] text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-300">
@@ -2436,18 +2437,17 @@
             return `
                 <div class="space-y-4 sm:space-y-6 text-theme-text">
                     ${0 && dupG.length ? `<button type="button" onclick="openStoreDup()" class="w-full p-3 rounded-2xl bg-rose-500/15 border border-rose-500/50 text-rose-400 text-xs font-bold text-left"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Có ${dupG.length} nhóm tiệm TRÙNG TÊN (${dupG.map(g => escHtml(g[0].name)).slice(0, 3).join(', ')}${dupG.length > 3 ? '…' : ''}). ${isAdmin ? 'Bấm để đổi tên phân biệt.' : 'Báo admin đổi tên để không lẫn đơn.'}</button>` : ''}
-                    <div class="bg-theme-card border border-theme-border p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-3">   <!-- Bản 121 -->
-                        <h2 class="font-bold text-base sm:text-lg">Điểm bán & tuyến đường</h2>
-                        <button onclick="${isAdmin ? 'addStoreChooser()' : 'openSaleAddModal()'}" class="shrink-0 h-11 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-plus"></i><span>Thêm điểm bán</span>
-                        </button>
+                    <div class="flex items-end justify-between gap-3 px-1 pt-1">   <!-- v7.6: tiêu đề lớn kiểu iPhone -->
+                        <div class="ios-lt">Điểm bán</div>
+                        <div class="flex items-center gap-2 pb-1"><button type="button" onclick="openRetailSale()" class="h-9 px-3 rounded-full bg-emerald-500/15 text-emerald-400 text-[13px] font-semibold"><i class="fa-solid fa-bag-shopping mr-1"></i>Bán lẻ</button>
+                        <button type="button" onclick="${isAdmin ? 'addStoreChooser()' : 'openSaleAddModal()'}" aria-label="Thêm điểm bán" class="w-9 h-9 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center"><i class="fa-solid fa-plus"></i></button></div>
                     </div>
 
                     ${svModeBarHtml(RV)}
-                    <div class="bg-theme-card border border-theme-border ${storeView === 'route' ? 'p-2' : 'p-4 sm:p-5'} rounded-2xl shadow-sm space-y-3">
+                    <div class="${storeView === 'route' ? '' : 'bg-theme-card p-3 sm:p-4 rounded-2xl'} space-y-3">
                         <div class="relative">
                             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-xs opacity-60"></i>
-                            <input type="text" id="store-search" value="${escHtml(storeQ)}" oninput="storeSearchInput(this.value)" placeholder="Tìm cửa hàng theo tên, chủ shop, SĐT, địa chỉ..." class="w-full pl-9 pr-3 py-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm outline-none">
+                            <input type="text" id="store-search" value="${escHtml(storeQ)}" oninput="storeSearchInput(this.value)" placeholder="Tìm cửa hàng" class="w-full pl-9 pr-3 h-10 rounded-[10px] bg-slate-500/15 border-0 text-theme-text text-sm outline-none">
                         </div>
                         <details class="rounded-xl border border-theme-border bg-theme-input/40 ${storeView === 'route' ? 'hidden' : ''}" ${(selectedCity !== 'all' || selectedDistrict !== 'all' || selectedWard !== 'all' || selOnlySold || onlyPush) ? 'open' : ''}>   <!-- Bản 121: bộ lọc thu gọn -->
                             <summary class="cursor-pointer list-none px-3 py-2.5 flex items-center justify-between gap-2 text-xs font-bold"><span class="min-w-0 truncate"><i class="fa-solid fa-sliders text-amber-500 mr-1.5"></i>Lọc: ${escHtml([selectedCity !== 'all' ? areaLabel(selectedCity, 'city') : '', selectedDistrict !== 'all' ? areaLabel(selectedDistrict, 'district') : '', selectedWard !== 'all' ? areaLabel(selectedWard, 'ward') : ''].filter(Boolean).join(' › ') || 'Tất cả khu vực')}${onlyPush ? ' · ⭐ Đẩy mạnh' : ''}${selOnlySold ? ' · Đã bán' : ''}</span><i class="fa-solid fa-chevron-down text-[10px] opacity-60"></i></summary>
@@ -5980,8 +5980,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 188;
+        const APP_VER = 189;
         const APP_NOTES = {
+            189: ['Điểm bán kiểu iPhone (chỉ giao diện, giữ màu cũ): tiêu đề lớn + nút Bán lẻ / ＋, thanh chọn phân đoạn, ô tìm kiếm xám, thẻ Tiếp theo có đủ Dẫn đường / Check-in / Bán hàng / Ghé sau, danh sách tiệm còn lại dạng nhóm iPhone, đã ghé gom cuối'],
             188: ['Giao diện kiểu iPhone (giữ nguyên màu cũ, không đổi dữ liệu): font San Francisco, thanh đầu trang & menu dưới kính mờ, cửa sổ trượt từ dưới lên có thanh kéo (kéo xuống để đóng), nút gạt kiểu iPhone, chạm nút lún nhẹ, ô nhập không tự phóng to', 'Màn Hôm nay làm lại kiểu danh sách iPhone: tiêu đề lớn, nhóm Lộ trình hôm nay (tiếp theo, dẫn đường, danh sách tiệm, lịch ghé thăm, ghi chú, bản đồ nhỏ), Trả hàng hẹn, Khác'],
             187: ['Điểm bán làm lại: 2 chế độ 🧭 Đi theo lộ trình / 📋 Tất cả điểm bán. Lộ trình: thẻ TIẾP THEO theo đúng thứ tự tuyến (Dẫn đường, Ghé sau → nhảy tiệm kế), tiệm còn lại 1 dòng gọn, đã ghé thu gọn cuối', 'Không đi tuyến: thẻ 📍 Gần bạn nhất', 'Bản đồ nhỏ: đường đi thật tới tiệm tiếp theo (km, phút), nhãn tên tiệm, nút 🧭 Dẫn đường / ⏰ Ghé sau, ⤢ phóng to kéo-zoom được'],
             186: ['Bảo mật: sửa lỗi đăng nhập được bằng chuỗi mật khẩu đã mã hóa; mật khẩu Admin tối thiểu 6 ký tự', 'Bản đồ nhỏ: chưa có lộ trình hôm nay thì tự thu thành nút tròn; nhắc sao lưu Excel chỉ hiện ở màn Hôm nay', 'Dọn ~60 KB code & dữ liệu cũ không còn dùng (không ảnh hưởng dữ liệu, tính năng)', 'Bản đồ → Báo cáo di chuyển: nút 📤 Gửi báo cáo bằng tin nhắn'],
@@ -11269,31 +11270,39 @@
         let SVX = { open: new Set(), done: false };
         function svToggle(id) { id = String(id); SVX.open.has(id) ? SVX.open.delete(id) : SVX.open.add(id); render(); setTimeout(() => { const c = document.querySelector('[data-scard][data-sid="' + id + '"]'); if (c && SVX.open.has(id)) window.scrollTo({ top: Math.max(0, c.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' }); }, 60); }
         function svGoCard(id) { const c = document.querySelector('[data-scard][data-sid="' + id + '"]'); if (!c) return; c.classList.remove('hidden'); window.scrollTo({ top: Math.max(0, c.getBoundingClientRect().top + window.scrollY - 90), behavior: 'smooth' }); c.style.boxShadow = '0 0 0 3px #f59e0b'; setTimeout(() => { c.style.boxShadow = ''; }, 2200); }
-        function svNextBanner(RV, s) {
-            const pos = RV.stores.indexOf(s) + 1, b = RV.cur, d = storeHasCoords(s) ? calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(s.lat), Number(s.lng)) : null, lt = laterState(s);
-            return `<div id="sv-next" class="rounded-2xl p-3.5 space-y-2" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#1c1917">
-                <div class="flex justify-between items-center text-[11px] font-black tracking-wide"><span>👉 TIẾP THEO · tiệm ${pos}/${RV.stores.length}${b ? ' · Chặng ' + b.no : ''}</span><span>${lt === 2 ? '⏰ Đến giờ quay lại' : ''}</span></div>
-                <div class="text-base font-black leading-tight">${escHtml(stName(s))}</div>
-                <div class="text-xs font-semibold opacity-80 truncate">${escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}${d != null ? ' · cách ' + svKm(d) : ''}</div>
-                <div class="grid grid-cols-2 gap-2 pt-1">${storeHasCoords(s) ? `<a href="${gDir(s)}" target="_blank" class="h-11 rounded-xl bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-1.5">🧭 Dẫn đường</a>` : '<span></span>'}<button type="button" onclick="laterPick('${s.id}')" class="h-11 rounded-xl bg-white/70 font-bold text-sm">⏰ Ghé sau</button></div>
-                <div class="text-[10px] font-semibold opacity-70 text-center">Check-in / Bán hàng ở thẻ ngay dưới ↓</div></div>`;
+        function svNextBanner(RV, s) {   // v7.6: thẻ TIẾP THEO kiểu iPhone – nút gọi đúng hàm cũ (openCheckinModal / openSalesOrderModal / laterPick)
+            const pos = RV.stores.indexOf(s) + 1, b = RV.cur, d = storeHasCoords(s) ? calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(s.lat), Number(s.lng)) : null, lt = laterState(s), inCk = !!s.checkinTime && !visitedToday(s);
+            const ph = s.storePhoto || s.photo || '';
+            return `<div class="ios-sec mt-2">Tiếp theo · tiệm ${pos}/${RV.stores.length}${b ? ' · Chặng ' + b.no : ''}${lt === 2 ? ' · ⏰ đến giờ quay lại' : ''}</div>
+                <div id="sv-next" class="ios-grp bg-theme-card p-4 space-y-3">
+                <button type="button" onclick="svToggle('${s.id}')" class="w-full flex gap-3 items-center text-left"><span class="w-14 h-14 rounded-xl bg-theme-input flex items-center justify-center overflow-hidden shrink-0">${ph ? `<img src="${escHtml(ph)}" class="w-full h-full object-cover">` : '<i class="fa-solid fa-store text-xl opacity-40"></i>'}</span>
+                    <span class="flex-1 min-w-0"><span class="block text-[20px] font-semibold leading-tight truncate">${escHtml(stName(s))}</span><span class="block text-[15px] opacity-60 truncate">${escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}${d != null ? ' · ' + svKm(d) : ''}</span></span><i class="fa-solid fa-chevron-${SVX.open.has(String(s.id)) || inCk ? 'up' : 'down'} ios-chev"></i></button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    ${storeHasCoords(s) ? `<a href="${gDir(s)}" target="_blank" class="h-11 rounded-xl bg-blue-600 text-white text-[15px] font-semibold flex items-center justify-center gap-2"><i class="fa-solid fa-diamond-turn-right"></i>Dẫn đường</a>` : `<span class="h-11 rounded-xl bg-slate-500/15 text-[13px] opacity-60 flex items-center justify-center">Chưa có GPS</span>`}
+                    ${inCk ? `<button type="button" onclick="svToggle('${s.id}')" class="h-11 rounded-xl bg-emerald-600 text-white text-[15px] font-semibold"><i class="fa-solid fa-stopwatch mr-1.5"></i>Đang check-in</button>` : `<button type="button" onclick="openCheckinModal(${s.id})" class="h-11 rounded-xl bg-amber-500 text-slate-950 text-[15px] font-semibold"><i class="fa-solid fa-camera mr-1.5"></i>Check-in</button>`}
+                    <button type="button" onclick="openSalesOrderModal(${s.id})" class="h-11 rounded-xl bg-violet-600 text-white text-[15px] font-semibold"><i class="fa-solid fa-cart-shopping mr-1.5"></i>Bán hàng</button>
+                    <button type="button" onclick="laterPick('${s.id}')" class="h-11 rounded-xl bg-slate-500/15 text-amber-500 text-[15px] font-semibold"><i class="fa-regular fa-clock mr-1.5"></i>Ghé sau</button>
+                </div></div>`;
         }
         function svCompactRow(RV, s) {
             const pos = RV.stores.indexOf(s) + 1, v = RV.V(s), lt = laterState(s), t = v ? ckTimeToday(s.id) : '', d = s.calculatedDistance, hm = lt ? new Date(laterMap()[String(s.id)]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
-            return `<div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}"><button type="button" onclick="svToggle('${s.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-theme-card border border-theme-border text-left ${v ? 'opacity-55' : ''}">
-                <span class="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-[11px] font-black ${v ? 'bg-emerald-500 text-white' : lt ? 'bg-yellow-400 text-slate-900' : 'bg-theme-input'}">${v ? '✓' : pos}</span>
-                <span class="flex-1 min-w-0"><span class="block text-sm font-bold truncate ${v ? 'line-through' : ''}">${escHtml(stName(s))}</span><span class="block text-[11px] opacity-60 truncate">${escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}</span></span>
-                <span class="shrink-0 text-right text-[11px] leading-tight">${v ? `<span class="text-emerald-500 font-bold">${t || 'đã ghé'}</span>` : lt ? `<span class="text-amber-500 font-bold">${lt === 2 ? '⏰ đến giờ' : '⏰ ' + hm}</span>` : `<span class="opacity-70">${svKm(d)}</span>`}<br><i class="fa-solid fa-chevron-down opacity-40 text-[10px]"></i></span></button></div>`;
+            return `<div data-scard data-sid="${s.id}" data-push="${s.push ? 1 : 0}" data-skey="${escHtml(storeKey(s))}" class="ios-row ios-flat" style="padding:0"><button type="button" onclick="svToggle('${s.id}')" class="w-full flex items-center gap-3 px-4 py-2.5 text-left" style="min-height:52px">
+                <span class="w-6 shrink-0 text-[15px] text-center ${v ? 'text-emerald-500' : lt ? 'text-amber-500' : 'opacity-50'}">${v ? '<i class="fa-solid fa-check"></i>' : lt ? '<i class="fa-regular fa-clock"></i>' : pos}</span>
+                <span class="flex-1 min-w-0"><span class="ios-tt block truncate ${v ? 'opacity-50' : ''}">${escHtml(stName(s))}</span><span class="ios-ds block truncate ${lt && !v ? '!opacity-100 text-amber-500' : ''}">${v ? 'Đã ghé ' + (t || '') : lt ? (lt === 2 ? 'Đến giờ quay lại' : 'Hẹn quay lại ' + hm) : escHtml([s.address, s.ward].filter(Boolean).join(', ') || '')}</span></span>
+                <span class="ios-vv shrink-0 text-[15px]">${v ? '' : svKm(d)}</span><i class="fa-solid fa-chevron-right ios-chev"></i></button></div>`;
         }
-        function svWrap(RV, s, idx, total, html) {   // v7.4: lộ trình – tiệm tiếp theo thẻ đầy đủ, còn lại 1 dòng gọn, đã ghé gom cuối (thu gọn)
+        function svWrap(RV, s, idx, total, html) {   // v7.6: lộ trình – thẻ tiếp theo + danh sách nhóm kiểu iPhone; đã ghé gom cuối (thu gọn)
             if (!(RV && RV.ok)) return html;
-            const id = String(s.id), v = RV.V(s), isN = RV.next && s === RV.next, open = SVX.open.has(id) || (!!s.checkinTime && !visitedToday(s));
-            let pre = '', post = '';
-            if (v && !RV.first.__done) { RV.first.__done = 1; pre = `<details class="rounded-2xl" ${SVX.done ? 'open' : ''} ontoggle="SVX.done=this.open"><summary class="cursor-pointer list-none flex items-center gap-2 py-2 text-xs font-bold text-emerald-500"><span class="w-1 h-4 rounded-full bg-emerald-500"></span>✓ Đã ghé (${RV.done} tiệm) <span class="font-normal opacity-70">· bấm để xem</span></summary><div class="space-y-2 mt-1">`; }
-            if (RV.first.__done && idx === total - 1) post = '</div></details>';
-            if (!v && !RV.first.__todo) { RV.first.__todo = 1; if (!isN) pre = `<div class="text-xs font-bold opacity-70 pt-1">Các tiệm còn lại</div>` + pre; }
-            const body = isN ? svNextBanner(RV, s) + html + `<div class="text-xs font-bold opacity-70 pt-2">Các tiệm còn lại theo tuyến</div>` : open ? `<div class="space-y-1"><button type="button" onclick="svToggle('${id}')" class="w-full text-right text-[11px] font-bold opacity-70">▲ Thu gọn</button>${html}</div>` : svCompactRow(RV, s);
-            return pre + body + post;
+            const F = RV.first, id = String(s.id), v = RV.V(s), isN = RV.next && s === RV.next, open = SVX.open.has(id) || (!!s.checkinTime && !visitedToday(s));
+            const gOpen = () => F.__g ? '' : (F.__g = 1, '<div class="ios-grp bg-theme-card">'), gClose = () => F.__g ? (F.__g = 0, '</div>') : '';
+            let out = '';
+            if (v && !F.__done) { F.__done = 1; out += gClose() + `<details class="mt-4" ${SVX.done ? 'open' : ''} ontoggle="SVX.done=this.open"><summary class="list-none cursor-pointer ios-grp bg-theme-card"><span class="ios-row"><span class="ios-ic" style="background:#10b981"><i class="fa-solid fa-check"></i></span><span class="flex-1 ios-tt">Đã ghé ${RV.done} tiệm</span><i class="fa-solid fa-chevron-down ios-chev"></i></span></summary><div class="mt-2">`; }
+            if (isN) out += gClose() + svNextBanner(RV, s) + (open ? `<div class="mt-2">${html}</div>` : '');
+            else if (open) out += gClose() + `<div class="my-2">${html}</div>`;
+            else { if (!v && !F.__todo) { F.__todo = 1; out += gClose() + `<div class="ios-sec mt-4">Còn lại · ${RV.stores.length - RV.done - (RV.next ? 1 : 0)} tiệm</div>`; } out += gOpen() + svCompactRow(RV, s); }
+            if (isN || open) F.__todo = F.__todo || 0;
+            if (idx === total - 1) out += gClose() + (F.__done ? '</div></details>' : '');
+            return out;
         }
         function svRouteData() {
             let ok = false; try { ok = mapEnsurePlan(); } catch (e) { ok = false; }
@@ -11305,27 +11314,22 @@
             const done = stores.filter(V).length;
             return { ok: true, B, cur, next, from, stores, done, V, first: {} };
         }
-        function svModeBarHtml(RV) {   // v7.4: 2 chế độ rõ ràng – Đi theo lộ trình / Tất cả điểm bán
-            const isR = storeView === 'route', seg = (on, act, ic, l) => `<button type="button" onclick="${act}" class="flex-1 h-12 rounded-xl text-sm font-extrabold flex items-center justify-center gap-1.5 ${on ? 'bg-amber-500 text-slate-950 shadow' : 'opacity-75'}">${ic} ${l}</button>`;
-            const chip = (v, l) => `<button type="button" onclick="svSet('${v}')" class="px-3 h-8 shrink-0 rounded-lg text-xs font-bold border ${storeView === v ? 'bg-theme-input border-amber-500 text-amber-500' : 'border-theme-border opacity-70'}">${l}</button>`;
+        function svModeBarHtml(RV) {   // v7.6: kiểu iPhone – thanh chọn phân đoạn + nhóm danh sách (chỉ giao diện)
+            const isR = storeView === 'route', seg = (on, act, l) => `<button type="button" onclick="${act}" class="flex-1 h-8 rounded-[7px] text-[13px] ${on ? 'bg-amber-500 text-slate-950 font-semibold shadow' : 'opacity-80 font-medium'}">${l}</button>`;
+            const row = (ic, bg, tt, ds, vv, act) => `<button type="button" onclick="${act}" class="ios-row"><span class="ios-ic" style="background:${bg}"><i class="${ic}"></i></span><span class="flex-1 min-w-0"><span class="ios-tt block truncate">${tt}</span>${ds ? `<span class="ios-ds block truncate">${ds}</span>` : ''}</span>${vv ? `<span class="ios-vv shrink-0">${vv}</span>` : ''}<i class="fa-solid fa-chevron-right ios-chev"></i></button>`;
             let card = '';
             if (isR) {
-                if (!RV || !RV.ok) card = `<div class="mt-2 p-4 rounded-2xl bg-theme-card border border-dashed border-amber-500/50 text-center space-y-2"><div class="text-sm font-bold">Chưa có lộ trình hôm nay</div><div class="text-xs opacity-70">Vào Bản đồ → chọn tiệm → Sắp xếp tuyến → Lưu, hoặc mở Lịch ghé thăm.</div><div class="grid grid-cols-2 gap-2"><button type="button" onclick="currentTab='map'; render();" class="h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">🗺️ Lên tuyến</button><button type="button" onclick="vpOpen()" class="h-10 rounded-xl border border-theme-border text-xs font-bold">📅 Lịch ghé thăm</button></div></div>`;
-                else { const tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0, a = vpActive(), note = a ? vpNoteOf(a.kind, a.key) : '';
-                    card = `<div class="mt-2 p-3 rounded-2xl bg-theme-card border border-theme-border space-y-2">
-                        <div class="flex justify-between items-center text-xs"><b class="text-sm">Lộ trình hôm nay</b><span class="opacity-75">Đã ghé <b>${RV.done}/${tot}</b> · còn ${tot - RV.done}</span></div>
-                        <div class="h-2 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full" style="width:${pc}%;background:linear-gradient(90deg,#f59e0b,#fcd34d)"></div></div>
-                        ${note ? `<div class="text-[11px] text-amber-500">📝 ${escHtml(note)}</div>` : ''}
-                        <div class="grid grid-cols-3 gap-2"><button type="button" onclick="currentTab='map'; render();" class="h-9 rounded-xl border border-theme-border text-[11px] font-bold">🗺️ Bản đồ</button><button type="button" onclick="vpOpen()" class="h-9 rounded-xl border border-theme-border text-[11px] font-bold">📅 Lịch ghé</button><button type="button" onclick="retOpen()" class="h-9 rounded-xl border border-violet-500/40 text-violet-400 text-[11px] font-bold">📦 Đặt hàng${preDueList().length ? ' (' + preDueList().length + ')' : ''}</button></div>
-                        ${RV.next ? '' : `<div class="text-center text-sm font-bold text-emerald-500 py-1">🎉 Đã đi hết lộ trình hôm nay</div>`}</div>`; }
+                if (!RV || !RV.ok) card = `<div class="ios-sec mt-4">Lộ trình hôm nay</div><div class="ios-grp bg-theme-card">${row('fa-solid fa-route', '#64748b', 'Chưa có lộ trình hôm nay', 'Chọn tiệm trên Bản đồ → Sắp xếp tuyến', '', "currentTab='map'; render();")}${row('fa-solid fa-calendar-days', '#8b5cf6', 'Lịch ghé thăm', '', '', 'vpOpen()')}</div>`;
+                else { const tot = RV.stores.length, pc = tot ? Math.round(RV.done / tot * 100) : 0, a = vpActive(), note = a ? vpNoteOf(a.kind, a.key) : '', due = preDueList().length;
+                    card = `<div class="ios-grp bg-theme-card mt-3"><div class="ios-row ios-flat" style="display:block"><div class="flex justify-between text-[15px] mb-2"><b class="font-semibold">Đã ghé ${RV.done}/${tot} tiệm</b><span class="opacity-60">${RV.next ? 'còn ' + (tot - RV.done) : '🎉 xong'}</span></div><div class="h-1.5 rounded-full bg-theme-input overflow-hidden"><div class="h-full rounded-full bg-amber-500" style="width:${pc}%"></div></div>${note ? `<div class="text-[13px] text-amber-500 mt-2"><i class="fa-regular fa-note-sticky mr-1"></i>${escHtml(note)}</div>` : ''}</div>
+                        ${row('fa-solid fa-map-location-dot', '#2563eb', 'Xem trên Bản đồ', '', '', "currentTab='map'; render();")}${row('fa-solid fa-calendar-days', '#8b5cf6', 'Lịch ghé thăm', '', '', 'vpOpen()')}${row('fa-solid fa-box', '#7c3aed', 'Đặt hàng · Trả hàng hẹn', '', due ? due + ' đến hạn' : '', 'retOpen()')}</div>`; }
             } else {
                 const n = nearestNext();
-                card = `<div class="mt-2 flex gap-2 items-center"><span class="text-[11px] opacity-60">Sắp xếp:</span>${chip('near', '📍 Gần tôi')}${chip('az', 'Tên A–Z')}</div>` + (n ? `<div class="mt-2 p-3.5 rounded-2xl border border-sky-500/50 bg-sky-500/10 space-y-2">
-                    <div class="text-[11px] font-black text-sky-400">📍 GẦN BẠN NHẤT (chưa ghé hôm nay)</div><div class="text-base font-black leading-tight">${escHtml(stName(n))}</div>
-                    <div class="text-xs opacity-75 truncate">${escHtml([n.address, n.ward].filter(Boolean).join(', ') || '')} · cách ${svKm(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(n.lat), Number(n.lng)))}</div>
-                    <div class="grid grid-cols-3 gap-2"><a href="${gDir(n)}" target="_blank" class="h-10 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center justify-center">🧭 Dẫn đường</a><button type="button" onclick="svGoCard('${n.id}')" class="h-10 rounded-xl border border-theme-border text-xs font-bold">Mở thẻ</button><button type="button" onclick="laterPick('${n.id}')" class="h-10 rounded-xl border border-theme-border text-xs font-bold">⏰ Ghé sau</button></div></div>` : '');
+                card = `<div class="flex gap-2 items-center mt-3 px-1"><span class="text-[13px] opacity-60">Sắp xếp</span><div class="flex gap-1 p-0.5 rounded-[9px] bg-slate-500/15 whitespace-nowrap">${seg(storeView === 'near', "svSet('near')", '<span class=\"px-3\">Gần tôi</span>')}${seg(storeView === 'az', "svSet('az')", '<span class=\"px-3\">Tên A–Z</span>')}</div></div>` + (n ? `<div class="ios-sec mt-4">Gần bạn nhất · chưa ghé hôm nay</div><div class="ios-grp bg-theme-card p-4 space-y-3">
+                    <div><div class="text-[20px] font-semibold leading-tight">${escHtml(stName(n))}</div><div class="text-[15px] opacity-60 truncate">${escHtml([n.address, n.ward].filter(Boolean).join(', ') || '')} · ${svKm(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(n.lat), Number(n.lng)))}</div></div>
+                    <div class="grid grid-cols-3 gap-2"><a href="${gDir(n)}" target="_blank" class="h-11 rounded-xl bg-blue-600 text-white text-[13px] font-semibold flex items-center justify-center gap-1 whitespace-nowrap"><i class="fa-solid fa-diamond-turn-right"></i>Chỉ đường</a><button type="button" onclick="svGoCard('${n.id}')" class="h-11 rounded-xl bg-slate-500/15 text-[13px] font-semibold whitespace-nowrap">Mở thẻ</button><button type="button" onclick="laterPick('${n.id}')" class="h-11 rounded-xl bg-slate-500/15 text-amber-500 text-[13px] font-semibold whitespace-nowrap"><i class="fa-regular fa-clock mr-1"></i>Ghé sau</button></div></div>` : '');
             }
-            return `<div><div class="flex gap-2 items-stretch"><div class="flex-1 flex gap-1 p-1 rounded-2xl bg-theme-card border border-theme-border">${seg(isR, "svSet('route')", '🧭', 'Đi theo lộ trình')}${seg(!isR, "svSet(storeView === 'az' ? 'az' : 'near')", '📋', 'Tất cả điểm bán')}</div><button type="button" onclick="openRetailSale()" class="px-3 shrink-0 rounded-2xl border text-xs font-extrabold bg-emerald-500/15 border-emerald-500/50 text-emerald-400"><i class="fa-solid fa-bag-shopping"></i><br>Bán lẻ</button></div>${card}</div>`;
+            return `<div><div class="flex gap-1 p-0.5 rounded-[9px] bg-slate-500/15">${seg(isR, "svSet('route')", 'Đi theo lộ trình')}${seg(!isR, "svSet(storeView === 'az' ? 'az' : 'near')", 'Tất cả điểm bán')}</div>${card}</div>`;
         }
         function svRouteOrder(RV) {   // v6.8: tiệm chưa ghé lên trên (chặng đang đi trước, ⏰ đến giờ trước nhất), TẤT CẢ tiệm đã ghé xuống cuối theo giờ check-in
             const ch = s => (mapState.chOf || {})[String(s.id)] || 0, ix = new Map(RV.stores.map((s, i) => [s, i])), cur = RV.cur ? RV.cur.no : null, chO = {};
