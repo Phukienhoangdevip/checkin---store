@@ -3249,6 +3249,112 @@
             if (!confirm('Xác nhận đã trả khách ' + S.owe.toLocaleString('vi-VN') + 'đ chiết khấu bù ' + CK_G[g].n + '?')) return;
             const r = st.agent[g], k = ckFmtD(S.cy.start); r.paid = r.paid || {}; r.paid[k] = (Number(r.paid[k]) || 0) + S.owe; saveData(); agentOpen(id); render();
         }
+        // ===== v8.1: vẽ ảnh báo cáo đại lý trực tiếp bằng canvas (nét, không lệch khung khi gửi Zalo) =====
+        function agrDraw(st) {
+            const W = 390, SC = 3, P = 16, FF = '-apple-system, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif', SERIF = '"Didot", "Bodoni 72", "Times New Roman", serif';
+            const B = ['picom', 'wekome', 'watch'].map(g => ({ g, S: ckStat(st, g, Date.now()) })).filter(x => x.S && (x.g !== 'watch' || x.S.base > 0));
+            const all = []; B.forEach(({ S }) => S.sales.forEach(h => { if (!all.includes(h)) all.push(h); })); all.sort((a, b) => recTs(a) - recTs(b));
+            const gs = B.map(x => x.g), given = B.reduce((a, x) => a + x.S.given, 0), owe = B.reduce((a, x) => a + x.S.owe, 0);
+            const money = n => Math.round(Number(n) || 0).toLocaleString('vi-VN') + 'đ', pc = x => String(x).replace('.', ',') + '%';
+            const GR = { picom: ['#1e3a8a', '#2563eb', '#0ea5e9'], wekome: ['#064e3b', '#059669', '#10b981'], watch: ['#3b0764', '#7c3aed', '#a855f7'] };
+            const TAGC = ['', '#e2e8f0', '#f5d27a', '#fbbf24', '#f2c35e'], VI = ['', '🥈', '👑', '👑', '💎'];
+            const cv = document.createElement('canvas'), c = cv.getContext('2d');
+            const font = (w, sz, f) => { c.font = `${w} ${sz}px ${f || FF}`; };
+            const sw = (t, sp) => { let w = 0; for (const ch of t) w += c.measureText(ch).width + sp; return w - sp; };
+            const stext = (t, x, y, sp, al) => { if (al === 'right') x -= sw(t, sp); for (const ch of t) { c.fillText(ch, x, y); x += c.measureText(ch).width + sp; } };
+            const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+            const txt = (t, x, y, col, al) => { c.fillStyle = col; c.textAlign = al || 'left'; c.fillText(t, x, y); c.textAlign = 'left'; };
+            const pill = (t, xr, yc, lv, sz) => {   // huy hiệu VIP, căn phải tại xr, tâm dọc yc → trả về x trái
+                font(900, sz); const tw = c.measureText(t).width, h = sz + 10, w = tw + 22, x = xr - w, y = yc - h / 2;
+                const g = c.createLinearGradient(x, y, x + w, y + h);
+                if (lv === 1) [[0, '#ffffff'], [.35, '#e2e8f0'], [.55, '#cbd5e1'], [.75, '#ffffff'], [1, '#94a3b8']].forEach(s => g.addColorStop(s[0], s[1]));
+                else if (lv === 4) [[0, '#f472b6'], [.35, '#a78bfa'], [.7, '#38bdf8'], [1, '#34d399']].forEach(s => g.addColorStop(s[0], s[1]));
+                else [[0, '#fef08a'], [.55, '#f59e0b'], [1, '#b45309']].forEach(s => g.addColorStop(s[0], s[1]));
+                c.save(); c.shadowColor = lv === 1 ? 'rgba(255,255,255,.75)' : lv === 4 ? 'rgba(167,139,250,.8)' : 'rgba(251,191,36,.7)'; c.shadowBlur = 12; rr(x, y, w, h, h / 2); c.fillStyle = g; c.fill(); c.restore();
+                if (lv === 1) { rr(x, y, w, h, h / 2); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 1.2; c.stroke(); }
+                c.textBaseline = 'middle'; txt(t, x + 11, yc + .5, lv === 4 ? '#ffffff' : lv === 1 ? '#0f172a' : '#1c1003'); c.textBaseline = 'alphabetic'; return x;
+            };
+            const tagW = lv => { font(700, 11, SERIF); return sw(VIP_NM[lv], 3) + 28; };
+            const tag = (lv, x, yc) => {   // NOBLE / PREMIUM… khung mạ mảnh
+                const w = tagW(lv), h = 22, y = yc - h / 2; rr(x, y, w, h, 3); c.fillStyle = 'rgba(8,15,40,.38)'; c.fill(); c.strokeStyle = TAGC[lv]; c.lineWidth = 1; rr(x + .5, y + .5, w - 1, h - 1, 3); c.stroke();
+                c.save(); c.translate(x + 11, yc); c.rotate(Math.PI / 4); c.fillStyle = TAGC[lv]; c.fillRect(-2, -2, 4, 4); c.restore();
+                font(700, 11, SERIF); c.fillStyle = TAGC[lv]; c.textBaseline = 'middle'; stext(VIP_NM[lv], x + 20, yc + .5, 3); c.textBaseline = 'alphabetic';
+            };
+            // ---- tính chiều cao
+            const CW = W - 2 * P, name = String(stName(st) || '').replace(/^#\d+\s*/, '').trim() || stName(st);   // bỏ số thứ tự
+            font(800, 22); const nameW = c.measureText(name).width;
+            const cardH = lv => { const two = lv && nameW + 10 + tagW(lv) > CW - 36; return two ? 214 : 190; };
+            let H = P + 22;
+            B.forEach(({ S }) => { H += 14 + cardH(Math.min(4, S.tier + 1)) + 10 + 78; });
+            const PERK = [['🚚', 'Giao tận nơi', 'Ship tận cửa hàng'], ['⚡', 'Hỏa tốc 24/7', 'Đơn gấp xử lý mọi lúc'], ['🛡️', 'Bảo hành tại chỗ', 'Ngay tại cửa hàng'], ['🎧', 'Kỹ thuật đồng hành', 'Tư vấn khách thay đại lý']];
+            H += 46 + 12 + 66 + 30 + 2 * 60 + 10 + 26 + Math.max(1, all.length) * (gs.length > 1 ? 50 : 42) + (gs.includes('wekome') ? 52 : 40) + P;
+            cv.width = W * SC; cv.height = H * SC; c.scale(SC, SC);
+            c.fillStyle = '#0b1020'; c.fillRect(0, 0, W, H);
+            // ---- đầu trang
+            let y = P + 14; font(900, 12.5); c.fillStyle = '#fbbf24'; stext('👑 PHỤ KIỆN HOÀNG ĐẾ', P, y, 1.5); font(400, 10.5); txt(todayVN(), W - P, y, '#64748b', 'right');
+            y += 8;
+            B.forEach(({ g, S }) => {
+                const lv = Math.min(4, S.tier + 1), ch = cardH(lv), x0 = P; y += 14;
+                c.save(); c.shadowColor = 'rgba(37,99,235,.30)'; c.shadowBlur = 24; c.shadowOffsetY = 10; rr(x0, y, CW, ch, 18);
+                const gr = c.createLinearGradient(x0, y, x0 + CW, y + ch); gr.addColorStop(0, GR[g][0]); gr.addColorStop(.45, GR[g][1]); gr.addColorStop(1, GR[g][2]); c.fillStyle = gr; c.fill(); c.restore();
+                c.save(); rr(x0, y, CW, ch, 18); c.clip(); c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.arc(x0 + CW + 50, y + 40, 110, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.arc(x0 + CW - 130, y + ch + 10, 100, 0, 7); c.fill(); c.restore();
+                const L = x0 + 18, R = x0 + CW - 18;
+                font(700, 10); c.fillStyle = 'rgba(255,255,255,.85)'; stext('THẺ ĐẠI LÝ ' + CK_G[g].n.toUpperCase(), L, y + 28, 2);
+                if (lv) pill(VI[lv] + ' VIP ' + lv, R, y + 24, lv, 11);
+                font(800, 22); txt(name, L, y + 66, '#ffffff');
+                let cyY = y + 86;
+                if (lv) { if (nameW + 10 + tagW(lv) > CW - 36) { tag(lv, L, y + 88); cyY = y + 116; } else tag(lv, L + nameW + 10, y + 59); }
+                font(400, 11); txt('Kỳ ' + ckFmtD(S.cy.start) + ' – ' + ckFmtD(S.cy.end - 864e5), L, cyY, 'rgba(255,255,255,.85)');
+                const by = y + ch - 22; font(900, 40); const big = S.pct ? pc(S.pct) : '—'; txt(big, L, by, '#ffffff'); const bw = c.measureText(big).width;
+                font(400, 11); txt(S.pct ? 'chiết khấu' : (S.act ? 'chưa đạt mức' : 'chờ kích hoạt'), L + bw + 6, by, 'rgba(255,255,255,.88)');
+                font(400, 10); txt('Doanh số kỳ', R, by - 22, 'rgba(255,255,255,.85)', 'right'); font(800, 17); txt(money(S.base), R, by, '#ffffff', 'right');
+                y += ch + 10;
+                // tiến độ
+                rr(P, y, CW, 78, 14); c.fillStyle = '#131a2e'; c.fill(); c.strokeStyle = '#1f2a44'; c.lineWidth = 1; c.stroke();
+                const nx = S.next, nlv = Math.min(4, S.tier + 2);
+                if (nx) {
+                    font(400, 12); txt('Tiến tới mức ', P + 14, y + 24, '#e2e8f0'); const w1 = c.measureText('Tiến tới mức ').width; font(700, 12); txt(pc(nx[1]), P + 14 + w1, y + 24, '#fbbf24');
+                    font(400, 12); txt('còn ' + money(nx[0] - S.base), P + CW - 14, y + 24, '#e2e8f0', 'right');
+                    const bx = P + 14, bwid = CW - 28, pr = Math.min(1, S.base / nx[0]); rr(bx, y + 34, bwid, 9, 4.5); c.fillStyle = '#1f2a44'; c.fill();
+                    if (pr > 0) { const gb = c.createLinearGradient(bx, 0, bx + bwid * pr, 0); gb.addColorStop(0, '#3b82f6'); gb.addColorStop(1, '#38bdf8'); rr(bx, y + 34, Math.max(9, bwid * pr), 9, 4.5); c.fillStyle = gb; c.fill(); }
+                    font(600, 10.5); txt(S.pct ? fmtM(ckTiers(g)[S.tier][0]) + ' · ' + pc(S.pct) + ' ✓' : 'Bắt đầu', bx, y + 64, '#38bdf8');
+                    let xr = P + CW - 14; if (nlv > lv) xr = pill(VI[nlv] + ' VIP ' + nlv + ' · ' + VIP_NM[nlv], xr, y + 60, nlv, 9.5) - 8;
+                    font(600, 10.5); txt(fmtM(nx[0]) + ' · ' + pc(nx[1]), xr, y + 64, '#64748b', 'right');
+                } else { font(600, 13); txt('✨ Đã đạt mức cao nhất ' + pc(S.pct), P + 14, y + 44, '#fbbf24'); }
+                y += 78;
+            });
+            // ---- 2 ô
+            y += 12; const kw = (CW - 10) / 2;
+            [[0, 'Đã chiết khấu', money(given), '#34d399'], [1, owe ? 'Còn được nhận' : 'Số đơn', owe ? money(owe) : all.length + ' đơn', owe ? '#fbbf24' : '#ffffff']].forEach(([i, l, v, col]) => {
+                const x = P + i * (kw + 10); rr(x, y, kw, 66, 14); c.fillStyle = '#131a2e'; c.fill(); c.strokeStyle = '#1f2a44'; c.stroke();
+                font(400, 10.5); txt(l, x + 14, y + 24, '#94a3b8'); font(800, 18); txt(v, x + 14, y + 50, col); });
+            y += 66 + 30;   // ---- đặc quyền đại lý
+            c.save(); c.translate(P + 4, y - 9); c.rotate(Math.PI / 4); c.fillStyle = '#fbbf24'; c.fillRect(-3, -3, 6, 6); c.restore();
+            font(800, 10.5); c.fillStyle = '#fbbf24'; stext('ĐẶC QUYỀN ĐẠI LÝ', P + 14, y - 5, 1.8);
+            y += 4; PERK.forEach(([ic, t, d], i) => { const x = P + (i % 2) * (kw + 10), yy = y + Math.floor(i / 2) * 60;
+                rr(x, yy, kw, 52, 14); const pg = c.createLinearGradient(x, yy, x + kw, yy + 52); pg.addColorStop(0, '#1a2238'); pg.addColorStop(1, '#131a2e'); c.fillStyle = pg; c.fill(); c.strokeStyle = 'rgba(251,191,36,.22)'; c.lineWidth = 1; c.stroke();
+                c.beginPath(); c.arc(x + 25, yy + 26, 15, 0, 7); c.fillStyle = 'rgba(251,191,36,.12)'; c.fill(); c.strokeStyle = 'rgba(251,191,36,.55)'; c.stroke();
+                font(400, 14); c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ic, x + 25, yy + 27); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+                font(700, 12.5); txt(t, x + 48, yy + 23, '#ffffff'); font(400, 10.5); txt(d, x + 48, yy + 39, '#94a3b8'); });
+            y += 2 * 60 + 10 + 26; font(700, 10.5); c.fillStyle = '#64748b'; stext('CÁC ĐƠN TRONG KỲ', P, y - 6, 1.5);
+            c.fillStyle = '#1f2a44'; c.fillRect(P, y, CW, 1);
+            const rh = gs.length > 1 ? 50 : 42;
+            (all.length ? all : [null]).forEach(h => {
+                if (!h) { font(400, 13); txt('Chưa có đơn', P, y + 26, '#94a3b8'); y += rh; return; }
+                const G = salesByGroup([h]), amt = gs.reduce((a, g) => a + G[g], 0), ck = h.ck ? gs.reduce((a, g) => a + (Number(h.ck[g] && h.ck[g].amt) || 0), 0) : 0;
+                font(400, 13); txt(dayKeyOf(h.time), P, y + 24, '#e2e8f0');
+                if (gs.length > 1) { font(400, 10.5); txt(gs.filter(g => G[g]).map(g => CK_G[g].n + ' ' + fmtM(G[g])).join(' · '), P, y + 40, '#64748b'); }
+                font(700, 13); txt(money(amt), P + CW, ck ? y + 20 : y + 24, '#ffffff', 'right');
+                if (ck) { font(700, 11); txt('CK −' + money(ck), P + CW, y + 36, '#34d399', 'right'); }
+                y += rh; c.fillStyle = '#1f2a44'; c.fillRect(P, y, CW, 1);
+            });
+            y += 22; font(400, 10.5); txt('Doanh số tính trước chiết khấu', P, y, '#64748b'); font(700, 10.5); txt('Cảm ơn quý đại lý!', P + CW, y, '#fbbf24', 'right');
+            if (gs.includes('wekome')) { font(400, 10.5); txt('WEKOME không tính kính cường lực · sạc dự phòng tối đa 7%', P, y + 15, '#64748b'); y += 15; }
+            y += 22; c.fillStyle = '#1a2238'; c.fillRect(W / 2 - 40, y, 80, 1);
+            font(400, 10); txt('Đồng hành cùng quý đại lý', W / 2, y + 18, '#475569', 'center');
+            font(500, 10); txt('Đội Phát Triển Thị Trường BD Team – Nhật Phụ Kiện Hoàng Đế', W / 2, y + 33, '#475569', 'center');
+            return cv;
+        }
         function agentReport(id) {   // v8.0: báo cáo kiểu thẻ ngân hàng
             const st = (db.stores || []).find(s => String(s.id) === String(id)); if (!st) return; const v = vipOf(st) || { lv: 0, brands: [] };
             const B = ['picom', 'wekome', 'watch'].map(g => ({ g, S: ckStat(st, g, Date.now()) })).filter(x => x.S && (x.g !== 'watch' || x.S.base > 0));
@@ -3271,13 +3377,11 @@
             const m = document.createElement('div'); m.id = 'agr-modal'; m.className = 'fixed inset-0 z-[67] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
             m.innerHTML = `<div class="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-theme-card text-theme-text rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
                 <div class="flex justify-between items-center"><b class="text-[17px]">Báo cáo đại lý</b><button onclick="document.getElementById('agr-modal').remove()" class="w-9 h-9 rounded-full bg-slate-500/15"><i class="fa-solid fa-xmark"></i></button></div>
-                <div id="agr-card" class="rp-wrap"><div class="rp-hd"><span class="rp-bn">👑 PHỤ KIỆN HOÀNG ĐẾ</span><span class="rp-dt">${todayVN()}</span></div>
-                    ${cards || '<div class="rp-box">Chưa có dữ liệu đại lý</div>'}
-                    <div class="rp-kp"><div><div class="rp-kl">Đã chiết khấu</div><div class="rp-kv" style="color:#34d399">${money(given)}</div></div><div><div class="rp-kl">${owe ? 'Còn được nhận' : 'Số đơn'}</div><div class="rp-kv" ${owe ? 'style="color:#fbbf24"' : ''}>${owe ? money(owe) : all.length + ' đơn'}</div></div></div>
-                    <div class="rp-ot">CÁC ĐƠN TRONG KỲ</div>${orders || '<div class="rp-row"><span>Chưa có đơn</span></div>'}
-                    <div class="rp-f"><span>Doanh số tính trước chiết khấu${gs.includes('wekome') ? '<br>WEKOME không tính kính cường lực · sạc dự phòng tối đa 7%' : ''}</span><b>Cảm ơn quý đại lý!</b></div></div>
+                <div id="agr-img" class="rounded-[22px] overflow-hidden bg-[#0b1020] min-h-[200px] flex items-center justify-center text-sm opacity-70">Đang tạo ảnh…</div>
                 <div class="grid grid-cols-2 gap-2"><button onclick="shareImageFromCache('agr','Báo cáo đại lý','')" class="h-11 rounded-xl bg-blue-600 text-white text-[14px] font-semibold"><i class="fa-solid fa-share-nodes mr-1"></i>Gửi Zalo</button><button onclick="saveImageFromCache('agr','Bao-cao-dai-ly.jpg')" class="h-11 rounded-xl bg-slate-500/15 text-[14px] font-semibold"><i class="fa-solid fa-download mr-1"></i>Tải ảnh</button></div></div>`;
-            document.body.appendChild(m); setTimeout(() => prepareShare('agr', 'agr-card', '#0b1020', 'Bao-cao-dai-ly-' + Date.now() + '.jpg'), 300);
+            document.body.appendChild(m); shareCache['agr'] = null;
+            setTimeout(() => { try { const cv = agrDraw(st), url = cv.toDataURL('image/jpeg', 0.95), box = document.getElementById('agr-img'); if (box) { box.className = 'rounded-[22px] overflow-hidden'; box.innerHTML = `<img src="${url}" alt="Báo cáo đại lý" style="width:100%;display:block">`; }
+                cv.toBlob(blob => { if (blob) shareCache['agr'] = { blob, dataUrl: url, file: new File([blob], 'Bao-cao-dai-ly-' + Date.now() + '.jpg', { type: 'image/jpeg' }) }; }, 'image/jpeg', 0.95); } catch (e) { console.warn('agrDraw', e); } }, 60);
         }
         function agentBellItems() {   // cảnh báo sắp hết / hết chu kỳ
             const out = []; (db.stores || []).forEach(st => ['picom', 'wekome'].forEach(g => { const cy = ckCycle(st, g, Date.now()); if (!cy) return; const left = Math.ceil((cy.end - Date.now()) / 864e5);
@@ -6266,8 +6370,9 @@
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 193;
+        const APP_VER = 194;
         const APP_NOTES = {
+            194: ['Báo cáo đại lý thêm mục Đặc quyền đại lý: giao tận nơi · hỏa tốc 24/7 · bảo hành tại chỗ · kỹ thuật đồng hành; tên tiệm trên ảnh không kèm số thứ tự; cuối ảnh ghi Đội Phát Triển Thị Trường BD Team – Nhật Phụ Kiện Hoàng Đế', 'Báo cáo đại lý: ảnh được vẽ trực tiếp, nét gấp 3, không còn lệch khung / lệch chữ khi gửi Zalo; xem trước trong app đúng y ảnh gửi đi'],
             193: ['Báo cáo đại lý kiểu thẻ ngân hàng: PICOM xanh dương, WEKOME xanh lá, Đồng hồ tím – % đang hưởng, doanh số kỳ, thanh tiến độ tới mức sau, danh sách đơn; ghi chú WEKOME chỉ hiện khi có WEKOME', 'Tên cấp đại lý cạnh tên tiệm: VIP 1 NOBLE · VIP 2 PREMIUM · VIP 3 LUXURY · VIP 4 IMPERIAL', 'Admin cài mức chiết khấu tối đa từng hãng (Hôm nay → Khác → Đại lý & chiết khấu) – mặc định PICOM 10%, WEKOME 10%, Đồng hồ 9%; mức cao hơn không áp dụng, không hiện cho khách'],
             192: ['Nhóm hàng chiết khấu chỉ đọc theo TÊN sản phẩm (PICOM/PC, WEKOME/WK); sản phẩm Admin đã cài nhóm luôn được ưu tiên (kể cả đơn cũ, tên trùng)', 'Hôm nay: bấm ô Doanh thu → danh sách đơn (cửa hàng, ngày giờ, tiền, bấm mở bill); bấm 4 ô nhóm hàng → sản phẩm đã bán (SL, tiền), Admin đổi nhóm ngay tại đó', 'Đại lý: nút "Xem hàng đã tính" – thấy từng món được cộng vào PICOM / WEKOME / Đồng hồ và hàng xưởng'],
             191: ['⭐ Đại lý & chiết khấu tự động: thẻ cửa hàng → ⭐ Đại lý để đăng ký PICOM / WEKOME riêng từng hãng, mỗi hãng chu kỳ 1 tháng từ ngày đăng ký. Đồng hồ PICOM không cần đăng ký, tính theo tháng', 'Đơn đầu mỗi hãng từ 2tr để kích hoạt. Khi bán hàng app tự tính chiết khấu theo bậc doanh số (trước chiết khấu), tự bù phần chênh cho các đơn trước khi lên bậc. WEKOME không tính cường lực, sạc dự phòng tối đa 7%', 'Hóa đơn có nhãn ✅ Đã chiết khấu / ⏳ Chờ chiết khấu / ✖ Không đạt. Thẻ đại lý có khung VIP 1–4 (bạc, vàng, vàng sáng 👑, kim cương 💎), VIP 3–4 ghim đầu danh sách', 'Sắp hết chu kỳ (7 ngày) có thông báo ở chuông → bấm mở báo cáo đại lý để gửi Zalo cho khách, gia hạn chu kỳ mới. Hôm nay → Khác → Đại lý & chiết khấu xem tất cả'],
