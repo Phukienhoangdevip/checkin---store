@@ -6373,8 +6373,9 @@ const DAY_QUOTES = ["Mỗi cánh cửa hôm nay gõ là một cơ hội ngày ma
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 195;
+        const APP_VER = 196;
         const APP_NOTES = {
+            196: ['Check-in: cửa hàng chưa có ảnh thì ảnh chụp lúc check-in tự thành ảnh cửa hàng; tiệm đã có ảnh thì giữ nguyên'],
             195: ['Hôm nay: dưới tiêu đề có ngày tháng và mỗi ngày một câu nói truyền động lực bán hàng (tự đổi theo ngày)'],
             194: ['Báo cáo đại lý thêm mục Đặc quyền đại lý: giao tận nơi · hỏa tốc 24/7 · bảo hành tại chỗ · kỹ thuật đồng hành; tên tiệm trên ảnh không kèm số thứ tự; cuối ảnh ghi Đội Phát Triển Thị Trường BD Team – Nhật Phụ Kiện Hoàng Đế', 'Báo cáo đại lý: ảnh được vẽ trực tiếp, nét gấp 3, không còn lệch khung / lệch chữ khi gửi Zalo; xem trước trong app đúng y ảnh gửi đi'],
             193: ['Báo cáo đại lý kiểu thẻ ngân hàng: PICOM xanh dương, WEKOME xanh lá, Đồng hồ tím – % đang hưởng, doanh số kỳ, thanh tiến độ tới mức sau, danh sách đơn; ghi chú WEKOME chỉ hiện khi có WEKOME', 'Tên cấp đại lý cạnh tên tiệm: VIP 1 NOBLE · VIP 2 PREMIUM · VIP 3 LUXURY · VIP 4 IMPERIAL', 'Admin cài mức chiết khấu tối đa từng hãng (Hôm nay → Khác → Đại lý & chiết khấu) – mặc định PICOM 10%, WEKOME 10%, Đồng hồ 9%; mức cao hơn không áp dụng, không hiện cho khách'],
@@ -12618,6 +12619,7 @@ const DAY_QUOTES = ["Mỗi cánh cửa hôm nay gõ là một cơ hội ngày ma
             db.checkinHistory = db.checkinHistory || [];
             db.checkinHistory.unshift({ time, username: u.username, storeName: store.name, storeId: store.id, storeNo: store.no, address: escHtml([store.address, store.ward, store.district, store.city].filter(Boolean).join(', ')), phone: store.phone || 'N/A', lat: store.lat, lng: store.lng, dist,
                 note: `[ĐÓNG CỬA] Cửa hàng đang đóng cửa. Ghi chú: ${note || 'Không có'}`, photo: capturedImageData, closed: true });
+            if (!store.storePhoto) store.storePhoto = capturedImageData;   // v8.3
             store.closedDay = dKeyTs(Date.now()); (store.notes = store.notes || []).push({ id: newRecId(), t: 'Đóng cửa – ' + dKeyTs(Date.now()).split('/').slice(0, 2).join('/'), at: time, by: u.username || '', byName: u.fullname || u.username || '' });
             saveData(); closePhotoModal(); render();
             if (!nextStopShow(store)) alert('Đã lưu check-in "Đang đóng cửa". Tiệm vẫn tính là chưa ghé và được bỏ khỏi tuyến hôm nay.');
@@ -12630,6 +12632,7 @@ const DAY_QUOTES = ["Mỗi cánh cửa hôm nay gõ là một cơ hội ngày ma
             try { store.checkinDist = (!isPcMode() && hasRealGPS && storeHasCoords(store)) ? Math.round(calculateDistance(currentLivePos.lat, currentLivePos.lng, Number(store.lat), Number(store.lng))) : null; } catch (e) { store.checkinDist = null; }   // Bản 74: khoảng cách lúc check-in
             store.note = document.getElementById('checkin-note').value.trim(); 
             store.photo = capturedImageData; 
+            if (!store.storePhoto) store.storePhoto = capturedImageData;   // v8.3: tiệm chưa có ảnh → lấy ảnh check-in làm ảnh cửa hàng
             saveData(); 
             const reqMins = reqMinsOf();
             alert(reqMins > 0 ? `Check-in thành công! Đã bắt đầu đếm ngược ${minsTxt(reqMins)}.` : 'Check-in thành công! Có thể check-out ngay.'); 
