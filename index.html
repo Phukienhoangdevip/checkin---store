@@ -2723,6 +2723,54 @@
             }
         }
 
+        // ===== v8.4: chỉnh giá sản phẩm hàng loạt (tăng/giảm theo % hoặc VNĐ, làm tròn, xem trước, hoàn tác) =====
+        let PA = { dir: 1, unit: 'pct', val: 2, round: true, filter: 'all', q: '', off: new Set() };
+        const paRound = n => { const r = ((n % 1000) + 1000) % 1000; return r === 500 ? n : r < 500 ? n - r : n - r + 1000; };
+        function paNew(p) { const o = Number(p.price) || 0, d = PA.unit === 'pct' ? o * (Number(PA.val) || 0) / 100 : (Number(PA.val) || 0); let n = Math.round(o + PA.dir * d); if (PA.round) n = paRound(n); return Math.max(0, n); }
+        function paList() {
+            const f = PA.filter, q = normTxt(PA.q || '').trim();
+            return (db.productsMaster || []).filter(p => (f === 'all' || (f.startsWith('g:') ? prodGroup(p) === f.slice(2) : prodCat(p) === f.slice(2))) && (!q || normTxt(p.name + ' ' + prodCode(p)).includes(q)));
+        }
+        function paOpen() {
+            if (!isAdminU()) { alert('Chỉ Admin chỉnh giá hàng loạt.'); return; }
+            const L = paList(), on = L.filter(p => !PA.off.has(String(p.id))), und = db.settings && db.settings.priceUndo;
+            const cats = allCategories().filter(c => db.productsMaster.some(p => prodCat(p) === c));
+            const opt = (v, t) => `<option value="${escHtml(v)}" ${PA.filter === v ? 'selected' : ''}>${escHtml(t)}</option>`;
+            const seg = (cur, v, t, fn) => `<button type="button" onclick="${fn}" class="flex-1 h-9 rounded-[8px] text-[13px] font-semibold ${cur === v ? 'bg-amber-500 text-slate-950 shadow' : 'opacity-70'}">${t}</button>`;
+            const el = document.getElementById('pa-modal'), keep = el && el.firstElementChild ? el.firstElementChild.scrollTop : 0, foc = document.activeElement && document.activeElement.id; if (el) el.remove();
+            const m = document.createElement('div'); m.id = 'pa-modal'; m.className = 'fixed inset-0 z-[66] bg-black/70 flex items-end sm:items-center justify-center'; m.onclick = e => { if (e.target === m) m.remove(); };
+            m.innerHTML = `<div class="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto bg-theme-card text-theme-text rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+                <div class="flex justify-between items-center"><b class="text-[17px]">± Chỉnh giá hàng loạt</b><button onclick="document.getElementById('pa-modal').remove()" class="w-9 h-9 rounded-full bg-slate-500/15"><i class="fa-solid fa-xmark"></i></button></div>
+                <div class="flex gap-1 p-1 rounded-[10px] bg-slate-500/15">${seg(PA.dir, 1, '▲ Tăng', 'PA.dir=1;paOpen()')}${seg(PA.dir, -1, '▼ Giảm', 'PA.dir=-1;paOpen()')}</div>
+                <div class="flex gap-2 items-center"><input id="pa-val" type="number" inputmode="decimal" min="0" step="any" value="${escHtml(String(PA.val))}" oninput="PA.val=this.value;clearTimeout(window.__paT);window.__paT=setTimeout(paOpen,350)" style="flex:1;min-width:0" class="h-11 px-3 rounded-[10px] bg-slate-500/15 text-[17px] font-bold">
+                    <div class="flex gap-1 p-1 rounded-[10px] bg-slate-500/15" style="width:170px;flex-shrink:0">${seg(PA.unit, 'pct', '%', "PA.unit='pct';paOpen()")}${seg(PA.unit, 'vnd', 'VNĐ', "PA.unit='vnd';paOpen()")}</div></div>
+                <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-500/10"><span class="text-[13px]"><b>Làm tròn nghìn</b><br><span class="opacity-60">lẻ dưới 500 → xuống · trên 500 → lên · đúng 500 giữ nguyên</span></span><input type="checkbox" ${PA.round ? 'checked' : ''} onchange="PA.round=this.checked;paOpen()" class="w-6 h-6 accent-amber-500"></label>
+                <div class="flex gap-2"><select onchange="PA.filter=this.value;PA.off=new Set();paOpen()" style="flex:1;min-width:0" class="h-10 px-2 rounded-[10px] bg-slate-500/15 text-sm">${opt('all', 'Tất cả sản phẩm')}${CK_ORDER.map(k => opt('g:' + k, 'Hãng: ' + CK_G[k].n)).join('')}${cats.map(c => opt('c:' + c, 'Nhóm: ' + c)).join('')}</select>
+                    <input id="pa-q" value="${escHtml(PA.q || '')}" oninput="PA.q=this.value;clearTimeout(window.__paT);window.__paT=setTimeout(paOpen,350)" placeholder="Tìm…" style="width:40%;min-width:0" class="h-10 px-3 rounded-[10px] bg-slate-500/15 text-sm"></div>
+                <div class="flex justify-between items-center text-[12px] opacity-80"><span>Chọn ${on.length}/${L.length} sản phẩm</span><span class="space-x-3"><button onclick="paList().forEach(p=>PA.off.delete(String(p.id)));paOpen()" class="text-amber-500 font-semibold">Chọn hết</button><button onclick="paList().forEach(p=>PA.off.add(String(p.id)));paOpen()" class="opacity-70 font-semibold">Bỏ hết</button></span></div>
+                <div class="ios-grp bg-theme-input/40 max-h-[45vh] overflow-y-auto">${L.map(p => { const o = Number(p.price) || 0, n = paNew(p), sel = !PA.off.has(String(p.id)), d = n - o;
+                    return `<label class="ios-row ios-flat ${sel ? '' : 'opacity-45'}"><input type="checkbox" ${sel ? 'checked' : ''} onchange="this.checked?PA.off.delete('${escHtml(String(p.id))}'):PA.off.add('${escHtml(String(p.id))}');paOpen()" class="w-5 h-5 accent-amber-500 shrink-0"><span class="flex-1 min-w-0"><span class="ios-tt block truncate text-[14px]">${escHtml(p.name)}</span><span class="ios-ds block">${o.toLocaleString('vi-VN')} → <b class="text-amber-500">${n.toLocaleString('vi-VN')}</b></span></span><span class="shrink-0 text-[12px] font-semibold ${d > 0 ? 'text-emerald-500' : d < 0 ? 'text-rose-400' : 'opacity-50'}">${d > 0 ? '+' : ''}${d.toLocaleString('vi-VN')}</span></label>`; }).join('') || '<div class="ios-row ios-flat text-[13px] opacity-60">Không có sản phẩm</div>'}</div>
+                <button onclick="paApply()" class="w-full h-12 rounded-xl bg-amber-500 text-slate-950 text-[15px] font-bold" ${on.length ? '' : 'disabled style="opacity:.5"'}>Áp dụng cho ${on.length} sản phẩm</button>
+                ${und ? `<button onclick="paUndo()" class="w-full h-11 rounded-xl bg-slate-500/15 text-[13px] font-semibold">↩ Hoàn tác lần chỉnh gần nhất (${escHtml(und.at)} · ${und.items.length} SP · ${escHtml(und.desc || '')})</button>` : ''}
+                <div class="text-[11px] opacity-60">Đơn và hóa đơn đã bán giữ nguyên giá cũ; giá mới áp dụng cho đơn từ nay.</div></div>`;
+            document.body.appendChild(m); if (keep) m.firstElementChild.scrollTop = keep;
+            if (foc === 'pa-val' || foc === 'pa-q') { const i = document.getElementById(foc); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { } } }
+        }
+        function paApply() {
+            const on = paList().filter(p => !PA.off.has(String(p.id))), ch = on.map(p => ({ p, o: Number(p.price) || 0, n: paNew(p) })).filter(x => x.n !== x.o);
+            const desc = (PA.dir > 0 ? 'Tăng ' : 'Giảm ') + (PA.unit === 'pct' ? String(PA.val).replace('.', ',') + '%' : Number(PA.val).toLocaleString('vi-VN') + 'đ') + (PA.round ? ', làm tròn' : '');
+            if (!ch.length) { alert('Không có giá nào thay đổi.'); return; }
+            if (!confirm(desc + '\nĐổi giá ' + ch.length + ' sản phẩm?\n(Có thể hoàn tác lần chỉnh này)')) return;
+            ch.forEach(x => { x.p.price = x.n; });
+            db.settings = db.settings || {}; db.settings.priceUndo = { at: vnNowStr(), by: (getCurrentUser() || {}).username || '', desc, items: ch.map(x => ({ id: String(x.p.id), o: x.o, n: x.n })) };
+            saveData(); render(); paOpen(); alert('✅ Đã đổi giá ' + ch.length + ' sản phẩm (' + desc + ').');
+        }
+        function paUndo() {
+            const u = db.settings && db.settings.priceUndo; if (!u || !isAdminU()) return;
+            if (!confirm('Hoàn tác lần chỉnh giá lúc ' + u.at + ' (' + u.items.length + ' SP)?\nSản phẩm nào đã bị sửa giá tay sau đó sẽ giữ giá hiện tại.')) return;
+            let n = 0; u.items.forEach(x => { const p = db.productsMaster.find(y => String(y.id) === x.id); if (p && Number(p.price) === x.n) { p.price = x.o; n++; } });
+            delete db.settings.priceUndo; saveData(); render(); paOpen(); alert('↩ Đã trả lại giá cũ cho ' + n + ' sản phẩm.');
+        }
         function renderMasterProductsView() {
             const isAdmin = getCurrentUser().role === 'admin';
             const kq = normTxt(masterQ).trim();
@@ -2771,6 +2819,7 @@
                             <input type="text" id="master-search" value="${escHtml(masterQ)}" oninput="masterSearchInput(this.value)" placeholder="Tìm sản phẩm theo tên hoặc mã..." class="w-full pl-9 pr-3 py-3 rounded-xl bg-theme-input border border-theme-border text-theme-text text-sm outline-none">
                         </div>
                         <div class="flex gap-2 overflow-x-auto pb-1 hide-scrollbar">${chips}</div>
+                        ${isAdmin ? `<button type="button" onclick="paOpen()" class="w-full h-11 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-500 text-sm font-bold"><i class="fa-solid fa-percent mr-1.5"></i>± Chỉnh giá hàng loạt (tăng/giảm %, VNĐ, làm tròn)</button>` : ''}
                         ${isAdmin ? `<details id="tool-common" ${(() => { try { return localStorage.getItem('hoangde_tools_open') === '1' ? 'open' : ''; } catch (e) { return ''; } })()} ontoggle="try{localStorage.setItem('hoangde_tools_open',this.open?'1':'0')}catch(e){}" class="rounded-xl border border-theme-border bg-theme-input/40">
                             <summary class="cursor-pointer select-none px-3 py-2.5 text-xs font-bold flex items-center justify-between"><span><i class="fa-solid fa-gear text-amber-500 mr-1"></i>Tính năng chung</span><span class="opacity-60 font-normal">${skuMissList().length ? skuMissList().length + ' sản phẩm chưa có mã SKU' : 'bấm để mở'}</span></summary>
                             <div class="px-3 pb-3"><button type="button" style="margin-top:6px" onclick="openCleanTool()" class="w-full py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-500 text-xs font-bold"><i class="fa-solid fa-broom mr-1"></i>Dọn sản phẩm chưa từng nhập / chưa từng bán</button><button type="button" style="margin-top:6px" onclick="openDupTool()" class="w-full py-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-500 text-xs font-bold"><i class="fa-solid fa-code-merge mr-1"></i>Quét & gộp sản phẩm trùng (và chuẩn hóa tên cũ)</button><button type="button" style="margin-top:6px" onclick="mpSyncOpen()" class="w-full py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-500 text-xs font-bold"><i class="fa-solid fa-tags mr-1"></i>Đồng bộ giá theo hóa đơn gần nhất (mọi màu cùng mẫu)</button><button type="button" style="margin-top:6px" onclick="openSkuSync()" class="w-full py-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-500 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Đồng bộ mã SKU từ Sapo (chỉ đọc mã, không thêm sản phẩm)</button><button type="button" style="margin-top:6px" onclick="openSkuMiss()" class="w-full py-2.5 rounded-xl border border-violet-500/40 bg-violet-500/10 text-violet-400 text-xs font-bold"><i class="fa-solid fa-tags mr-1"></i>Sản phẩm chưa đồng bộ mã (${skuMissList().length})</button></div>
@@ -6373,8 +6422,9 @@ const DAY_QUOTES = ["Mỗi cánh cửa hôm nay gõ là một cơ hội ngày ma
                 <div class="text-[11px] opacity-60">Bill / phiếu trước ngày này coi như đã đối chiếu, không hiện ở màn kế toán.</div></div>`;
         }
         // ===== Bản 55: Chuông thông báo, Bảo hành, Báo cáo theo khoảng ngày, Bảng trả kho =====
-        const APP_VER = 196;
+        const APP_VER = 197;
         const APP_NOTES = {
+            197: ['Sản phẩm → "± Chỉnh giá hàng loạt" (Admin): tăng/giảm theo % hoặc VNĐ, chọn theo hãng/nhóm hoặc từng sản phẩm, làm tròn nghìn (lẻ <500 xuống, >500 lên, =500 giữ), xem trước giá cũ → mới, hoàn tác lần chỉnh gần nhất. Đơn cũ giữ giá đã bán'],
             196: ['Check-in: cửa hàng chưa có ảnh thì ảnh chụp lúc check-in tự thành ảnh cửa hàng; tiệm đã có ảnh thì giữ nguyên'],
             195: ['Hôm nay: dưới tiêu đề có ngày tháng và mỗi ngày một câu nói truyền động lực bán hàng (tự đổi theo ngày)'],
             194: ['Báo cáo đại lý thêm mục Đặc quyền đại lý: giao tận nơi · hỏa tốc 24/7 · bảo hành tại chỗ · kỹ thuật đồng hành; tên tiệm trên ảnh không kèm số thứ tự; cuối ảnh ghi Đội Phát Triển Thị Trường BD Team – Nhật Phụ Kiện Hoàng Đế', 'Báo cáo đại lý: ảnh được vẽ trực tiếp, nét gấp 3, không còn lệch khung / lệch chữ khi gửi Zalo; xem trước trong app đúng y ảnh gửi đi'],
